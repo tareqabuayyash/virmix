@@ -3,61 +3,77 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VirMix — منصة التواصل والمحتوى</title>
+  <title>VirMix — منصة المحتوى والتواصل</title>
   <style>
     :root {
-      --bg: #0c111d;
-      --surface: #141c2e;
-      --surface-2: #1b253b;
-      --surface-hover: #23304c;
-      --text: #f1f5f9;
+      --bg: #070b14;
+      --surface: #0e1626;
+      --surface-2: #152036;
+      --surface-hover: #1d2c49;
+      --text: #f8fafc;
       --muted: #94a3b8;
       --border: rgba(148, 163, 184, 0.16);
-      --accent: #2563eb;
+      --accent: #3b82f6;
       --accent-2: #06b6d4;
+      --gold: #f59e0b;
       --danger: #ef4444;
-      --radius: 14px;
+      --radius: 16px;
     }
 
     html[data-theme="light"] {
-      --bg: #f1f5f9;
+      --bg: #eef2f6;
       --surface: #ffffff;
       --surface-2: #f8fafc;
       --surface-hover: #e2e8f0;
       --text: #0f172a;
-      --muted: #64748b;
+      --muted: #475569;
       --border: rgba(15, 23, 42, 0.12);
       --accent: #2563eb;
       --accent-2: #0284c7;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     body {
       font-family: Tahoma, Arial, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(59, 130, 246, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 10%, rgba(6, 182, 212, 0.14), transparent 40%),
+        var(--bg);
       color: var(--text);
-      line-height: 1.65;
+      line-height: 1.7;
       min-height: 100vh;
     }
 
-    button, input, textarea, select {
+    button,
+    input,
+    textarea,
+    select {
       font-family: inherit;
       color: inherit;
     }
 
-    button { cursor: pointer; border: none; background: none; }
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
 
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
     }
 
     .topbar-inner {
-      max-width: 1120px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 12px 16px;
       display: flex;
@@ -72,90 +88,114 @@
       align-items: center;
       gap: 10px;
       font-weight: bold;
-      font-size: 1.15rem;
+      font-size: 1.2rem;
     }
 
     .logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #fff;
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 1.15rem;
       font-weight: bold;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
     }
 
     .search-input {
       flex: 1;
       min-width: 190px;
-      max-width: 340px;
-      padding: 8px 14px;
+      max-width: 360px;
+      padding: 9px 15px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       outline: none;
+      font-size: 0.9rem;
     }
 
-    .nav-group { display: flex; gap: 8px; }
+    .search-input:focus {
+      border-color: var(--accent-2);
+    }
+
+    .nav-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
     .btn {
       padding: 8px 14px;
-      border-radius: 10px;
+      border-radius: 11px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       font-weight: bold;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
+      transition: background 0.15s ease, transform 0.15s ease;
     }
 
-    .btn:hover { background: var(--surface-hover); }
+    .btn:hover {
+      background: var(--surface-hover);
+      transform: translateY(-1px);
+    }
 
     .btn-primary {
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #fff;
+      color: #ffffff;
       border: none;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
     }
 
     .layout {
-      max-width: 1120px;
-      margin: 20px auto;
-      padding: 0 16px 40px;
+      max-width: 1160px;
+      margin: 22px auto;
+      padding: 0 16px 48px;
       display: grid;
-      grid-template-columns: 280px 1fr;
+      grid-template-columns: 290px 1fr;
       gap: 20px;
       align-items: start;
     }
 
-    @media (max-width: 860px) {
-      .layout { grid-template-columns: 1fr; }
+    @media (max-width: 880px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
     }
 
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px;
+      padding: 18px;
       margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     }
 
-    .profile-center { text-align: center; }
+    .profile-center {
+      text-align: center;
+    }
 
     .avatar {
-      width: 60px;
-      height: 60px;
-      border-radius: 16px;
+      width: 66px;
+      height: 66px;
+      border-radius: 18px;
       margin: 0 auto 10px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #fff;
-      font-size: 1.3rem;
+      color: #ffffff;
+      font-size: 1.4rem;
       font-weight: bold;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
-    .muted { color: var(--muted); font-size: 0.85rem; }
+    .muted {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
 
     .stats {
       display: grid;
@@ -168,39 +208,60 @@
     .stat {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 4px;
+      border-radius: 12px;
+      padding: 9px 4px;
     }
 
-    .stat strong { display: block; color: var(--accent-2); font-size: 1rem; }
+    .stat strong {
+      display: block;
+      color: var(--accent-2);
+      font-size: 1.05rem;
+    }
+
+    .composer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
     textarea.composer-text {
       width: 100%;
-      min-height: 90px;
-      padding: 12px;
-      border-radius: 10px;
+      min-height: 95px;
+      padding: 12px 14px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       resize: vertical;
       margin-bottom: 10px;
       outline: none;
+      font-size: 0.94rem;
+    }
+
+    textarea.composer-text:focus,
+    .field-input:focus {
+      border-color: var(--accent-2);
     }
 
     .inputs-row {
       display: grid;
-      grid-template-columns: 140px 1fr 1fr;
+      grid-template-columns: 145px 1fr 1fr;
       gap: 8px;
       margin-bottom: 12px;
     }
 
-    @media (max-width: 640px) {
-      .inputs-row { grid-template-columns: 1fr; }
+    @media (max-width: 650px) {
+      .inputs-row {
+        grid-template-columns: 1fr;
+      }
     }
 
     .field-input {
       width: 100%;
-      padding: 8px 10px;
-      border-radius: 10px;
+      padding: 9px 12px;
+      border-radius: 11px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       font-size: 0.86rem;
@@ -209,7 +270,7 @@
 
     .tabs {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       overflow-x: auto;
       padding: 6px;
       background: var(--surface);
@@ -219,8 +280,8 @@
     }
 
     .tab {
-      padding: 7px 14px;
-      border-radius: 9px;
+      padding: 8px 15px;
+      border-radius: 10px;
       font-weight: bold;
       font-size: 0.86rem;
       color: var(--muted);
@@ -241,7 +302,7 @@
     }
 
     .badge {
-      padding: 3px 10px;
+      padding: 4px 11px;
       border-radius: 999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -253,20 +314,20 @@
     .post-body {
       white-space: pre-line;
       margin-bottom: 12px;
-      font-size: 0.95rem;
+      font-size: 0.96rem;
     }
 
     .media-wrap {
       margin-bottom: 12px;
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border);
-      background: #000;
+      background: #000000;
     }
 
     .media-wrap img {
       width: 100%;
-      max-height: 400px;
+      max-height: 440px;
       object-fit: cover;
       display: block;
     }
@@ -289,19 +350,32 @@
       flex-wrap: wrap;
     }
 
-    .actions-left { display: flex; gap: 6px; flex-wrap: wrap; }
+    .actions-left {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
 
     .act {
-      padding: 6px 10px;
-      border-radius: 8px;
+      padding: 6px 11px;
+      border-radius: 9px;
       background: var(--surface-2);
       font-size: 0.82rem;
       font-weight: bold;
       color: var(--muted);
     }
 
-    .act.active { color: var(--accent-2); }
-    .act.del:hover { color: var(--danger); }
+    .act:hover {
+      background: var(--surface-hover);
+    }
+
+    .act.active {
+      color: var(--accent-2);
+    }
+
+    .act.del:hover {
+      color: var(--danger);
+    }
 
     .comments {
       margin-top: 10px;
@@ -311,8 +385,8 @@
 
     .comment {
       background: var(--surface-2);
-      padding: 7px 10px;
-      border-radius: 8px;
+      padding: 8px 11px;
+      border-radius: 9px;
       font-size: 0.84rem;
       margin-bottom: 6px;
     }
@@ -324,46 +398,66 @@
 
     .toast {
       position: fixed;
-      bottom: 18px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
       background: var(--surface-2);
       color: var(--text);
-      border: 1px solid var(--accent);
-      padding: 8px 16px;
+      border: 1px solid var(--accent-2);
+      padding: 9px 18px;
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.86rem;
       font-weight: bold;
       display: none;
-      z-index: 50;
+      z-index: 60;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
 
     .modal {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(0, 0, 0, 0.7);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 40;
+      z-index: 50;
     }
 
-    .modal.open { display: flex; }
+    .modal.open {
+      display: flex;
+    }
 
     .modal-box {
       width: 100%;
-      max-width: 440px;
+      max-width: 450px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px;
+      padding: 20px;
     }
 
-    .modal-box h3 { margin-bottom: 12px; }
-    .modal-field { margin-bottom: 10px; }
-    .modal-field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
-    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .modal-box h3 {
+      margin-bottom: 12px;
+    }
+
+    .modal-field {
+      margin-bottom: 10px;
+    }
+
+    .modal-field label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
   </style>
 </head>
 <body>
@@ -374,12 +468,12 @@
         <span>VirMix</span>
       </div>
 
-      <input id="searchBox" class="search-input" type="search" placeholder="ابحث في المحتوى..." oninput="renderAll()" />
+      <input id="searchBox" class="search-input" type="search" placeholder="ابحث في المنشورات، الفيديوهات، أو النقاشات..." oninput="renderAll()" />
 
       <div class="nav-group">
         <button id="btnFeed" class="btn btn-primary" onclick="setView('feed')">الرئيسية</button>
         <button id="btnProfile" class="btn" onclick="setView('profile')">ملفي</button>
-        <button class="btn" onclick="toggleTheme()">المظهر</button>
+        <button class="btn" onclick="toggleTheme()">تغيير المظهر</button>
       </div>
     </div>
   </header>
@@ -389,20 +483,23 @@
 
     <section>
       <div class="card">
-        <h3 style="margin-bottom:10px;font-size:1rem">أنشئ منشوراً جديداً</h3>
-        <textarea id="postText" class="composer-text" placeholder="اكتب منشوراً، فكرة، يومية، أو نقاشاً..."></textarea>
+        <div class="composer-head">
+          <h3 style="font-size:1rem">انشر جديدك على VirMix</h3>
+          <span class="muted">منشورات • فيديو • نقاش</span>
+        </div>
+        <textarea id="postText" class="composer-text" placeholder="اكتب منشوراً، فكرة ملهمة، يومية، أو افتح نقاشاً مع المجتمع..."></textarea>
         <div class="inputs-row">
           <select id="postCat" class="field-input">
             <option value="منشورات">منشورات</option>
             <option value="فيديو">فيديو</option>
             <option value="نقاش">نقاش</option>
           </select>
-          <input id="postVideo" class="field-input" type="text" placeholder="رابط فيديو (YouTube / MP4)" />
+          <input id="postVideo" class="field-input" type="text" placeholder="رابط فيديو (YouTube أو MP4)" />
           <input id="postImage" class="field-input" type="text" placeholder="رابط صورة (اختياري)" />
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span class="muted">منصة مفتوحة لمختلف أنواع المحتوى</span>
-          <button class="btn btn-primary" onclick="addPost()">نشر</button>
+          <span class="muted">شارك أفكارك ومحتواك بحرية</span>
+          <button class="btn btn-primary" onclick="addPost()">نشر الآن</button>
         </div>
       </div>
 
@@ -435,7 +532,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn" onclick="closeModal()">إلغاء</button>
-        <button class="btn btn-primary" onclick="saveProfile()">حفظ</button>
+        <button class="btn btn-primary" onclick="saveProfile()">حفظ التعديلات</button>
       </div>
     </div>
   </div>
@@ -443,48 +540,62 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    var KEY = 'virmix_stable_v2';
-    var TKEY = 'virmix_theme_v2';
+    var STORAGE_KEY = 'virmix_legendary_v1';
+    var THEME_KEY = 'virmix_legendary_theme_v1';
 
-    var INITIAL = {
+    var DEFAULT_DATA = {
       view: 'feed',
       tab: 'الكل',
       profile: {
         name: 'طارق زياد',
         handle: '@Tareq.abuzoooz',
-        bio: 'مساحة مفتوحة لمشاركة المنشورات والفيديوهات والنقاشات عبر VirMix.'
+        bio: 'منصة VirMix للمحتوى المتنوع، الأفكار، الفيديوهات، والنقاشات التفاعلية.'
       },
       posts: [
         {
-          id: '1',
+          id: '101',
           author: 'طارق زياد',
           handle: '@Tareq.abuzoooz',
           category: 'نقاش',
-          text: 'مرحباً بكم في VirMix! منصة مفتوحة لمشاركة الأفكار واليوميات والفيديوهات والنقاشات المتنوعة.',
+          text: 'أهلاً بك في النسخة الجديدة من VirMix! هنا مساحة مفتوحة لكل أنواع المحتوى؛ شارك رأيك أو فكرتك أو مقطع فيديو وابدأ التفاعل.',
           video: '',
           image: '',
-          likes: 12,
+          likes: 24,
           liked: false,
           saved: false,
           time: 'الآن',
-          comments: [{ author: 'VirMix', text: 'الموقع يعمل بسلاسة الآن!' }]
+          comments: [
+            { author: 'VirMix', text: 'انطلاقة قوية وسريعة — جرّب النشر والبحث والتصفية!' }
+          ]
+        },
+        {
+          id: '102',
+          author: 'طارق زياد',
+          handle: '@Tareq.abuzoooz',
+          category: 'منشورات',
+          text: 'الاستمرارية والوضوح يصنعان الفارق الحقيقي في أي مشروع أو محتوى تقدمه للناس.',
+          video: '',
+          image: '',
+          likes: 18,
+          liked: false,
+          saved: true,
+          time: 'منذ قليل',
+          comments: []
         }
       ]
     };
 
-    var state = loadState();
-
-    function cloneInit() {
-      return JSON.parse(JSON.stringify(INITIAL));
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
     }
 
-    function loadState() {
+    function loadData() {
       try {
-        var raw = localStorage.getItem(KEY);
-        if (!raw) return cloneInit();
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneDefault();
         var parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return cloneInit();
-        var base = cloneInit();
+        if (!parsed || typeof parsed !== 'object') return cloneDefault();
+        var base = cloneDefault();
         base.view = parsed.view === 'profile' ? 'profile' : 'feed';
         base.tab = parsed.tab || 'الكل';
         if (parsed.profile) {
@@ -496,27 +607,32 @@
           base.posts = parsed.posts;
         }
         return base;
-      } catch (e) {
-        return cloneInit();
+      } catch (err) {
+        return cloneDefault();
       }
     }
 
-    function saveState() {
+    var state = loadData();
+
+    function saveData() {
       try {
-        localStorage.setItem(KEY, JSON.stringify(state));
-      } catch (e) {}
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {}
     }
 
-    function toast(msg) {
+    function showToast(msg) {
       var el = document.getElementById('toast');
+      if (!el) return;
       el.textContent = msg;
       el.style.display = 'block';
-      clearTimeout(toast._t);
-      toast._t = setTimeout(function () { el.style.display = 'none'; }, 2000);
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(function () {
+        el.style.display = 'none';
+      }, 2200);
     }
 
-    function esc(s) {
-      return String(s || '')
+    function escapeHtml(str) {
+      return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -525,72 +641,76 @@
 
     function initTheme() {
       try {
-        var t = localStorage.getItem(TKEY) || 'dark';
-        document.documentElement.setAttribute('data-theme', t);
-      } catch (e) {}
+        var savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+      } catch (err) {}
     }
 
     function toggleTheme() {
-      var cur = document.documentElement.getAttribute('data-theme');
-      var nxt = cur === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', nxt);
-      try { localStorage.setItem(TKEY, nxt); } catch (e) {}
-      toast('تم تغيير المظهر');
+      var current = document.documentElement.getAttribute('data-theme');
+      var next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch (err) {}
+      showToast(next === 'dark' ? 'تم تفعيل الوضع الليلي' : 'تم تفعيل الوضع النهاري');
     }
 
-    function setView(v) {
-      state.view = v;
-      saveState();
+    function setView(viewName) {
+      state.view = viewName;
+      saveData();
       renderAll();
     }
 
-    function setTab(t) {
-      state.tab = t;
-      saveState();
+    function setTab(tabName) {
+      state.tab = tabName;
+      saveData();
       renderAll();
     }
 
-    function ytId(url) {
+    function extractYoutubeId(url) {
       if (!url) return '';
-      var m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-      return m ? m[1] : '';
+      var match = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+      return match ? match[1] : '';
     }
 
-    function renderMedia(p) {
-      var out = '';
-      var id = ytId(p.video);
-      if (id) {
-        out += '<div class="media-wrap"><iframe src="https://www.youtube.com/embed/' + esc(id) + '" allowfullscreen></iframe></div>';
-      } else if (p.video && /\.(mp4|webm|ogg)(\?.*)?$/i.test(p.video)) {
-        out += '<div class="media-wrap"><video src="' + esc(p.video) + '" controls preload="metadata"></video></div>';
+    function renderMedia(post) {
+      var output = '';
+      var yt = extractYoutubeId(post.video);
+      if (yt) {
+        output += '<div class="media-wrap"><iframe src="https://www.youtube.com/embed/' + escapeHtml(yt) + '" allowfullscreen></iframe></div>';
+      } else if (post.video && /\.(mp4|webm|ogg)(\?.*)?$/i.test(post.video)) {
+        output += '<div class="media-wrap"><video src="' + escapeHtml(post.video) + '" controls preload="metadata"></video></div>';
       }
-      if (p.image) {
-        out += '<div class="media-wrap"><img src="' + esc(p.image) + '" alt="" onerror="this.parentNode.style.display=\'none\'" /></div>';
+      if (post.image) {
+        output += '<div class="media-wrap"><img src="' + escapeHtml(post.image) + '" alt="" onerror="this.parentNode.style.display=\'none\'" /></div>';
       }
-      return out;
+      return output;
     }
 
     function addPost() {
-      var txt = document.getElementById('postText').value.trim();
-      var cat = document.getElementById('postCat').value;
-      var vid = document.getElementById('postVideo').value.trim();
-      var img = document.getElementById('postImage').value.trim();
+      var text = document.getElementById('postText').value.trim();
+      var category = document.getElementById('postCat').value;
+      var video = document.getElementById('postVideo').value.trim();
+      var image = document.getElementById('postImage').value.trim();
 
-      if (!txt && !vid && !img) {
-        toast('اكتب نصاً أو أضف رابط فيديو أو صورة');
+      if (!text && !video && !image) {
+        showToast('اكتب محتوى أو أضف رابط فيديو أو صورة أولاً');
         return;
       }
 
-      if (vid && cat === 'منشورات') cat = 'فيديو';
+      if (video && category === 'منشورات') {
+        category = 'فيديو';
+      }
 
       state.posts.unshift({
         id: String(Date.now()),
         author: state.profile.name,
         handle: state.profile.handle,
-        category: cat,
-        text: txt,
-        video: vid,
-        image: img,
+        category: category,
+        text: text,
+        video: video,
+        image: image,
         likes: 0,
         liked: false,
         saved: false,
@@ -598,12 +718,12 @@
         comments: []
       });
 
-      saveState();
+      saveData();
       document.getElementById('postText').value = '';
       document.getElementById('postVideo').value = '';
       document.getElementById('postImage').value = '';
       renderAll();
-      toast('تم النشر');
+      showToast('تم نشر المحتوى بنجاح');
     }
 
     function toggleLike(id) {
@@ -614,7 +734,7 @@
           break;
         }
       }
-      saveState();
+      saveData();
       renderAll();
     }
 
@@ -622,47 +742,57 @@
       for (var i = 0; i < state.posts.length; i++) {
         if (state.posts[i].id === id) {
           state.posts[i].saved = !state.posts[i].saved;
-          toast(state.posts[i].saved ? 'تم الحفظ' : 'تمت الإزالة من المحفوظات');
+          showToast(state.posts[i].saved ? 'تمت الإضافة إلى المحفوظات' : 'تمت الإزالة من المحفوظات');
           break;
         }
       }
-      saveState();
+      saveData();
       renderAll();
     }
 
-    function copyText(id) {
+    function copyPostText(id) {
       for (var i = 0; i < state.posts.length; i++) {
         if (state.posts[i].id === id && state.posts[i].text) {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(state.posts[i].text);
           }
-          toast('تم نسخ النص');
+          showToast('تم نسخ النص');
           return;
         }
       }
     }
 
-    function delPost(id) {
-      state.posts = state.posts.filter(function (p) { return p.id !== id; });
-      saveState();
+    function deletePost(id) {
+      state.posts = state.posts.filter(function (item) {
+        return item.id !== id;
+      });
+      saveData();
       renderAll();
-      toast('تم حذف المنشور');
+      showToast('تم حذف المنشور');
     }
 
     function addComment(ev, id) {
       ev.preventDefault();
-      var inp = document.getElementById('cin-' + id);
-      var val = inp.value.trim();
-      if (!val) return;
+      var input = document.getElementById('comment-' + id);
+      if (!input) return;
+      var value = input.value.trim();
+      if (!value) return;
+
       for (var i = 0; i < state.posts.length; i++) {
         if (state.posts[i].id === id) {
-          if (!Array.isArray(state.posts[i].comments)) state.posts[i].comments = [];
-          state.posts[i].comments.push({ author: state.profile.name, text: val });
+          if (!Array.isArray(state.posts[i].comments)) {
+            state.posts[i].comments = [];
+          }
+          state.posts[i].comments.push({
+            author: state.profile.name,
+            text: value
+          });
           break;
         }
       }
-      saveState();
+      saveData();
       renderAll();
+      showToast('تمت إضافة التعليق');
     }
 
     function openModal() {
@@ -677,115 +807,127 @@
     }
 
     function saveProfile() {
-      var n = document.getElementById('mName').value.trim();
-      if (!n) { toast('الاسم مطلوب'); return; }
-      state.profile.name = n;
+      var name = document.getElementById('mName').value.trim();
+      if (!name) {
+        showToast('يرجى إدخال الاسم');
+        return;
+      }
+      state.profile.name = name;
       state.profile.handle = document.getElementById('mHandle').value.trim() || '@user';
       state.profile.bio = document.getElementById('mBio').value.trim();
-      saveState();
+      saveData();
       closeModal();
       renderAll();
-      toast('تم حفظ الملف الشخصي');
+      showToast('تم تحديث الملف الشخصي');
     }
 
-    function exportJson() {
+    function exportBackup() {
       try {
         var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
         var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = 'virmix-backup.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = 'virmix-backup.json';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
         URL.revokeObjectURL(url);
-        toast('تم تصدير النسخة الاحتياطية');
-      } catch (e) {
-        toast('تعذر التصدير');
+        showToast('تم تحميل النسخة الاحتياطية');
+      } catch (err) {
+        showToast('تعذر تصدير النسخة الاحتياطية');
       }
     }
 
     function renderSidebar() {
-      var likes = 0, saved = 0;
+      var totalLikes = 0;
+      var totalSaved = 0;
       for (var i = 0; i < state.posts.length; i++) {
-        likes += state.posts[i].likes || 0;
-        if (state.posts[i].saved) saved++;
+        totalLikes += state.posts[i].likes || 0;
+        if (state.posts[i].saved) totalSaved++;
       }
-      var init = (state.profile.name || 'V').slice(0, 2);
+      var initials = (state.profile.name || 'V').slice(0, 2);
 
       document.getElementById('sidebar').innerHTML =
         '<div class="card profile-center">' +
-          '<div class="avatar">' + esc(init) + '</div>' +
-          '<h3>' + esc(state.profile.name) + '</h3>' +
-          '<div class="muted">' + esc(state.profile.handle) + '</div>' +
-          '<p class="muted" style="margin-top:8px">' + esc(state.profile.bio) + '</p>' +
+          '<div class="avatar">' + escapeHtml(initials) + '</div>' +
+          '<h3>' + escapeHtml(state.profile.name) + '</h3>' +
+          '<div class="muted">' + escapeHtml(state.profile.handle) + '</div>' +
+          '<p class="muted" style="margin-top:8px">' + escapeHtml(state.profile.bio) + '</p>' +
           '<div class="stats">' +
             '<div class="stat"><strong>' + state.posts.length + '</strong><span class="muted">منشورات</span></div>' +
-            '<div class="stat"><strong>' + likes + '</strong><span class="muted">إعجابات</span></div>' +
-            '<div class="stat"><strong>' + saved + '</strong><span class="muted">محفوظات</span></div>' +
+            '<div class="stat"><strong>' + totalLikes + '</strong><span class="muted">إعجابات</span></div>' +
+            '<div class="stat"><strong>' + totalSaved + '</strong><span class="muted">محفوظات</span></div>' +
           '</div>' +
           '<div style="display:flex;flex-direction:column;gap:8px">' +
             '<button class="btn" onclick="openModal()">تعديل الملف الشخصي</button>' +
-            '<button class="btn" onclick="exportJson()">تصدير نسخة احتياطية</button>' +
+            '<button class="btn" onclick="exportBackup()">تصدير نسخة احتياطية</button>' +
           '</div>' +
         '</div>';
     }
 
     function renderFeed() {
-      var q = document.getElementById('searchBox').value.trim().toLowerCase();
-      var list = state.posts.filter(function (p) {
-        if (state.view === 'profile' && p.handle !== state.profile.handle && p.author !== state.profile.name) return false;
-        if (state.tab === 'المحفوظات' && !p.saved) return false;
-        if (state.tab !== 'الكل' && state.tab !== 'المحفوظات' && p.category !== state.tab) return false;
-        if (q) {
-          var hay = ((p.text || '') + ' ' + (p.author || '') + ' ' + (p.category || '')).toLowerCase();
-          if (hay.indexOf(q) === -1) return false;
+      var query = document.getElementById('searchBox').value.trim().toLowerCase();
+      var items = state.posts.filter(function (post) {
+        if (state.view === 'profile' && post.handle !== state.profile.handle && post.author !== state.profile.name) {
+          return false;
+        }
+        if (state.tab === 'المحفوظات' && !post.saved) {
+          return false;
+        }
+        if (state.tab !== 'الكل' && state.tab !== 'المحفوظات' && post.category !== state.tab) {
+          return false;
+        }
+        if (query) {
+          var haystack = ((post.text || '') + ' ' + (post.author || '') + ' ' + (post.category || '')).toLowerCase();
+          if (haystack.indexOf(query) === -1) return false;
         }
         return true;
       });
 
-      var feed = document.getElementById('feed');
-      if (!list.length) {
-        feed.innerHTML = '<div class="card profile-center"><p class="muted">لا توجد منشورات لعرضها.</p></div>';
+      var feedEl = document.getElementById('feed');
+      if (!items.length) {
+        feedEl.innerHTML = '<div class="card profile-center"><p class="muted">لا توجد عناصر مطابقة للعرض حالياً.</p></div>';
         return;
       }
 
       var html = '';
-      for (var i = 0; i < list.length; i++) {
-        var p = list[i];
-        var ch = '';
+      for (var i = 0; i < items.length; i++) {
+        var p = items[i];
+        var commentsHtml = '';
         if (Array.isArray(p.comments)) {
           for (var j = 0; j < p.comments.length; j++) {
-            ch += '<div class="comment"><strong>' + esc(p.comments[j].author) + ':</strong> ' + esc(p.comments[j].text) + '</div>';
+            commentsHtml +=
+              '<div class="comment"><strong>' + escapeHtml(p.comments[j].author) + ':</strong> ' +
+              escapeHtml(p.comments[j].text) + '</div>';
           }
         }
 
         html +=
           '<article class="card">' +
             '<div class="post-head">' +
-              '<div><strong>' + esc(p.author) + '</strong> <span class="muted">• ' + esc(p.time || '') + '</span></div>' +
-              '<span class="badge">' + esc(p.category || 'منشورات') + '</span>' +
+              '<div><strong>' + escapeHtml(p.author) + '</strong> <span class="muted">• ' + escapeHtml(p.time || '') + '</span></div>' +
+              '<span class="badge">' + escapeHtml(p.category || 'منشورات') + '</span>' +
             '</div>' +
-            (p.text ? '<div class="post-body">' + esc(p.text) + '</div>' : '') +
+            (p.text ? '<div class="post-body">' + escapeHtml(p.text) + '</div>' : '') +
             renderMedia(p) +
             '<div class="post-foot">' +
               '<div class="actions-left">' +
-                '<button class="act ' + (p.liked ? 'active' : '') + '" onclick="toggleLike(\'' + esc(p.id) + '\')">♥ ' + (p.likes || 0) + '</button>' +
-                '<button class="act ' + (p.saved ? 'active' : '') + '" onclick="toggleSave(\'' + esc(p.id) + '\')">' + (p.saved ? '★ محفوظ' : '☆ حفظ') + '</button>' +
-                (p.text ? '<button class="act" onclick="copyText(\'' + esc(p.id) + '\')">نسخ</button>' : '') +
+                '<button class="act ' + (p.liked ? 'active' : '') + '" onclick="toggleLike(\'' + escapeHtml(p.id) + '\')">♥ ' + (p.likes || 0) + '</button>' +
+                '<button class="act ' + (p.saved ? 'active' : '') + '" onclick="toggleSave(\'' + escapeHtml(p.id) + '\')">' + (p.saved ? '★ محفوظ' : '☆ حفظ') + '</button>' +
+                (p.text ? '<button class="act" onclick="copyPostText(\'' + escapeHtml(p.id) + '\')">نسخ</button>' : '') +
               '</div>' +
-              '<button class="act del" onclick="delPost(\'' + esc(p.id) + '\')">حذف</button>' +
+              '<button class="act del" onclick="deletePost(\'' + escapeHtml(p.id) + '\')">حذف</button>' +
             '</div>' +
             '<div class="comments">' +
-              ch +
-              '<form class="comment-form" onsubmit="addComment(event,\'' + esc(p.id) + '\')">' +
-                '<input id="cin-' + esc(p.id) + '" class="field-input" type="text" placeholder="أضف تعليقاً..." required />' +
-                '<button class="btn" type="submit">إرسال</button>' +
+              commentsHtml +
+              '<form class="comment-form" onsubmit="addComment(event,\'' + escapeHtml(p.id) + '\')">' +
+                '<input id="comment-' + escapeHtml(p.id) + '" class="field-input" type="text" placeholder="اكتب تعليقاً..." required />' +
+                '<button class="btn" type="submit">تعليق</button>' +
               '</form>' +
             '</div>' +
           '</article>';
       }
-      feed.innerHTML = html;
+      feedEl.innerHTML = html;
     }
 
     function renderAll() {
@@ -798,8 +940,8 @@
         }
         renderSidebar();
         renderFeed();
-      } catch (e) {
-        document.body.innerHTML = '<div style="padding:24px;color:#fff;background:#111;font-family:Tahoma">حدث خطأ أثناء العرض: ' + esc(e.message) + '</div>';
+      } catch (err) {
+        document.body.innerHTML = '<div style="padding:24px;color:#fff;background:#111;font-family:Tahoma">خطأ في العرض: ' + escapeHtml(err.message) + '</div>';
       }
     }
 
