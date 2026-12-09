@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VirMix - منصة التواصل والحكم</title>
+    <!-- تحميل خط القاهرة (Cairo) لدعم اللغة العربية بوضوح وأناقة -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- تحميل Tailwind CSS للتنسيق السريع والمتجاوب -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        virmix: {
+                            blue: '#3b5998',      /* اللون الأزرق الكلاسيكي لبدايات الشبكات الاجتماعية */
+                            dark: '#2d4373',      /* درجة أغمق للهوفر */
+                            light: '#edf2fa',     /* خلفية زرقاء ناعمة جداً */
+                            bg: '#f0f2f5',        /* خلفية الصفحة الرمادية المريحة */
+                            border: '#dce1e8'     /* لون الحدود البسيطة */
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* تنسيقات إضافية لضمان تجربة قراءة مريحة */
+        body {
+            background-color: #f0f2f5;
+            color: #1c1e21;
+            font-family: 'Cairo', sans-serif;
+        }
+        /* شريط تمرير ناعم */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f0f2f5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #bcc0c4;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8a8d91;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ===================================================================== -->
+    <!-- 1. الشريط العلوي (Top Navigation Bar) - مستوحى من فيسبوك الكلاسيكي -->
+    <!-- ===================================================================== -->
+    <header class="bg-virmix-blue text-white shadow-sm sticky top-0 z-40 border-b border-virmix-dark">
+        <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+            
+            <!-- الشعار واسم المنصة -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('feed')">
+                <div class="bg-white text-virmix-blue font-extrabold text-xl w-9 h-9 rounded-md flex items-center justify-center shadow-sm tracking-tighter">
+                    V
+                </div>
+                <div class="flex flex-col">
+                    <span class="font-extrabold text-xl leading-none tracking-wide">VirMix</span>
+                    <span class="text-[11px] text-blue-100 opacity-90 mt-0.5">منصة التواصل والحكم</span>
+                </div>
+            </div>
+
+            <!-- أزرار التنقل الرئيسية -->
+            <nav class="flex items-center gap-1 sm:gap-2">
+                <button id="nav-feed" onclick="switchView('feed')" 
+                    class="px-3 py-1.5 rounded text-sm font-bold transition bg-virmix-dark text-white flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
+                    <span>الرئيسية</span>
+                </button>
+
+                <button id="nav-profile" onclick="switchView('profile', currentUser.id)" 
+                    class="px-3 py-1.5 rounded text-sm font-semibold transition text-blue-100 hover:bg-virmix-dark hover:text-white flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                    <span>صفحتي</span>
+                </button>
+            </nav>
+
+            <!-- مؤشر المستخدم الحالي (المؤسس) -->
+            <div class="hidden sm:flex items-center gap-2 bg-virmix-dark/60 px-3 py-1 rounded-full border border-blue-400/30 cursor-pointer"
+                 onclick="switchView('profile', currentUser.id)" title="الانتقال إلى صفحتك الشخصية">
+                <div class="w-6 h-6 rounded-full bg-white text-virmix-blue font-bold text-xs flex items-center justify-center">
+                    ط
+                </div>
+                <span id="header-username" class="text-xs font-bold text-white">طارق زياد</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- 2. شريط تنبيه الحالة التقنية (وضع البداية المحلي) -->
+    <!-- ===================================================================== -->
+    <div class="bg-blue-50 border-b border-blue-200 text-blue-900 text-xs py-2 px-4">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span><strong>وضع التجربة المحلية (الأساس الأول):</strong> بياناتك ومنشوراتك محفوظة حالياً في متصفحك بأمان، والهيكل جاهز للربط بقاعدة بيانات سحابية لفتح التسجيل للناس مستقبلاً.</span>
+            </div>
+            <button onclick="resetDemoData()" class="text-virmix-blue hover:underline font-semibold text-xs">
+                إعادة ضبط البيانات التجريبية
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 3. المحتوى الرئيسي (تخطيط من عمودين: بطاقة التعريف + شريط المنشورات) -->
+    <!-- ===================================================================== -->
+    <main class="max-w-5xl w-full mx-auto px-4 py-6 flex-1">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+
+            <!-- العمود الأيمن: بطاقة الملف الشخصي المصغرة ومعلومات المنصة (4 أعمدة على الشاشات الكبيرة) -->
+            <aside id="sidebar-container" class="md:col-span-4 space-y-4">
+                <!-- بطاقة صاحب الصفحة -->
+                <div class="bg-white rounded-lg border border-virmix-border shadow-sm overflow-hidden">
+                    <!-- غلاف علوي بسيط -->
+                    <div class="h-16 bg-gradient-to-l from-virmix-blue to-blue-700"></div>
+                    
+                    <div class="px-4 pb-4">
+                        <!-- الصورة الرمزية -->
+                        <div class="-mt-8 mb-3 flex items-end justify-between">
+                            <div id="sidebar-avatar" class="w-16 h-16 rounded-lg bg-white p-1 shadow border border-gray-200">
+                                <div class="w-full h-full rounded bg-virmix-light text-virmix-blue font-extrabold text-2xl flex items-center justify-center">
+                                    ط
+                                </div>
+                            </div>
+                            <span class="text-[11px] bg-blue-50 text-virmix-blue border border-blue-200 px-2 py-0.5 rounded font-bold">
+                                مؤسس المنصة
+                            </span>
+                        </div>
+
+                        <!-- الاسم والمعرّف -->
+                        <div>
+                            <h2 id="sidebar-name" class="font-extrabold text-lg text-gray-900 leading-tight">طارق زياد</h2>
+                            <p id="sidebar-handle" class="text-xs text-gray-500 font-mono mt-0.5" dir="ltr">@tareq</p>
+                        </div>
+
+                        <!-- النبذة التعريفية -->
+                        <p id="sidebar-bio" class="text-sm text-gray-700 mt-3 leading-relaxed border-t border-gray-100 pt-2.5">
+                            أهلاً بكم في VirMix.. مساحة عربية هادئة لمشاركة الحكم، الخواطر، والأفكار الأصيلة بعيداً عن الضجيج.
+                        </p>
+
+                        <!-- تفاصيل إضافية -->
+                        <div class="mt-3 pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                <span id="sidebar-city">عمّان، الأردن</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                <span id="sidebar-joined">انضم في ديسمبر 2026</span>
+                            </div>
+                        </div>
+
+                        <!-- إحصائيات سريعة -->
+                        <div class="mt-4 pt-3 border-t border-gray-100 grid grid-cols-2 text-center">
+                            <div class="border-l border-gray-100">
+                                <span id="sidebar-posts-count" class="block font-extrabold text-base text-virmix-blue">0</span>
+                                <span class="text-[11px] text-gray-500">منشور</span>
+                            </div>
+                            <div>
+                                <span id="sidebar-users-count" class="block font-extrabold text-base text-virmix-blue">1</span>
+                                <span class="text-[11px] text-gray-500">عضو مسجل</span>
+                            </div>
+                        </div>
+
+                        <!-- زر الانتقال للصفحة الشخصية -->
+                        <button onclick="switchView('profile', currentUser.id)" 
+                            class="mt-4 w-full py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs rounded transition border border-gray-300">
+                            عرض وتعديل صفحتي الشخصية
+                        </button>
+                    </div>
+                </div>
+
+                <!-- بطاقة تصفية التصنيفات (للبحث السريع في الحكم والمنشورات) -->
+                <div class="bg-white rounded-lg border border-virmix-border shadow-sm p-4">
+                    <h3 class="font-bold text-sm text-gray-800 mb-3 flex items-center justify-between">
+                        <span>تصفية حسب التصنيف</span>
+                        <span class="text-[11px] text-gray-400 font-normal">اختر قسماً</span>
+                    </h3>
+                    <div id="category-filters" class="flex flex-wrap gap-1.5">
+                        <!-- يتم توليد الأزرار عبر الجافاسكربت -->
+                    </div>
+                </div>
+            </aside>
+
+            <!-- العمود الأيسر: شريط المنشورات أو عرض الصفحة الشخصية الكاملة (8 أعمدة) -->
+            <section class="md:col-span-8 space-y-4">
+
+                <!-- رأس الصفحة الشخصية الكاملة (يظهر فقط عند فتح تبويب "صفحتي") -->
+                <div id="full-profile-header" class="hidden bg-white rounded-lg border border-virmix-border shadow-sm overflow-hidden">
+                    <div class="h-28 bg-gradient-to-l from-virmix-blue via-blue-700 to-indigo-800 relative">
+                        <span class="absolute bottom-3 left-4 text-white/80 text-xs font-mono">virmix.jo/@tareq</span>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 mb-4">
+                            <div class="flex items-end gap-4">
+                                <div class="w-20 h-20 rounded-xl bg-white p-1.5 shadow-md border border-gray-200">
+                                    <div id="profile-big-avatar" class="w-full h-full rounded-lg bg-virmix-light text-virmix-blue font-extrabold text-3xl flex items-center justify-center">
+                                        ط
+                                    </div>
+                                </div>
+                                <div class="pb-1">
+                                    <h1 id="profile-big-name" class="text-xl font-extrabold text-gray-900">طارق زياد</h1>
+                                    <p id="profile-big-handle" class="text-xs text-gray-500 font-mono" dir="ltr">@tareq</p>
+                                </div>
+                            </div>
+                            <button onclick="toggleEditBioModal()" class="self-start sm:self-end px-3.5 py-1.5 bg-virmix-blue hover:bg-virmix-dark text-white text-xs font-bold rounded transition shadow-sm">
+                                تعديل النبذة والبيانات
+                            </button>
+                        </div>
+
+                        <!-- وضع عرض النبذة -->
+                        <div id="bio-display-box">
+                            <p id="profile-big-bio" class="text-sm text-gray-700 leading-relaxed bg-gray-50 p-3 rounded border border-gray-200">
+                                أهلاً بكم في VirMix.. مساحة عربية هادئة لمشاركة الحكم، الخواطر، والأفكار الأصيلة بعيداً عن الضجيج.
+                            </p>
+                        </div>
+
+                        <!-- نموذج تعديل النبذة (مخفي افتراضياً) -->
+                        <div id="bio-edit-box" class="hidden mt-3 bg-blue-50/70 p-3.5 rounded border border-blue-200 space-y-3">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">الاسم الظاهر:</label>
+                                <input type="text" id="edit-name-input" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:border-virmix-blue">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">المدينة / البلد:</label>
+                                <input type="text" id="edit-city-input" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:border-virmix-blue">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">النبذة التعريفية (Bio):</label>
+                                <textarea id="edit-bio-input" rows="2" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:border-virmix-blue"></textarea>
+                            </div>
+                            <div class="flex justify-end gap-2">
+                                <button onclick="toggleEditBioModal(false)" class="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-200 rounded">إلغاء</button>
+                                <button onclick="saveProfileChanges()" class="px-4 py-1.5 text-xs font-bold bg-virmix-blue text-white rounded hover:bg-virmix-dark">حفظ التعديلات</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- =========================================================== -->
+                <!-- صندوق كتابة منشور جديد ("بماذا تفكر يا طارق؟") -->
+                <!-- =========================================================== -->
+                <div class="bg-white rounded-lg border border-virmix-border shadow-sm p-4">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-full bg-virmix-light text-virmix-blue font-extrabold text-base flex items-center justify-center shrink-0 border border-blue-200">
+                            ط
+                        </div>
+                        <div class="flex-1">
+                            <textarea id="post-content" rows="3" 
+                                placeholder="بماذا تفكر يا طارق؟ اكتب حكمة، خاطرة، أو فكرة تود مشاركتها..."
+                                class="w-full text-sm text-gray-800 placeholder-gray-400 border border-gray-200 rounded-lg p-3 focus:outline-none focus:border-virmix-blue focus:ring-1 focus:ring-virmix-blue resize-none bg-gray-50/50"></textarea>
+                            
+                            <div class="mt-3 pt-2.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                                <!-- اختيار تصنيف المنشور -->
+                                <div class="flex items-center gap-2">
+                                    <label for="post-category" class="text-xs font-semibold text-gray-500">التصنيف:</label>
+                                    <select id="post-category" class="text-xs bg-gray-100 border border-gray-300 text-gray-700 font-semibold rounded px-2.5 py-1.5 focus:outline-none focus:border-virmix-blue">
+                                        <option value="حكمة اليوم">حكمة اليوم</option>
+                                        <option value="خاطرة">خاطرة</option>
+                                        <option value="نقاش">نقاش</option>
+                                        <option value="عام">عام</option>
+                                    </select>
+                                </div>
+
+                                <!-- زر النشر -->
+                                <button onclick="createNewPost()" 
+                                    class="bg-virmix-blue hover:bg-virmix-dark text-white font-bold text-xs px-5 py-2 rounded shadow-sm transition flex items-center gap-1.5">
+                                    <span>نشر على VirMix</span>
+                                    <svg class="w-3.5 h-3.5 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- شريط عنوان الخلاصة وحالة التصفية -->
+                <div class="flex items-center justify-between px-1">
+                    <h2 id="feed-section-title" class="font-extrabold text-sm text-gray-700 flex items-center gap-2">
+                        <span>آخر المنشورات</span>
+                        <span id="active-filter-badge" class="hidden bg-virmix-blue text-white text-[11px] px-2 py-0.5 rounded-full"></span>
+                    </h2>
+                    <span id="posts-counter-label" class="text-xs text-gray-500"></span>
+                </div>
+
+                <!-- =========================================================== -->
+                <!-- حاوية عرض المنشورات (Feed Container) -->
+                <!-- =========================================================== -->
+                <div id="posts-feed" class="space-y-4">
+                    <!-- يتم حقن بطاقات المنشورات هنا ديناميكياً -->
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 4. تذييل الصفحة البسيط (Footer) -->
+    <!-- ===================================================================== -->
+    <footer class="bg-white border-t border-virmix-border mt-10 py-4 px-4 text-center text-xs text-gray-500">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <p><strong class="text-virmix-blue">VirMix</strong> &copy; 2026 — نواة منصة اجتماعية عربية مستقلة.</p>
+            <p class="text-[11px] text-gray-400">مبني بأساس نظيف قابل للتوسع واستقبال الأعضاء مستقبلاً</p>
+        </div>
+    </footer>
+
+    <!-- إشعار منبثق خفيف (Toast Notification) بدلاً من alert() -->
+    <div id="toast-message" class="fixed bottom-5 left-5 bg-gray-900 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        تم النسخ بنجاح
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 5. المنطق البرمجي وهيكلة البيانات (JavaScript Architecture) -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * هيكل البيانات (Data Model):
+         * تم تصميمه بحيث يفصل بين جدول المستخدمين (users) وجدول المنشورات (posts)
+         * تماماً كما تعمل قواعد البيانات الحقيقية (مثل Supabase / PostgreSQL).
+         * عندما تقرر فتح التسجيل للناس مستقبلاً، سنستبدل localStorage بطلبات قاعدة البيانات فقط!
+         */
+
+        const STORAGE_KEYS = {
+            USERS: 'virmix_users_v1',
+            POSTS: 'virmix_posts_v1'
+        };
+
+        // البيانات الافتراضية للمؤسس (أنت)
+        const DEFAULT_USERS = [
+            {
+                id: 'user_1',
+                name: 'طارق زياد',
+                handle: '@tareq',
+                bio: 'أهلاً بكم في VirMix.. مساحة عربية هادئة لمشاركة الحكم، الخواطر، والأفكار الأصيلة بعيداً عن الضجيج.',
+                city: 'عمّان، الأردن',
+                joinedAt: 'ديسمبر 2026',
+                isFounder: true
+            }
+        ];
+
+        // منشورات تأسيسية جاهزة لتبدو المنصة حية عند الفتح لأول مرة
+        const DEFAULT_POSTS = [
+            {
+                id: 'post_103',
+                userId: 'user_1',
+                category: 'عام',
+                content: 'أهلاً وسهلاً بكم في الانطلاقة الأولى لمنصة VirMix! بدأنا بفكرة بسيطة وأساس متين، والباب مفتوح لكل كلمة طيبة وفكرة نافعة تبني ولا تهدم.',
+                createdAt: Date.now() - 1000 * 60 * 15, // منذ 15 دقيقة
+                likes: 4,
+                likedByMe: true,
+                comments: [
+                    {
+                        id: 'c_1',
+                        authorName: 'طارق زياد',
+                        text: 'هذه أول لبنة في بناء المنصة من المنزل خطوة بخطوة.',
+                        createdAt: Date.now() - 1000 * 60 * 10
+                    }
+                ]
+            },
+            {
+                id: 'post_102',
+                userId: 'user_1',
+                category: 'حكمة اليوم',
+                content: '«البدايات الهادئة التي تُبنى على أساس متين، أبقى أثراً وأطول عمراً من الضجيج الذي ينطفئ سريعاً.»',
+                createdAt: Date.now() - 1000 * 60 * 60 * 3, // منذ 3 ساعات
+                likes: 12,
+                likedByMe: false,
+                comments: []
+            },
+            {
+                id: 'post_101',
+                userId: 'user_1',
+                category: 'خاطرة',
+                content: 'أجمل ما في الكتابة أن تترك أثراً يشبهك، وأن تجد مكاناً يحترم الكلمة الهادئة والعقل المفكر دون استعجال.',
+                createdAt: Date.now() - 1000 * 60 * 60 * 24, // منذ يوم
+                likes: 9,
+                likedByMe: false,
+                comments: []
+            }
+        ];
+
+        // حالة التطبيق الحالية (Application State)
+        let users = [];
+        let posts = [];
+        let currentUser = null;
+        let currentView = 'feed'; // 'feed' أو 'profile'
+        let selectedUserId = 'user_1';
+        let activeCategory = 'الكل';
+
+        const CATEGORIES = ['الكل', 'حكمة اليوم', 'خاطرة', 'نقاش', 'عام'];
+
+        // تهيئة البيانات عند تحميل الصفحة
+        function initApp() {
+            const savedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
+            const savedPosts = localStorage.getItem(STORAGE_KEYS.POSTS);
+
+            if (savedUsers && savedPosts) {
+                users = JSON.parse(savedUsers);
+                posts = JSON.parse(savedPosts);
+            } else {
+                users = JSON.parse(JSON.stringify(DEFAULT_USERS));
+                posts = JSON.parse(JSON.stringify(DEFAULT_POSTS));
+                saveToStorage();
+            }
+
+            // تحديد المستخدم الحالي (المؤسس في المرحلة الأولى)
+            currentUser = users[0];
+
+            renderCategoryFilters();
+            updateProfileUI();
+            renderFeed();
+        }
+
+        // حفظ التغييرات في المتصفح
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+            localStorage.setItem(STORAGE_KEYS.POSTS, JSON.stringify(posts));
+        }
+
+        // إعادة ضبط البيانات التجريبية عند الحاجة
+        function resetDemoData() {
+            users = JSON.parse(JSON.stringify(DEFAULT_USERS));
+            posts = JSON.parse(JSON.stringify(DEFAULT_POSTS));
+            currentUser = users[0];
+            activeCategory = 'الكل';
+            saveToStorage();
+            renderCategoryFilters();
+            updateProfileUI();
+            renderFeed();
+            showToast('تمت استعادة البيانات الافتراضية بنجاح');
+        }
+
+        // التبديل بين "الرئيسية" و "صفحتي"
+        function switchView(view, userId = currentUser.id) {
+            currentView = view;
+            selectedUserId = userId;
+
+            const navFeed = document.getElementById('nav-feed');
+            const navProfile = document.getElementById('nav-profile');
+            const fullProfileHeader = document.getElementById('full-profile-header');
+
+            if (view === 'feed') {
+                navFeed.className = 'px-3 py-1.5 rounded text-sm font-bold transition bg-virmix-dark text-white flex items-center gap-1.5';
+                navProfile.className = 'px-3 py-1.5 rounded text-sm font-semibold transition text-blue-100 hover:bg-virmix-dark hover:text-white flex items-center gap-1.5';
+                fullProfileHeader.classList.add('hidden');
+            } else {
+                navProfile.className = 'px-3 py-1.5 rounded text-sm font-bold transition bg-virmix-dark text-white flex items-center gap-1.5';
+                navFeed.className = 'px-3 py-1.5 rounded text-sm font-semibold transition text-blue-100 hover:bg-virmix-dark hover:text-white flex items-center gap-1.5';
+                fullProfileHeader.classList.remove('hidden');
+            }
+
+            updateProfileUI();
+            renderFeed();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // تحديث بيانات الملف الشخصي في الواجهة
+        function updateProfileUI() {
+            const user = users.find(u => u.id === selectedUserId) || currentUser;
+            const userPostsCount = posts.filter(p => p.userId === user.id).length;
+            const firstLetter = user.name.trim().charAt(0);
+
+            // الشريط العلوي
+            document.getElementById('header-username').textContent = currentUser.name;
+
+            // البطاقة الجانبية
+            document.getElementById('sidebar-name').textContent = user.name;
+            document.getElementById('sidebar-handle').textContent = user.handle;
+            document.getElementById('sidebar-bio').textContent = user.bio;
+            document.getElementById('sidebar-city').textContent = user.city;
+            document.getElementById('sidebar-joined').textContent = `انضم في ${user.joinedAt}`;
+            document.getElementById('sidebar-posts-count').textContent = userPostsCount;
+            document.getElementById('sidebar-users-count').textContent = users.length;
+            document.querySelector('#sidebar-avatar div').textContent = firstLetter;
+
+            // رأس الصفحة الشخصية الكاملة
+            document.getElementById('profile-big-name').textContent = user.name;
+            document.getElementById('profile-big-handle').textContent = user.handle;
+            document.getElementById('profile-big-bio').textContent = user.bio;
+            document.getElementById('profile-big-avatar').textContent = firstLetter;
+        }
+
+        // إظهار/إخفاء نموذج تعديل النبذة
+        function toggleEditBioModal(forceState) {
+            const editBox = document.getElementById('bio-edit-box');
+            const displayBox = document.getElementById('bio-display-box');
+            const shouldShow = typeof forceState === 'boolean' ? forceState : editBox.classList.contains('hidden');
+
+            if (shouldShow) {
+                document.getElementById('edit-name-input').value = currentUser.name;
+                document.getElementById('edit-city-input').value = currentUser.city;
+                document.getElementById('edit-bio-input').value = currentUser.bio;
+                editBox.classList.remove('hidden');
+                displayBox.classList.add('hidden');
+            } else {
+                editBox.classList.add('hidden');
+                displayBox.classList.remove('hidden');
+            }
+        }
+
+        // حفظ تعديلات الملف الشخصي
+        function saveProfileChanges() {
+            const newName = document.getElementById('edit-name-input').value.trim();
+            const newCity = document.getElementById('edit-city-input').value.trim();
+            const newBio = document.getElementById('edit-bio-input').value.trim();
+
+            if (!newName) {
+                showToast('يرجى كتابة الاسم الظاهر');
+                return;
+            }
+
+            currentUser.name = newName;
+            currentUser.city = newCity || 'الأردن';
+            currentUser.bio = newBio || 'عضو في منصة VirMix';
+
+            // تحديث مصفوفة المستخدمين
+            const idx = users.findIndex(u => u.id === currentUser.id);
+            if (idx !== -1) users[idx] = currentUser;
+
+            saveToStorage();
+            updateProfileUI();
+            renderFeed();
+            toggleEditBioModal(false);
+            showToast('تم تحديث بيانات صفحتك بنجاح');
+        }
+
+        // إنشاء منشور جديد
+        function createNewPost() {
+            const textarea = document.getElementById('post-content');
+            const categorySelect = document.getElementById('post-category');
+            const content = textarea.value.trim();
+
+            if (!content) {
+                showToast('اكتب شيئاً أولاً قبل النشر');
+                textarea.focus();
+                return;
+            }
+
+            const newPost = {
+                id: 'post_' + Date.now(),
+                userId: currentUser.id,
+                category: categorySelect.value,
+                content: content,
+                createdAt: Date.now(),
+                likes: 0,
+                likedByMe: false,
+                comments: []
+            };
+
+            // إضافة المنشور في أعلى القائمة
+            posts.unshift(newPost);
+            saveToStorage();
+
+            textarea.value = '';
+            updateProfileUI();
+            renderFeed();
+            showToast('تم نشر منشورك بنجاح');
+        }
+
+        // حذف منشور
+        function deletePost(postId) {
+            posts = posts.filter(p => p.id !== postId);
+            saveToStorage();
+            updateProfileUI();
+            renderFeed();
+            showToast('تم حذف المنشور');
+        }
+
+        // تفعيل/إلغاء الإعجاب
+        function toggleLike(postId) {
+            const post = posts.find(p => p.id === postId);
+            if (!post) return;
+
+            if (post.likedByMe) {
+                post.likes = Math.max(0, post.likes - 1);
+                post.likedByMe = false;
+            } else {
+                post.likes += 1;
+                post.likedByMe = true;
+            }
+
+            saveToStorage();
+            renderFeed();
+        }
+
+        // إظهار/إخفاء قسم التعليقات لمنشور محدد
+        function toggleCommentsSection(postId) {
+            const section = document.getElementById(`comments-${postId}`);
+            if (section) {
+                section.classList.toggle('hidden');
+                if (!section.classList.contains('hidden')) {
+                    const input = document.getElementById(`comment-input-${postId}`);
+                    if (input) input.focus();
+                }
+            }
+        }
+
+        // إضافة تعليق جديد
+        function addComment(postId) {
+            const input = document.getElementById(`comment-input-${postId}`);
+            const text = input.value.trim();
+            if (!text) return;
+
+            const post = posts.find(p => p.id === postId);
+            if (!post) return;
+
+            post.comments.push({
+                id: 'c_' + Date.now(),
+                authorName: currentUser.name,
+                text: text,
+                createdAt: Date.now()
+            });
+
+            saveToStorage();
+            renderFeed();
+            // إبقاء قسم التعليقات مفتوحاً بعد الإضافة
+            setTimeout(() => {
+                const section = document.getElementById(`comments-${postId}`);
+                if (section) section.classList.remove('hidden');
+            }, 10);
+        }
+
+        // نسخ نص المنشور للحافظة
+        function copyPostText(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('تم نسخ النص إلى الحافظة');
+        }
+
+        // رسم أزرار تصفية التصنيفات
+        function renderCategoryFilters() {
+            const container = document.getElementById('category-filters');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const isActive = activeCategory === cat;
+                return `
+                    <button onclick="setCategoryFilter('${cat}')"
+                        class="px-2.5 py-1 rounded text-xs font-semibold transition ${
+                            isActive 
+                            ? 'bg-virmix-blue text-white shadow-sm' 
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }">
+                        ${cat}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function setCategoryFilter(category) {
+            activeCategory = category;
+            renderCategoryFilters();
+            renderFeed();
+        }
+
+        // تنسيق الوقت النسبي باللغة العربية
+        function formatRelativeTime(timestamp) {
+            const diffSeconds = Math.floor((Date.now() - timestamp) / 1000);
+            if (diffSeconds < 60) return 'الآن';
+            const diffMinutes = Math.floor(diffSeconds / 60);
+            if (diffMinutes < 60) return `منذ ${diffMinutes} دقيقة`;
+            const diffHours = Math.floor(diffMinutes / 60);
+            if (diffHours < 24) return `منذ ${diffHours} ساعة`;
+            const diffDays = Math.floor(diffHours / 24);
+            return `منذ ${diffDays} يوم`;
+        }
+
+        // حماية النصوص من أكواد HTML الضارة
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // رسم شريط المنشورات (Feed)
+        function renderFeed() {
+            const feedContainer = document.getElementById('posts-feed');
+            const titleEl = document.getElementById('feed-section-title');
+            const filterBadge = document.getElementById('active-filter-badge');
+            const counterLabel = document.getElementById('posts-counter-label');
+
+            // تصفية المنشورات حسب العرض الحالي (الرئيسية أو صفحة عضو محدد) وحسب التصنيف
+            let filteredPosts = [...posts];
+
+            if (currentView === 'profile') {
+                filteredPosts = filteredPosts.filter(p => p.userId === selectedUserId);
+                const profileUser = users.find(u => u.id === selectedUserId) || currentUser;
+                titleEl.firstElementChild.textContent = `منشورات ${profileUser.name}`;
+            } else {
+                titleEl.firstElementChild.textContent = 'آخر المنشورات';
+            }
+
+            if (activeCategory !== 'الكل') {
+                filteredPosts = filteredPosts.filter(p => p.category === activeCategory);
+                filterBadge.textContent = activeCategory;
+                filterBadge.classList.remove('hidden');
+            } else {
+                filterBadge.classList.add('hidden');
+            }
+
+            counterLabel.textContent = `${filteredPosts.length} منشور`;
+
+            if (filteredPosts.length === 0) {
+                feedContainer.innerHTML = `
+                    <div class="bg-white rounded-lg border border-virmix-border p-8 text-center">
+                        <p class="text-gray-500 text-sm font-semibold">لا توجد منشورات في هذا القسم حالياً.</p>
+                        <p class="text-gray-400 text-xs mt-1">اكتب أول منشور من الصندوق بالأعلى ليظهر هنا فوراً.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            feedContainer.innerHTML = filteredPosts.map(post => {
+                const author = users.find(u => u.id === post.userId) || currentUser;
+                const avatarLetter = author.name.trim().charAt(0);
+                const isOwner = post.userId === currentUser.id;
+                const safeContent = escapeHTML(post.content);
+
+                return `
+                    <article class="bg-white rounded-lg border border-virmix-border shadow-sm overflow-hidden transition hover:border-gray-300">
+                        <!-- رأس المنشور -->
+                        <div class="p-4 pb-2 flex items-start justify-between">
+                            <div class="flex items-center gap-3">
+                                <div onclick="switchView('profile', '${author.id}')" 
+                                     class="w-10 h-10 rounded-full bg-virmix-light text-virmix-blue font-extrabold text-base flex items-center justify-center cursor-pointer border border-blue-200">
+                                    ${avatarLetter}
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h3 onclick="switchView('profile', '${author.id}')" 
+                                            class="font-bold text-sm text-gray-900 hover:text-virmix-blue cursor-pointer">
+                                            ${escapeHTML(author.name)}
+                                        </h3>
+                                        <span onclick="switchView('profile', '${author.id}')" 
+                                              class="text-xs text-gray-400 font-mono cursor-pointer hover:underline" dir="ltr">
+                                            ${escapeHTML(author.handle)}
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center gap-2 text-[11px] text-gray-500 mt-0.5">
+                                        <span>${formatRelativeTime(post.createdAt)}</span>
+                                        <span>•</span>
+                                        <span class="bg-blue-50 text-virmix-blue px-2 py-0.2 rounded font-semibold border border-blue-100">
+                                            ${escapeHTML(post.category)}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- زر حذف المنشور لصاحبه -->
+                            ${isOwner ? `
+                                <button onclick="deletePost('${post.id}')" title="حذف المنشور" 
+                                    class="text-gray-400 hover:text-red-600 p-1 rounded transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            ` : ''}
+                        </div>
+
+                        <!-- نص المنشور -->
+                        <div class="px-4 py-3 text-gray-800 text-[15px] leading-relaxed whitespace-pre-line">
+                            ${safeContent}
+                        </div>
+
+                        <!-- شريط الإحصائيات البسيط -->
+                        <div class="px-4 py-1.5 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                            <span>${post.likes > 0 ? `${post.likes} إعجاب` : 'كن أول المعجبين'}</span>
+                            <span>${post.comments.length > 0 ? `${post.comments.length} تعليق` : ''}</span>
+                        </div>
+
+                        <!-- أزرار التفاعل (إعجاب - تعليق - نسخ) -->
+                        <div class="px-2 py-1 border-t border-gray-100 bg-gray-50/60 grid grid-cols-3 gap-1">
+                            <button onclick="toggleLike('${post.id}')" 
+                                class="py-1.5 rounded text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                                    post.likedByMe 
+                                    ? 'text-virmix-blue bg-blue-50' 
+                                    : 'text-gray-600 hover:bg-gray-200/70'
+                                }">
+                                <svg class="w-4 h-4 ${post.likedByMe ? 'fill-virmix-blue' : 'fill-none'}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5"></path></svg>
+                                <span>إعجاب</span>
+                            </button>
+
+                            <button onclick="toggleCommentsSection('${post.id}')" 
+                                class="py-1.5 rounded text-xs font-bold text-gray-600 hover:bg-gray-200/70 flex items-center justify-center gap-1.5 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                                <span>تعليق</span>
+                            </button>
+
+                            <button onclick='copyPostText(${JSON.stringify(post.content)})' 
+                                class="py-1.5 rounded text-xs font-bold text-gray-600 hover:bg-gray-200/70 flex items-center justify-center gap-1.5 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                                <span>نسخ</span>
+                            </button>
+                        </div>
+
+                        <!-- قسم التعليقات القابل للفتح -->
+                        <div id="comments-${post.id}" class="${post.comments.length > 0 ? '' : 'hidden'} bg-gray-50 border-t border-gray-200 p-3 space-y-2.5">
+                            <!-- قائمة التعليقات الموجودة -->
+                            <div class="space-y-2">
+                                ${post.comments.map(c => `
+                                    <div class="bg-white border border-gray-200 rounded-lg px-3 py-2 text-xs">
+                                        <div class="flex items-center justify-between mb-0.5">
+                                            <span class="font-bold text-gray-800">${escapeHTML(c.authorName)}</span>
+                                            <span class="text-[10px] text-gray-400">${formatRelativeTime(c.createdAt)}</span>
+                                        </div>
+                                        <p class="text-gray-700 leading-relaxed">${escapeHTML(c.text)}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                            <!-- مربع كتابة تعليق جديد -->
+                            <div class="flex items-center gap-2 pt-1">
+                                <input type="text" id="comment-input-${post.id}" 
+                                    onkeypress="if(event.key === 'Enter') addComment('${post.id}')"
+                                    placeholder="اكتب تعليقاً..." 
+                                    class="flex-1 text-xs bg-white border border-gray-300 rounded-full px-3 py-1.5 focus:outline-none focus:border-virmix-blue">
+                                <button onclick="addComment('${post.id}')" 
+                                    class="bg-virmix-blue hover:bg-virmix-dark text-white text-xs font-bold px-3 py-1.5 rounded-full transition">
+                                    إرسال
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // إظهار رسالة تنبيه سريعة أسفل الشاشة
+        function showToast(message) {
+            const toast = document.getElementById('toast-message');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        // تشغيل التطبيق عند اكتمال تحميل الصفحة
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
