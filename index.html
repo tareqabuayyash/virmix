@@ -252,6 +252,11 @@
       { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]
     ));
 
+    const hasText = (v) => typeof v === "string" && v.trim() !== "";
+    const normalizePosts = (list) => (Array.isArray(list) ? list : [])
+      .filter(p => p && typeof p === "object")
+      .map(p => hasText(p.author) ? p : { ...p, author: "مستخدم" });
+
     const loadPosts = () => {
       try {
         const raw = localStorage.getItem(DB_KEY);
@@ -260,15 +265,17 @@
           localStorage.setItem(DB_KEY, JSON.stringify(init));
           return init;
         }
-        return JSON.parse(raw) || [];
+        return normalizePosts(JSON.parse(raw));
       } catch { return []; }
     };
-    const savePosts = (list) => localStorage.setItem(DB_KEY, JSON.stringify(list));
+    const savePosts = (list) => localStorage.setItem(DB_KEY, JSON.stringify(normalizePosts(list)));
 
     const loadProfile = () => {
+      const def = { name: "طارق زياد", bio: "مساحة شبابية • تفاعل حقيقي" };
       try {
-        return JSON.parse(localStorage.getItem(PF_KEY)) || { name: "طارق زياد", bio: "مساحة شبابية • تفاعل حقيقي" };
-      } catch { return { name: "طارق زياد", bio: "مساحة شبابية • تفاعل حقيقي" }; }
+        const pf = JSON.parse(localStorage.getItem(PF_KEY));
+        return hasText(pf?.name) ? { ...def, ...pf } : def;
+      } catch { return def; }
     };
     const saveProfile = (p) => localStorage.setItem(PF_KEY, JSON.stringify(p));
 
@@ -508,8 +515,17 @@
       if (!file) return;
       try {
         const data = JSON.parse(await file.text());
-        if (Array.isArray(data.posts)) savePosts(data.posts);
-        if (data.profile) saveProfile(data.profile);
+        // تحقّق من الملف كاملاً قبل حفظ أي شيء
+        const hasPosts = Array.isArray(data?.posts);
+        const hasProfile = data?.profile != null;
+        if (!hasPosts && !hasProfile) throw new Error("no data");
+        if (hasProfile && !hasText(data.profile.name)) {
+          toast("لم يتم الاستيراد: اسم الملف الشخصي مفقود");
+          importFile.value = "";
+          return;
+        }
+        if (hasPosts) savePosts(data.posts);
+        if (hasProfile) saveProfile(data.profile);
         renderFeed();
         toast("تم استيراد البيانات");
       } catch { toast("ملف غير صالح"); }
