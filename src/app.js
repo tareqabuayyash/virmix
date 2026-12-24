@@ -61,6 +61,8 @@ function renderProfileAndStats() {
 function renderFeed() {
   renderProfileAndStats();
   syncNav();
+  document.getElementById("feedView").hidden = activeTab === "رسائل";
+  document.getElementById("inboxView").hidden = activeTab !== "رسائل";
   const feed = document.getElementById("feed");
   const q = queryText.trim().toLowerCase();
 
@@ -207,6 +209,7 @@ document.addEventListener("click", (e) => {
 
 document.getElementById("q").addEventListener("input", (e) => {
   queryText = e.target.value;
+  if (activeTab === "رسائل") activeTab = "الكل"; // البحث في المنشورات فقط
   renderFeed();
 });
 
@@ -268,3 +271,10 @@ document.getElementById("resetDemoBtn").addEventListener("click", () => {
 });
 
 renderFeed();
+
+// استيراد مستقل: تعطّل الرسائل لا يوقف باقي التطبيق
+import("./inbox.js")
+  .then(({ initInbox }) => initInbox({ toast }))
+  .catch(() => {
+    document.getElementById("inboxView").textContent = "تعذّر تحميل الرسائل.";
+  });

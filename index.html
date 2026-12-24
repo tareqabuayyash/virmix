@@ -47,10 +47,11 @@
         <button class="nav-btn" data-tab="ريلز" type="button">ريلز وفيديو</button>
         <button class="nav-btn" data-tab="نقاش" type="button">نقاشات</button>
         <button class="nav-btn" data-tab="محفوظ" type="button">المحفوظات</button>
+        <button class="nav-btn" data-tab="رسائل" type="button">الرسائل</button>
       </nav>
     </aside>
 
-    <section>
+    <section id="feedView">
       <div class="card composer">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <strong>إنشاء منشور جديد</strong>
@@ -82,6 +83,31 @@
       <div id="feed"></div>
     </section>
 
+    <section class="card" id="inboxView" aria-label="الرسائل" hidden>
+      <div id="inboxList">
+        <strong>الرسائل</strong>
+        <p class="muted">رسائل نصية تجريبية، محفوظة على هذا الجهاز فقط ولا تصل إلى أحد.</p>
+        <div id="inboxChats"></div>
+      </div>
+      <div id="inboxThread" hidden>
+        <div class="inbox-head">
+          <button class="btn sm ghost" id="inboxBack" type="button">رجوع</button>
+          <strong id="inboxTitle"></strong>
+        </div>
+        <div class="inbox-log" id="inboxLog" role="log" aria-label="رسائل المحادثة" tabindex="0">
+          <button class="btn sm ghost" id="inboxOlder" type="button" hidden>رسائل أقدم</button>
+          <div class="inbox-messages" id="inboxMessages"></div>
+        </div>
+        <form class="composer" id="inboxForm">
+          <textarea id="inboxText" dir="rtl" rows="3" aria-label="نص الرسالة" placeholder="اكتب رسالة..."></textarea>
+          <div class="composer-foot">
+            <span class="muted" id="inboxCount" dir="ltr">0 / 2000</span>
+            <button class="btn" id="inboxSend" type="submit" disabled>إرسال</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <aside class="card side-right">
       <strong style="display:block;margin-bottom:6px">حالة الإطلاق</strong>
       <div class="right-item">
@@ -103,6 +129,7 @@
     <button data-tab="ريلز" type="button">ريلز</button>
     <button data-tab="نقاش" type="button">نقاش</button>
     <button data-tab="محفوظ" type="button">محفوظ</button>
+    <button data-tab="رسائل" type="button">رسائل</button>
   </nav>
 
   <div class="modal" id="profileModal">

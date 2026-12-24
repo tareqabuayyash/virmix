@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:inbox": "node scripts/build-inbox.mjs",
     "test": "vitest run"
   },
   "devDependencies": {

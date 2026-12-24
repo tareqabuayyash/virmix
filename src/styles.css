@@ -105,3 +105,17 @@ body{background-image:var(--bg-grad);min-height:100vh;padding-bottom:84px}
   .grid-2{grid-template-columns:1fr}
   .top-actions .hide-sm{display:none}
 }
+
+.inbox-chat{width:100%;display:flex;flex-direction:column;gap:2px;text-align:start;background:transparent;color:var(--txt);font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;cursor:pointer}
+.inbox-chat:hover{border-color:var(--soft)}
+.inbox-chat span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inbox-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.inbox-log{height:min(50vh,430px);overflow-y:auto;margin-bottom:12px;text-align:center}
+.inbox-messages{display:flex;flex-direction:column;gap:8px;margin-top:8px;text-align:start}
+.inbox-msg{align-self:flex-start;max-width:80%;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.inbox-msg.mine{align-self:flex-end;background:rgba(190,24,93,.28)}
+.inbox-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
+.inbox-msg .muted{font-size:11.5px}
+#inboxText{font-family:inherit}
+#inboxCount.over{color:#fca5a5;font-weight:700}
+#inboxSend:disabled{opacity:.5;cursor:not-allowed}
