@@ -1,0 +1,270 @@
+import { esc, hasText } from "./lib/text.js";
+import { normalizePosts } from "./lib/posts.js";
+import { checkBackup } from "./lib/backup.js";
+import { parseMedia } from "./lib/media.js";
+import { seedPosts, defaultProfile } from "./mocks/seed.js";
+
+const DB_KEY = "virmix_pro_v1";
+const PF_KEY = "virmix_profile_v1";
+let activeTab = "الكل";
+let queryText = "";
+
+const loadPosts = () => {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw === null) {
+      const init = seedPosts();
+      localStorage.setItem(DB_KEY, JSON.stringify(init));
+      return init;
+    }
+    return normalizePosts(JSON.parse(raw));
+  } catch { return []; }
+};
+const savePosts = (list) => localStorage.setItem(DB_KEY, JSON.stringify(normalizePosts(list)));
+
+const loadProfile = () => {
+  try {
+    const pf = JSON.parse(localStorage.getItem(PF_KEY));
+    return hasText(pf?.name) ? { ...defaultProfile, ...pf } : defaultProfile;
+  } catch { return defaultProfile; }
+};
+const saveProfile = (p) => localStorage.setItem(PF_KEY, JSON.stringify(p));
+
+const toast = (msg) => {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+};
+
+function syncNav() {
+  const targets = [
+    ...document.querySelectorAll("#sideNav .nav-btn"),
+    ...document.querySelectorAll("#chips .chip"),
+    ...document.querySelectorAll("#bottomNav button")
+  ];
+  targets.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
+}
+
+function renderProfileAndStats() {
+  const pf = loadProfile();
+  const posts = loadPosts();
+  document.getElementById("pName").textContent = pf.name;
+  document.getElementById("pBio").textContent = pf.bio;
+  document.getElementById("avaLetter").textContent = (pf.name.trim()[0] || "V").toUpperCase();
+  document.getElementById("stPosts").textContent = posts.length;
+  document.getElementById("stLikes").textContent = posts.reduce((a, p) => a + (p.likes || 0), 0);
+  document.getElementById("stSaved").textContent = posts.filter(p => p.saved).length;
+}
+
+function renderFeed() {
+  renderProfileAndStats();
+  syncNav();
+  const feed = document.getElementById("feed");
+  const q = queryText.trim().toLowerCase();
+
+  const list = loadPosts().filter(p => {
+    const tabOk =
+      activeTab === "الكل" ? true :
+      activeTab === "محفوظ" ? !!p.saved :
+      p.type === activeTab;
+    const qOk = !q || (p.text + " " + p.author + " " + p.type).toLowerCase().includes(q);
+    return tabOk && qOk;
+  });
+
+  if (!list.length) {
+    feed.innerHTML = `<div class="card muted" style="text-align:center;padding:28px">لا توجد عناصر مطابقة حالياً.</div>`;
+    return;
+  }
+
+  feed.innerHTML = list.map(p => {
+    const commentsHtml = (p.comments || []).map(c =>
+      `<div class="c-item"><strong>${esc(c.author)}:</strong> ${esc(c.text)}</div>`
+    ).join("");
+
+    return `
+      <article class="post" data-id="${esc(p.id)}">
+        <div class="post-head">
+          <div class="post-author">
+            <div class="mini-ava">${esc((p.author[0] || "V").toUpperCase())}</div>
+            <div>
+              <div style="font-weight:700;font-size:14px">${esc(p.author)}</div>
+              <div class="muted">${esc(p.type)} • ${esc(p.time)}</div>
+            </div>
+          </div>
+          <button class="act-btn" data-act="del" title="حذف">حذف</button>
+        </div>
+        <div class="post-body">${esc(p.text)}</div>
+        ${parseMedia(p.media)}
+        <div class="post-actions">
+          <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
+          <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
+          <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
+        </div>
+        <div class="comments" data-comments>
+          ${commentsHtml}
+          <form class="c-form" data-cform>
+            <input type="text" placeholder="اكتب تعليقاً..." required />
+            <button class="btn sm" type="submit">إرسال</button>
+          </form>
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+const postText = document.getElementById("postText");
+postText.addEventListener("input", () => {
+  document.getElementById("charCount").textContent = `${postText.value.length} / 600`;
+});
+
+document.getElementById("publishBtn").addEventListener("click", () => {
+  const text = postText.value.trim();
+  const media = document.getElementById("postMedia").value.trim();
+  const type = document.getElementById("postType").value;
+  if (!text && !media) { toast("اكتب نصاً أو أضف رابطاً أولاً"); return; }
+
+  const pf = loadProfile();
+  const posts = loadPosts();
+  posts.unshift({
+    id: "p-" + Date.now(),
+    author: pf.name,
+    type,
+    text: text || "مشاركة وسائط",
+    media,
+    time: new Date().toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }),
+    likes: 0,
+    liked: false,
+    saved: false,
+    comments: []
+  });
+  savePosts(posts);
+  postText.value = "";
+  document.getElementById("postMedia").value = "";
+  document.getElementById("charCount").textContent = "0 / 600";
+  activeTab = "الكل";
+  renderFeed();
+  toast("تم النشر بنجاح");
+});
+
+document.getElementById("feed").addEventListener("click", (e) => {
+  const card = e.target.closest(".post");
+  if (!card) return;
+  const id = card.dataset.id;
+  const actBtn = e.target.closest("[data-act]");
+  const posts = loadPosts();
+  const idx = posts.findIndex(p => p.id === id);
+  if (idx === -1) return;
+
+  if (actBtn) {
+    const act = actBtn.dataset.act;
+    if (act === "like") {
+      posts[idx].liked = !posts[idx].liked;
+      posts[idx].likes = Math.max(0, (posts[idx].likes || 0) + (posts[idx].liked ? 1 : -1));
+      savePosts(posts);
+      renderFeed();
+    } else if (act === "save") {
+      posts[idx].saved = !posts[idx].saved;
+      savePosts(posts);
+      renderFeed();
+      toast(posts[idx].saved ? "تم الحفظ" : "تمت الإزالة من المحفوظات");
+    } else if (act === "commentToggle") {
+      card.querySelector("[data-comments]").classList.toggle("open");
+    } else if (act === "del") {
+      posts.splice(idx, 1);
+      savePosts(posts);
+      renderFeed();
+      toast("تم حذف المنشور");
+    }
+  }
+});
+
+document.getElementById("feed").addEventListener("submit", (e) => {
+  const form = e.target.closest("[data-cform]");
+  if (!form) return;
+  e.preventDefault();
+  const card = form.closest(".post");
+  const input = form.querySelector("input");
+  const text = input.value.trim();
+  if (!text) return;
+
+  const posts = loadPosts();
+  const p = posts.find(item => item.id === card.dataset.id);
+  if (!p) return;
+  p.comments = p.comments || [];
+  p.comments.push({ author: loadProfile().name, text });
+  savePosts(posts);
+  renderFeed();
+  const updated = document.querySelector(`.post[data-id="${CSS.escape(p.id)}"] [data-comments]`);
+  if (updated) updated.classList.add("open");
+});
+
+document.addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-tab]");
+  if (nav) { activeTab = nav.dataset.tab; renderFeed(); }
+});
+
+document.getElementById("q").addEventListener("input", (e) => {
+  queryText = e.target.value;
+  renderFeed();
+});
+
+const modal = document.getElementById("profileModal");
+document.getElementById("editProfileBtn").addEventListener("click", () => {
+  const pf = loadProfile();
+  document.getElementById("inName").value = pf.name;
+  document.getElementById("inBio").value = pf.bio;
+  modal.classList.add("open");
+});
+document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
+document.getElementById("saveProfileBtn").addEventListener("click", () => {
+  const name = document.getElementById("inName").value.trim() || defaultProfile.name;
+  const bio = document.getElementById("inBio").value.trim() || defaultProfile.bio;
+  saveProfile({ name, bio });
+  modal.classList.remove("open");
+  renderFeed();
+  toast("تم تحديث الملف الشخصي");
+});
+
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ profile: loadProfile(), posts: loadPosts() }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "virmix-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("تم تصدير النسخة الاحتياطية");
+});
+
+const importFile = document.getElementById("importFile");
+document.getElementById("importBtn").addEventListener("click", () => importFile.click());
+importFile.addEventListener("change", async () => {
+  const file = importFile.files?.[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    // تحقّق من الملف كاملاً قبل حفظ أي شيء
+    const { hasPosts, hasProfile, error } = checkBackup(data);
+    if (error === "no-data") throw new Error("no data");
+    if (error === "no-name") {
+      toast("لم يتم الاستيراد: اسم الملف الشخصي مفقود");
+      importFile.value = "";
+      return;
+    }
+    if (hasPosts) savePosts(data.posts);
+    if (hasProfile) saveProfile(data.profile);
+    renderFeed();
+    toast("تم استيراد البيانات");
+  } catch { toast("ملف غير صالح"); }
+  importFile.value = "";
+});
+
+document.getElementById("resetDemoBtn").addEventListener("click", () => {
+  savePosts(seedPosts());
+  activeTab = "الكل";
+  renderFeed();
+  toast("تمت إعادة التعيين");
+});
+
+renderFeed();
