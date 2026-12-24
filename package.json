@@ -1,0 +1,12 @@
+{
+  "name": "virmix",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}
