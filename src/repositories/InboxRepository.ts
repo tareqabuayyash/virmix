@@ -129,17 +129,26 @@ export class InboxRepository {
     return result;
   }
 
-  /** يعيد إرسال الرسائل المعلّقة بالترتيب، ويتوقف إذا بقيت الشبكة معطّلة. */
-  async flushPending(): Promise<void> {
-    const pending = this.read().filter((m) => m.status === "pending").sort(newestFirst).reverse();
-    for (const m of pending) {
+  /** الرسائل المعلّقة، الأقدم أولاً. للمراجعة قبل flushPending. */
+  listPending(): InboxMessage[] {
+    return this.read().filter((m) => m.status === "pending").sort(newestFirst).reverse();
+  }
+
+  /** يرسل المعلّق بالترتيب مرة واحدة، ويتوقف عند أول عطل مؤقت دون إعادة محاولة. */
+  async flushPending(): Promise<{ sent: number; failed: number; pending: number }> {
+    let sent = 0;
+    let failed = 0;
+    for (const m of this.listPending()) {
       try {
         const result = await this.send(m.conversationId, m.body, m.idempotencyKey);
-        if (result.status === "pending") return;
+        if (result.status === "pending") break;
+        sent++;
       } catch {
         // رفضها الخادم وصارت failed، فلا توقف ما بعدها
+        failed++;
       }
     }
+    return { sent, failed, pending: this.listPending().length };
   }
 
   async list(conversationId: string, { cursor = null, limit = 20 }: { cursor?: string | null; limit?: number } = {}): Promise<InboxPage> {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#170912" />
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json" vite-ignore />
   <title>VirMix — منصة الشباب</title>
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
@@ -86,7 +86,7 @@
     <section class="card" id="inboxView" aria-label="الرسائل" hidden>
       <div id="inboxList">
         <strong>الرسائل</strong>
-        <p class="muted">رسائل نصية تجريبية، محفوظة على هذا الجهاز فقط ولا تصل إلى أحد.</p>
+        <p class="muted" id="inboxNote"></p>
         <div id="inboxChats"></div>
       </div>
       <div id="inboxThread" hidden>
