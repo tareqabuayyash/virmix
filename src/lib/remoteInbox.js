@@ -37,6 +37,7 @@ export function createRemoteInbox({ client, userId, storage }) {
     conversations,
     messages,
     send: (conversationId, text, key) => repository.send(conversationId, text, key),
+    clearLocal: () => repository.clearLocal(),
     listPending: () => repository.listPending(),
     // لا يستدعيها التطبيق أبداً: تُشغَّل يدوياً من وحدة التحكم (docs/README.md)
     flushPending: () => repository.flushPending()

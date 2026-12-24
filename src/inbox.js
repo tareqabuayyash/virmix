@@ -1,3 +1,4 @@
+import { initAuth } from "./auth.js";
 import { cleanArabicText } from "./generated/InboxRepository.js";
 import { readConfig } from "./lib/config.js";
 import { createLocalInbox, MAX_MESSAGE } from "./lib/localInbox.js";
@@ -146,23 +147,30 @@ export function initInbox({ toast }) {
 
   // import.meta.env يضيفه Vite عند البناء، ولا وجود له عند فتح الملفات مباشرة
   const config = readConfig(import.meta.env);
-  return config ? connect(config, use) : use("local", createLocalInbox(localStorage));
+  return config ? connect(config, use, toast) : use("local", createLocalInbox(localStorage));
 }
 
-async function connect({ url, key }, use) {
+async function connect({ url, key }, use, toast) {
   const { createClient } = await import("@supabase/supabase-js");
   // دون إعادة محاولة تلقائية: عند الانقطاع تظهر النسخة المحلية فوراً
   const client = createClient(url, key, { db: { retry: false } });
   let userId;
+  let inbox = null;
+  const screens = initAuth({ auth: client.auth, toast, getInbox: () => inbox });
   client.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user.id ?? null;
     if (nextId === userId) return;
     userId = nextId;
-    const inbox = nextId && createRemoteInbox({ client, userId: nextId, storage: localStorage });
+    inbox = nextId && createRemoteInbox({ client, userId: nextId, storage: localStorage });
     // للتشغيل اليدوي فقط: لا شيء في التطبيق يستدعي flushPending
     window.virmixInbox = inbox ? { listPending: inbox.listPending, flushPending: inbox.flushPending } : undefined;
     // خارج رد النداء، لأن supabase-js يقفل الجلسة أثناءه
-    setTimeout(() => use(inbox ? "remote" : "signedOut", inbox));
+    const next = inbox;
+    setTimeout(() => {
+      if (next) screens.showSignedIn();
+      else screens.showSignedOut();
+      use(next ? "remote" : "signedOut", next);
+    });
   });
 }
 
