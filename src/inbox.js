@@ -1,5 +1,8 @@
+import { initAuth } from "./auth.js";
 import { cleanArabicText } from "./generated/InboxRepository.js";
+import { readConfig } from "./lib/config.js";
 import { createLocalInbox, MAX_MESSAGE } from "./lib/localInbox.js";
+import { createRemoteInbox } from "./lib/remoteInbox.js";
 import { esc } from "./lib/text.js";
 
 const ERRORS = {
@@ -10,9 +13,18 @@ const ERRORS = {
 
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 
+const NOTES = {
+  local: "رسائل نصية تجريبية، محفوظة على هذا الجهاز فقط ولا تصل إلى أحد.",
+  remote: "رسائل نصية خاصة بينك وبين المشاركين في المحادثة.",
+  signedOut: "سجّل الدخول لعرض رسائلك."
+};
+
+const STATUS = { pending: " • بانتظار الإرسال", failed: " • لم تُرسل" };
+
 export function initInbox({ toast }) {
   const $ = (id) => document.getElementById(id);
-  const inbox = createLocalInbox(localStorage);
+  let inbox = null;
+  let mode = null;
   const text = $("inboxText");
   let openId = null;
   let nextCursor = null;
@@ -22,22 +34,40 @@ export function initInbox({ toast }) {
   const messageHtml = (m) => `
     <div class="inbox-msg ${m.mine ? "mine" : ""}">
       <div class="inbox-body" dir="auto">${esc(m.body)}</div>
-      <div class="muted">${esc(formatTime(m.createdAt))}${m.mine ? " • محفوظة محلياً" : ""}</div>
+      <div class="muted">${esc(formatTime(m.createdAt))}${mode === "local" ? (m.mine ? " • محفوظة محلياً" : "") : STATUS[m.status] ?? ""}</div>
     </div>`;
 
   async function renderList() {
-    const chats = await inbox.conversations();
+    if (!inbox) return;
+    const current = inbox;
+    let chats;
+    try {
+      chats = await current.conversations();
+    } catch {
+      if (current === inbox) {
+        $("inboxChats").innerHTML = `<p class="muted">تعذّر تحميل المحادثات.</p>
+          <button class="btn sm ghost" data-retry type="button">إعادة المحاولة</button>`;
+      }
+      return;
+    }
+    if (current !== inbox) return;
+    if (!chats.length) {
+      $("inboxChats").innerHTML = `<p class="muted">لا توجد محادثات بعد.</p>`;
+      return;
+    }
     $("inboxChats").innerHTML = chats.map(c => `
       <button class="inbox-chat" data-chat="${esc(c.id)}" data-name="${esc(c.name)}" type="button">
         <strong>${esc(c.name)}</strong>
-        <span class="muted" dir="auto">${esc(c.last.body)}</span>
+        <span class="muted" dir="auto">${esc(c.last?.body ?? "لا رسائل بعد")}</span>
       </button>`).join("");
   }
 
   async function renderPage(cursor = null) {
     const id = openId;
-    const page = await inbox.messages(id, { cursor });
-    if (id !== openId) return;
+    const current = inbox;
+    const page = await current.messages(id, { cursor });
+    if (id !== openId || current !== inbox) return;
+    if (mode === "remote" && page.source === "local") toast("تعذّر الاتصال، تظهر النسخة المحفوظة");
     const html = page.items.map(messageHtml).reverse().join("");
     const log = $("inboxLog");
     const fromBottom = log.scrollHeight - log.scrollTop;
@@ -69,6 +99,7 @@ export function initInbox({ toast }) {
   const guard = (run) => run().catch((error) => toast(ERRORS[error.code] ?? "حدث خطأ في الرسائل"));
 
   $("inboxChats").addEventListener("click", (e) => {
+    if (e.target.closest("[data-retry]")) return void guard(renderList);
     const chat = e.target.closest("[data-chat]");
     if (!chat) return;
     showThread(chat.dataset.chat, chat.dataset.name);
@@ -90,7 +121,7 @@ export function initInbox({ toast }) {
 
   $("inboxForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    if (openId === null) return;
+    if (openId === null || !inbox) return;
     const id = openId;
     const body = text.value;
     draftKey ??= newKey();
@@ -105,7 +136,42 @@ export function initInbox({ toast }) {
     });
   });
 
-  return guard(renderList);
+  function use(nextMode, nextInbox) {
+    mode = nextMode;
+    inbox = nextInbox;
+    $("inboxNote").textContent = NOTES[mode];
+    $("inboxChats").innerHTML = "";
+    showThread(null);
+    return guard(renderList);
+  }
+
+  // import.meta.env يضيفه Vite عند البناء، ولا وجود له عند فتح الملفات مباشرة
+  const config = readConfig(import.meta.env);
+  return config ? connect(config, use, toast) : use("local", createLocalInbox(localStorage));
+}
+
+async function connect({ url, key }, use, toast) {
+  const { createClient } = await import("@supabase/supabase-js");
+  // دون إعادة محاولة تلقائية: عند الانقطاع تظهر النسخة المحلية فوراً
+  const client = createClient(url, key, { db: { retry: false } });
+  let userId;
+  let inbox = null;
+  const screens = initAuth({ auth: client.auth, toast, getInbox: () => inbox });
+  client.auth.onAuthStateChange((_event, session) => {
+    const nextId = session?.user.id ?? null;
+    if (nextId === userId) return;
+    userId = nextId;
+    inbox = nextId && createRemoteInbox({ client, userId: nextId, storage: localStorage });
+    // للتشغيل اليدوي فقط: لا شيء في التطبيق يستدعي flushPending
+    window.virmixInbox = inbox ? { listPending: inbox.listPending, flushPending: inbox.flushPending } : undefined;
+    // خارج رد النداء، لأن supabase-js يقفل الجلسة أثناءه
+    const next = inbox;
+    setTimeout(() => {
+      if (next) screens.showSignedIn();
+      else screens.showSignedOut();
+      use(next ? "remote" : "signedOut", next);
+    });
+  });
 }
 
 /** randomUUID غير متاحة عند فتح الموقع عبر http من جهاز آخر على الشبكة المحلية. */

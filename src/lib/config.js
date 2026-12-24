@@ -1,0 +1,28 @@
+// إعدادات Supabase تأتي من متغيرات البيئة وقت البناء. لا تُكتب أي قيمة هنا.
+export const ENV_NAMES = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "ENABLE_MESSAGING_PULL"];
+
+/** يعيد null إذا لم تُضبط الإعدادات، فيبقى التطبيق على الوضع المحلي. */
+export function readConfig(env) {
+  const url = env?.SUPABASE_URL?.trim();
+  const key = env?.SUPABASE_ANON_KEY?.trim();
+  if (!url || !key || key.startsWith("replace_with_")) return null;
+  if (env.ENABLE_MESSAGING_PULL === "false") return null;
+
+  const { protocol, hostname } = new URL(url);
+  const isLocal = hostname === "localhost" || hostname === "127.0.0.1";
+  if (protocol !== "https:" && !isLocal) throw new Error("SUPABASE_URL must use https");
+  if (isPrivilegedKey(key)) throw new Error("SUPABASE_ANON_KEY must be the public key, not a secret one");
+  return { url, key };
+}
+
+/** المفتاح السري يتجاوز RLS، فيُرفض قبل أن يصل إلى ملفات المتصفح. */
+function isPrivilegedKey(key) {
+  if (key.startsWith("sb_secret_")) return true;
+  if (key.startsWith("sb_publishable_")) return false;
+  try {
+    const payload = key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).role !== "anon";
+  } catch {
+    return true;
+  }
+}

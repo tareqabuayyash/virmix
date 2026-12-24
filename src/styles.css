@@ -118,4 +118,6 @@ body{background-image:var(--bg-grad);min-height:100vh;padding-bottom:84px}
 .inbox-msg .muted{font-size:11.5px}
 #inboxText{font-family:inherit}
 #inboxCount.over{color:#fca5a5;font-weight:700}
-#inboxSend:disabled{opacity:.5;cursor:not-allowed}
+#inboxView label{display:block;margin-bottom:6px;font-size:13px}
+#inboxList .inbox-head{justify-content:space-between}
+.btn:disabled{opacity:.5;cursor:not-allowed}

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#170912" />
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json" vite-ignore />
   <title>VirMix — منصة الشباب</title>
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
@@ -85,8 +85,22 @@
 
     <section class="card" id="inboxView" aria-label="الرسائل" hidden>
       <div id="inboxList">
-        <strong>الرسائل</strong>
-        <p class="muted">رسائل نصية تجريبية، محفوظة على هذا الجهاز فقط ولا تصل إلى أحد.</p>
+        <div class="inbox-head">
+          <strong>الرسائل</strong>
+          <button class="btn sm ghost" id="signOut" type="button" hidden>تسجيل الخروج</button>
+        </div>
+        <p class="muted" id="inboxNote"></p>
+        <form class="composer" id="emailForm" novalidate hidden>
+          <label for="authEmail">البريد الإلكتروني</label>
+          <input id="authEmail" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" />
+          <button class="btn" id="sendCode" type="submit">أرسل الرمز</button>
+        </form>
+        <form class="composer" id="codeForm" novalidate hidden>
+          <label for="authCode">الرمز المرسل إلى <bdi id="codeTarget"></bdi></label>
+          <input id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" />
+          <button class="btn" id="verifyCode" type="submit">تأكيد</button>
+          <button class="btn ghost" id="changeEmail" type="button">تغيير البريد أو إعادة الإرسال</button>
+        </form>
         <div id="inboxChats"></div>
       </div>
       <div id="inboxThread" hidden>
