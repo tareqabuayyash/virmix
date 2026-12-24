@@ -3,7 +3,9 @@
 ينفّذ المالك هذه الخطوات من حساباته. ابدأ بمشروع **staging** منفصل، ثم كرّرها للإنتاج بعد نجاحها.
 
 ## 1. قاعدة البيانات
-راجع `supabase/migrations/20261224_inbox_foundation.sql`، ثم شغّل محتواه من SQL Editor.
+راجع الملفين في `supabase/migrations/`، ثم شغّل محتوى كل منهما من SQL Editor بهذا الترتيب. إن سبق تطبيق الأول فشغّل الثاني فقط:
+1. `20261224_inbox_foundation.sql`
+2. `20261225_profiles_and_direct_conversations.sql`
 
 ## 2. الدخول برمز البريد
 من قسم Authentication في لوحة Supabase:
@@ -31,10 +33,10 @@
 لا توجد بعد شاشة لإنشاء المحادثات. سجّل الدخول بحسابين تجريبيين، وانسخ معرّفيهما من Authentication ← Users، ثم شغّل في SQL Editor:
 
 ```sql
-with c as (insert into public.conversations default values returning id)
-insert into public.conversation_members (conversation_id, user_id)
-select c.id, u.id::uuid
-from c, (values ('USER_ID_1'), ('USER_ID_2')) as u(id);
+begin;
+select set_config('request.jwt.claims', '{"sub":"USER_ID_1"}', true);
+select public.start_direct_conversation('USER_ID_2');
+commit;
 ```
 
 ## 5. التحقق من RLS
@@ -42,7 +44,8 @@ from c, (values ('USER_ID_1'), ('USER_ID_2')) as u(id);
 - [ ] الحسابان الأول والثاني يريان المحادثة ويتبادلان الرسائل.
 - [ ] الحساب الثالث يرى "لا توجد محادثات بعد".
 - [ ] دون تسجيل دخول لا يظهر أي شيء.
-- [ ] في لوحة Supabase، ‏RLS مفعّل على الجداول الثلاثة، ولا تحذيرات في Security Advisor.
+- [ ] في لوحة Supabase، ‏RLS مفعّل على كل الجداول. تحذير Security Advisor من دوال `security definer` المتاحة للمستخدمين المسجّلين متوقع لدالتي `send_message_idempotent` و`start_direct_conversation`، وأي تحذير آخر يحتاج مراجعة.
+- [ ] كل حساب يقرأ صفّه فقط في `profiles`.
 
 ## 6. نشر `dist/`
 GitHub Pages ينشر الملفات المصدرية دون بناء، فيبقى على الوضع التجريبي. المقترح Cloudflare Pages:
