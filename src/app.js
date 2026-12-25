@@ -272,9 +272,20 @@ document.getElementById("resetDemoBtn").addEventListener("click", () => {
 
 renderFeed();
 
+// تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
+function onSession({ signedIn, initial }) {
+  document.getElementById("saveHint").textContent = "المنشورات محفوظة على هذا الجهاز فقط";
+  document.getElementById("loginBtn").hidden = signedIn;
+  // بوابة الدخول أول ما يراه الزائر، إلا إذا بدأ الكتابة قبل تحميلها
+  if (initial && !signedIn && document.activeElement === document.body) {
+    activeTab = "رسائل";
+    renderFeed();
+  }
+}
+
 // استيراد مستقل: تعطّل الرسائل لا يوقف باقي التطبيق
 import("./inbox.js")
-  .then(({ initInbox }) => initInbox({ toast }))
+  .then(({ initInbox }) => initInbox({ toast, onSession }))
   .catch(() => {
     document.getElementById("inboxView").textContent = "تعذّر تحميل الرسائل.";
   });
