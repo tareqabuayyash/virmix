@@ -259,9 +259,19 @@ importFile.addEventListener("change", async () => {
     if (hasPosts) savePosts(data.posts);
     if (hasProfile) saveProfile(data.profile);
     renderFeed();
+    modal.classList.remove("open"); // حقول النافذة تعرض الاسم السابق للاستيراد
     toast("تم استيراد البيانات");
   } catch { toast("ملف غير صالح"); }
   importFile.value = "";
+});
+
+// الزر يظهر بإضافة ?admin إلى العنوان. إخفاء بصري لا حماية، فلا يوضع في البطاقة ما هو سرّي
+const adminPreviewBtn = document.getElementById("adminPreviewBtn");
+adminPreviewBtn.hidden = !new URLSearchParams(location.search).has("admin");
+adminPreviewBtn.addEventListener("click", () => {
+  const card = document.getElementById("launchCard");
+  card.hidden = !card.hidden;
+  adminPreviewBtn.setAttribute("aria-expanded", String(!card.hidden));
 });
 
 document.getElementById("resetDemoBtn").addEventListener("click", () => {
