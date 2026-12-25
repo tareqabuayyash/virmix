@@ -1,0 +1,311 @@
+import { createApi } from "./api.js";
+import { checkFile, checkVideo, createFeed, createLike, LIMITS, sharedId, shareUrl, windowState } from "./core.js";
+import { playback } from "./providers.js";
+import { createUpload, readVideo } from "./upload.js";
+
+const MESSAGES = {
+  invalid_type: "الصيغ المقبولة: MP4 أو WebM",
+  invalid_size: "حجم الملف يجب ألا يتجاوز 100 ميغابايت",
+  invalid_duration: `مدة المقطع يجب أن تكون بين ${LIMITS.minSec} و${LIMITS.maxSec} ثانية`,
+  invalid_ratio: "المقطع يجب أن يكون عمودياً بنسبة 9:16",
+  unreadable: "تعذّرت قراءة الفيديو. جرّب ملفاً آخر",
+  not_authenticated: "سجّل الدخول أولاً",
+  session_expired: "انتهت جلستك. سجّل الدخول من جديد",
+  rate_limited: "وصلت إلى حد الرفع. حاول لاحقاً",
+  upload_already_finished: "اكتمل رفع هذا المقطع سابقاً",
+  mixcut_not_found: "هذا المقطع لم يعد متاحاً"
+};
+const messageOf = (error) => MESSAGES[error.code ?? error]
+  ?? (navigator.onLine ? "حدث خطأ. حاول مرة أخرى" : "لا يوجد اتصال بالإنترنت");
+
+const STATUS = { processing: "قيد المعالجة", ready: "منشور", failed: "تعذّر نشره" };
+
+/** @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string }} options */
+export function initMixCut({ client, root, cdnHost }) {
+  const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
+  const api = createApi(client);
+  const stopPlayer = setupFeed({ $, api, cdnHost, toast });
+  setupUpload({ $, api, toast });
+
+  let toastTimer;
+  function toast(text) {
+    $("toast").textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 3500);
+  }
+  return stopPlayer;
+}
+
+// ---------- التصفح والتشغيل ----------
+
+function setupFeed({ $, api, cdnHost, toast }) {
+  const list = $("feed");
+  const feed = createFeed(api.feed);
+  const cards = [];
+  let active = -1;
+  let muted = true;
+  // من يطلب تقليل الحركة يشغّل بنفسه
+  let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) if (entry.isIntersecting) activate(Number(entry.target.dataset.index));
+  }, { root: list, threshold: 0.6 });
+
+  function activate(index) {
+    if (index === active) return;
+    const previous = active;
+    active = index;
+    // لا يتأثر إلا جوار الموضعين القديم والجديد، مهما طالت القائمة
+    const affected = new Set([previous, index].flatMap(i => [i - 1, i, i + 1]));
+    for (const i of affected) cards[i]?.setState(windowState(i, active));
+    if (index >= cards.length - 3) loadMore();
+  }
+
+  async function play(video) {
+    video.muted = muted;
+    try {
+      await video.play();
+    } catch (error) {
+      // المتصفح يمنع الصوت قبل تفاعل المستخدم: نعود إلى الكتم بدل التوقف
+      if (error.name !== "NotAllowedError" || muted) return;
+      setMuted(true);
+      video.play().catch(() => {});
+    }
+  }
+
+  function setMuted(value) {
+    muted = value;
+    $("sound").setAttribute("aria-pressed", String(!muted));
+    $("sound").textContent = muted ? "🔇" : "🔊";
+    const video = cards[active]?.video;
+    if (video) video.muted = muted;
+  }
+
+  function createCard(item, index) {
+    const urls = playback(item, cdnHost);
+    const el = $("card").content.firstElementChild.cloneNode(true);
+    const part = (name) => el.querySelector(`[data-part="${name}"]`);
+    const card = { video: null, setState };
+    el.dataset.index = index;
+    part("caption").textContent = item.caption;
+
+    function setState(state) {
+      if (state === "far" || !urls) return unload();
+      if (!card.video) mount();
+      if (state === "near") return card.video.pause();
+      if (!card.video.src) card.video.src = urls.src;
+      part("error").hidden = true;
+      if (!paused && !document.hidden) play(card.video);
+    }
+
+    function mount() {
+      const video = document.createElement("video");
+      Object.assign(video, { loop: true, playsInline: true, muted: true, preload: "none", poster: urls.poster });
+      video.onplaying = () => { part("tap").dataset.playing = "true"; };
+      video.onpause = () => { part("tap").dataset.playing = "false"; };
+      video.onerror = () => { if (video.getAttribute("src")) part("error").hidden = false; };
+      part("frame").append(video);
+      card.video = video;
+    }
+
+    // إزالة العنصر وحدها لا تحرّر الذاكرة والاتصال، فيُفرَّغ المصدر أولاً
+    function unload() {
+      if (!card.video) return;
+      card.video.pause();
+      card.video.removeAttribute("src");
+      card.video.load();
+      card.video.remove();
+      card.video = null;
+    }
+
+    if (!urls) part("error").hidden = false;
+    part("tap").addEventListener("click", () => {
+      if (!card.video) return;
+      paused = !card.video.paused;
+      if (paused) card.video.pause();
+      else play(card.video);
+    });
+    part("retry").addEventListener("click", () => {
+      unload();
+      paused = false;
+      setState("active");
+    });
+
+    const showLike = ({ liked, count }, error) => {
+      part("like").setAttribute("aria-pressed", String(liked));
+      part("count").textContent = count.toLocaleString("ar", { notation: "compact" });
+      if (error) toast(messageOf(error));
+    };
+    const like = createLike({ liked: item.liked_by_me, count: item.likes_count }, (liked) => api.setLike(item.id, liked), showLike);
+    showLike({ liked: item.liked_by_me, count: item.likes_count });
+    part("like").addEventListener("click", async () => {
+      if (await api.isSignedIn()) like.toggle();
+      else toast(MESSAGES.not_authenticated);
+    });
+
+    part("share").addEventListener("click", async () => {
+      const url = shareUrl(item.id, location.href);
+      try {
+        if (navigator.share) return await navigator.share({ title: "MixCut", text: item.caption, url });
+        await navigator.clipboard.writeText(url);
+        toast("نُسخ رابط المقطع");
+      } catch (error) {
+        if (error.name !== "AbortError") prompt("انسخ رابط المقطع:", url);
+      }
+    });
+    return { card, el };
+  }
+
+  function append(items) {
+    for (const item of items) {
+      const { card, el } = createCard(item, cards.length);
+      cards.push(card);
+      list.append(el);
+      observer.observe(el);
+    }
+  }
+
+  function showNotice(text, canRetry = false) {
+    $("notice").hidden = !text;
+    $("noticeText").textContent = text ?? "";
+    $("reload").hidden = !canRetry;
+  }
+
+  async function loadMore() {
+    try {
+      append(await feed.next());
+      showNotice(cards.length || !feed.done ? null : "لا توجد مقاطع بعد. كن أول من ينشر");
+    } catch (error) {
+      if (cards.length) toast(messageOf(error));
+      else showNotice(messageOf(error), true);
+    }
+  }
+
+  async function start() {
+    const id = sharedId(location.search);
+    if (id) {
+      const shared = await api.get(id).catch(() => null);
+      if (shared) append(feed.unique([shared]));
+      else toast(MESSAGES.mixcut_not_found);
+    }
+    await loadMore();
+  }
+
+  const onVisibility = () => {
+    const video = cards[active]?.video;
+    if (!video) return;
+    if (document.hidden) video.pause();
+    else if (!paused) play(video);
+  };
+  const onOnline = () => { if (!feed.done && active >= cards.length - 3) loadMore(); };
+
+  $("sound").addEventListener("click", () => setMuted(!muted));
+  $("reload").addEventListener("click", loadMore);
+  document.addEventListener("visibilitychange", onVisibility);
+  addEventListener("online", onOnline);
+  setMuted(true);
+  start();
+
+  return () => {
+    observer.disconnect();
+    document.removeEventListener("visibilitychange", onVisibility);
+    removeEventListener("online", onOnline);
+    cards.forEach(card => card.setState("far"));
+  };
+}
+
+// ---------- الرفع ----------
+
+function setupUpload({ $, api, toast }) {
+  const dialog = $("dialog");
+  const input = $("file");
+  const submit = $("submit");
+  let selected = null;
+  let upload = null;
+  let busy = false;
+
+  const say = (text) => { $("uploadStatus").textContent = text; };
+  const warnBeforeLeaving = (event) => event.preventDefault();
+
+  function reset() {
+    selected = upload = null;
+    $("form").reset();
+    submit.disabled = true;
+    submit.textContent = "نشر";
+    $("progress").hidden = true;
+  }
+
+  async function showMine() {
+    const items = await api.mine().catch(() => []);
+    $("mine").replaceChildren(...items.map(({ caption, status }) => {
+      const row = document.createElement("li");
+      const name = document.createElement("bdi");
+      name.textContent = caption || "بلا وصف";
+      row.append(name, ` — ${STATUS[status]}`);
+      return row;
+    }));
+    $("mineTitle").hidden = !items.length;
+  }
+
+  $("open").addEventListener("click", async () => {
+    if (!await api.isSignedIn()) return toast(MESSAGES.not_authenticated);
+    say("");
+    dialog.showModal();
+    showMine();
+  });
+  $("close").addEventListener("click", () => dialog.close());
+  // Esc أثناء الرفع لا يخفي التقدّم
+  dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
+
+  input.addEventListener("change", async () => {
+    selected = upload = null;
+    submit.disabled = true;
+    const file = input.files[0];
+    if (!file) return;
+    say("جارٍ فحص الملف…");
+    try {
+      const problem = checkFile(file);
+      if (problem) throw problem;
+      const video = await readVideo(file);
+      if (input.files[0] !== file) return;
+      const invalid = checkVideo(video);
+      if (invalid) throw invalid;
+      selected = { file, durationSec: Math.round(video.duration) };
+      submit.disabled = false;
+      say("الملف جاهز للنشر");
+    } catch (error) {
+      say(messageOf(error));
+    }
+  });
+
+  // تغيير الوصف بعد محاولة فاشلة يبدأ رفعاً جديداً، لأن السجل السابق حُفظ بالوصف القديم
+  $("captionInput").addEventListener("input", () => { upload = null; });
+
+  $("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selected || busy) return;
+    busy = true;
+    submit.disabled = input.disabled = $("captionInput").disabled = $("close").disabled = true;
+    $("progress").hidden = false;
+    addEventListener("beforeunload", warnBeforeLeaving);
+    say("جارٍ الرفع… أبقِ الصفحة مفتوحة");
+    upload ??= createUpload({
+      ...selected, caption: $("captionInput").value.trim(), api,
+      onProgress: (ratio) => { $("progress").value = ratio; }
+    });
+    try {
+      await upload.start();
+      reset();
+      say("اكتمل الرفع. يظهر المقطع بعد المعالجة، ويمكنك إغلاق الصفحة");
+      showMine();
+    } catch (error) {
+      say(messageOf(error));
+      submit.disabled = false;
+      submit.textContent = "إعادة المحاولة";
+    } finally {
+      busy = false;
+      input.disabled = $("captionInput").disabled = $("close").disabled = false;
+      removeEventListener("beforeunload", warnBeforeLeaving);
+    }
+  });
+}

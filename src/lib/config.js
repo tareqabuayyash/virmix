@@ -1,12 +1,24 @@
 // إعدادات Supabase تأتي من متغيرات البيئة وقت البناء. لا تُكتب أي قيمة هنا.
-export const ENV_NAMES = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "ENABLE_MESSAGING_PULL"];
+export const ENV_NAMES = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "ENABLE_MESSAGING_PULL", "MIXCUT_CDN_HOST"];
 
 /** يعيد null إذا لم تُضبط الإعدادات، فيبقى التطبيق على الوضع المحلي. */
 export function readConfig(env) {
+  return env?.ENABLE_MESSAGING_PULL === "false" ? null : readSupabase(env);
+}
+
+/** MixCut مستقل عن الرسائل. حذف MIXCUT_CDN_HOST يوقفه وحده. */
+export function readMixcutConfig(env) {
+  const cdnHost = env?.MIXCUT_CDN_HOST?.trim();
+  if (!cdnHost || cdnHost.startsWith("replace_with_")) return null;
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(cdnHost)) throw new Error("MIXCUT_CDN_HOST must be a host name only");
+  const supabase = readSupabase(env);
+  return supabase && { ...supabase, cdnHost };
+}
+
+function readSupabase(env) {
   const url = env?.SUPABASE_URL?.trim();
   const key = env?.SUPABASE_ANON_KEY?.trim();
   if (!url || !key || key.startsWith("replace_with_")) return null;
-  if (env.ENABLE_MESSAGING_PULL === "false") return null;
 
   const { protocol, hostname } = new URL(url);
   const isLocal = hostname === "localhost" || hostname === "127.0.0.1";

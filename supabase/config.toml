@@ -1,0 +1,3 @@
+# الدالة تتحقق بنفسها: رمز الجلسة في upload-intent، وتوقيع Bunny في webhook (لا يحمل رمز جلسة)
+[functions.mixcut]
+verify_jwt = false
