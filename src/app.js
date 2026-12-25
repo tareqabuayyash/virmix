@@ -121,6 +121,7 @@ function renderFeed() {
           <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
           <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
           <button class="act-btn" data-act="report">إبلاغ</button>
+          ${canBlock(p) ? `<button class="act-btn" data-act="block">حظر</button>` : ""}
         </div>
         <div class="comments" data-comments>
           ${commentsHtml}
@@ -198,7 +199,9 @@ document.getElementById("feed").addEventListener("click", (e) => {
       renderFeed();
       toast("تم حذف المنشور");
     } else if (act === "report") {
-      openReport(posts[idx]);
+      reportPost(posts[idx]);
+    } else if (act === "block") {
+      blockAuthor(posts[idx]);
     }
   }
 });
@@ -315,29 +318,54 @@ importFile.addEventListener("change", async () => {
 // ---------- الإبلاغ والحظر ----------
 
 const reportDialog = document.getElementById("reportDialog");
-let reportedPost = null;
-document.getElementById("reportReasons").innerHTML = REASONS.map(r =>
-  `<label class="check"><input type="radio" name="reason" value="${esc(r)}" required /> <span>${esc(r)}</span></label>`
+let sendReport = null;
+document.getElementById("reportReasons").innerHTML = Object.entries(REASONS).map(([value, label]) =>
+  `<label class="check"><input type="radio" name="reason" value="${value}" required /> <span>${label}</span></label>`
 ).join("");
 
-function openReport(post) {
-  reportedPost = post;
+/** نافذة واحدة للمنشورات والرسائل. onSend يستلم { reason, block }. */
+function openReport({ title, note, name, canBlock, onSend }) {
+  sendReport = onSend;
   document.getElementById("reportForm").reset();
-  document.getElementById("blockName").textContent = post.author;
-  // لا يحظر المستخدم اسمه، وإلا اختفت منشوراته
-  document.getElementById("blockRow").hidden = isSameName(post.author, loadProfile().name);
+  document.getElementById("reportTitle").textContent = title;
+  document.getElementById("reportNote").textContent = note;
+  document.getElementById("blockName").textContent = name;
+  document.getElementById("blockRow").hidden = !canBlock;
   reportDialog.returnValue = "";
   reportDialog.showModal();
 }
 
 reportDialog.addEventListener("close", () => {
   if (reportDialog.returnValue !== "send") return;
-  moderation.report(reportedPost.id, new FormData(document.getElementById("reportForm")).get("reason"));
-  const block = document.getElementById("blockAuthor").checked;
-  if (block) moderation.block(reportedPost.author);
-  renderFeed();
-  toast(block ? "أُخفي المنشور وحُظر الحساب" : "أُخفي المنشور");
+  sendReport({
+    reason: new FormData(document.getElementById("reportForm")).get("reason"),
+    block: document.getElementById("blockAuthor").checked
+  });
 });
+
+// لا يحظر المستخدم اسمه، وإلا اختفت منشوراته
+const canBlock = (post) => !isSameName(post.author, loadProfile().name);
+
+function blockAuthor(post) {
+  moderation.block(post.author);
+  renderFeed();
+  toast(`حُظر ${post.author}. التراجع من "حسابي"`);
+}
+
+function reportPost(post) {
+  openReport({
+    title: "الإبلاغ عن منشور",
+    note: "المنشورات محفوظة على هذا الجهاز، فيُخفى المنشور ويُحفظ البلاغ هنا فقط ولا يصل إلى فريق VirMix.",
+    name: post.author,
+    canBlock: canBlock(post),
+    onSend({ reason, block }) {
+      moderation.report(post.id, reason);
+      if (block) return blockAuthor(post);
+      renderFeed();
+      toast("أُخفي المنشور");
+    }
+  });
+}
 
 function renderModeration() {
   const blocked = moderation.blocked();
@@ -425,7 +453,7 @@ function onSession({ signedIn, initial }) {
 
 // استيراد مستقل: تعطّل الرسائل لا يوقف باقي التطبيق
 import("./inbox.js")
-  .then(({ initInbox }) => initInbox({ toast, onSession }))
+  .then(({ initInbox }) => initInbox({ toast, onSession, openReport }))
   .catch(() => {
     document.getElementById("inboxView").textContent = "تعذّر تحميل الرسائل.";
   });

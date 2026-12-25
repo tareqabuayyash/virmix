@@ -136,12 +136,17 @@
         </form>
         <p class="form-error" id="authError" role="alert"></p>
         <div id="inboxChats"></div>
+        <details class="blocked-peers" id="inboxBlocked" hidden>
+          <summary>الحسابات المحظورة (<span id="inboxBlockedCount">0</span>)</summary>
+          <ul id="inboxBlockedList"></ul>
+        </details>
         <p class="muted auth-hint">عند إنشاء حساب نرسل رسالة تأكيد إلى بريدك، ثم تُدخل الرمز أو تفتح الرابط الذي فيها. بالمتابعة توافق على <a href="./terms.html">الشروط</a> و<a href="./privacy.html">الخصوصية</a>.</p>
       </div>
       <div id="inboxThread" hidden>
         <div class="inbox-head">
           <button class="btn sm ghost" id="inboxBack" type="button">رجوع</button>
           <strong id="inboxTitle"></strong>
+          <button class="btn sm ghost danger" id="inboxBlock" type="button" hidden>حظر</button>
         </div>
         <div class="inbox-log" id="inboxLog" role="log" aria-label="رسائل المحادثة" tabindex="0">
           <button class="btn sm ghost" id="inboxOlder" type="button" hidden>رسائل أقدم</button>
@@ -233,6 +238,13 @@
         </nav>
       </section>
 
+      <section class="card settings-card" aria-labelledby="deleteAccountTitle">
+        <h3 id="deleteAccountTitle">حذف الحساب</h3>
+        <p class="muted">يحذف حسابك ورسائلك من خادم VirMix نهائياً. منشوراتك على هذا الجهاز لا تتأثر، ولها القسم التالي.</p>
+        <button class="btn sm ghost danger" id="deleteAccountBtn" type="button" hidden>حذف حسابي نهائياً</button>
+        <p class="muted" id="deleteAccountSignedOut">سجّل الدخول لحذف حسابك من هنا، أو اطّلع على <a href="./delete-account.html">الطرق الأخرى</a>.</p>
+      </section>
+
       <section class="card settings-card" aria-labelledby="wipeTitle">
         <h3 id="wipeTitle">حذف بيانات هذا الجهاز</h3>
         <p class="muted">يمسح كل ما حفظه VirMix في هذا المتصفح. لا يحذف حسابك على الخادم.</p>
@@ -284,12 +296,41 @@
     </form>
   </dialog>
 
+  <dialog class="modal-box" id="deleteAccountDialog" aria-labelledby="deleteDialogTitle" aria-describedby="deleteDialogText">
+    <form class="form-card" id="deleteAccountForm" method="post" novalidate>
+      <h3 id="deleteDialogTitle">حذف حسابك نهائياً؟</h3>
+      <div id="deleteDialogText">
+        <strong>يُحذف فوراً:</strong>
+        <ul>
+          <li>بريدك وحسابك وملفك على الخادم</li>
+          <li>كل رسائلك، فتختفي من محادثات الطرف الآخر</li>
+          <li>قائمة الحظر</li>
+        </ul>
+        <strong>يُحتفظ به لأسباب أمنية:</strong>
+        <ul>
+          <li>البلاغات ونص المحتوى المُبلَّغ عنه، دون ربطها بحسابك</li>
+          <li>النسخ الاحتياطية والسجلات التقنية لدى مزوّد الخدمة، مدة محدودة</li>
+        </ul>
+        <strong>لا يتأثر:</strong> منشوراتك المحفوظة على هذا الجهاز.
+      </div>
+      <label for="deletePassword">1. كلمة السر</label>
+      <input id="deletePassword" type="password" dir="ltr" autocomplete="current-password" aria-describedby="deleteError" />
+      <label for="deletePhrase">2. اكتب <strong>حذف حسابي</strong> للتأكيد</label>
+      <input id="deletePhrase" type="text" autocomplete="off" />
+      <p class="form-error" id="deleteError" role="alert"></p>
+      <div class="report-actions">
+        <button class="btn sm ghost" id="deleteCancel" type="button">إلغاء</button>
+        <button class="btn sm danger-solid" id="deleteNow" type="submit" disabled>حذف الحساب نهائياً</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="modal-box" id="reportDialog" aria-labelledby="reportTitle">
     <form method="dialog" id="reportForm">
       <h3 id="reportTitle" style="margin:0 0 6px">الإبلاغ عن منشور</h3>
-      <p class="muted">يُخفى المنشور ويُحفظ البلاغ على هذا الجهاز فقط، ولا يصل إلى فريق VirMix في المرحلة الحالية.</p>
+      <p class="muted" id="reportNote"></p>
       <div id="reportReasons"></div>
-      <label class="check" id="blockRow"><input type="checkbox" id="blockAuthor" /> <span>حظر <bdi id="blockName"></bdi> وإخفاء منشوراته وتعليقاته</span></label>
+      <label class="check" id="blockRow"><input type="checkbox" id="blockAuthor" /> <span>حظر <bdi id="blockName"></bdi> وإخفاء محتواه</span></label>
       <div class="report-actions">
         <button class="btn sm ghost" value="cancel" type="submit" formnovalidate>إلغاء</button>
         <button class="btn sm" value="send" type="submit">إبلاغ وإخفاء</button>

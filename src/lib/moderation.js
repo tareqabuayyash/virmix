@@ -1,6 +1,14 @@
-// إبلاغ وحظر على هذا الجهاز فقط. لا خادم يستقبل البلاغات بعد.
+// إبلاغ وحظر المنشورات على هذا الجهاز فقط، لأن المنشورات نفسها محلية. الرسائل لها مسار الخادم في remoteInbox.js
 const KEY = "virmix_moderation_v1";
-export const REASONS = ["مزعج أو احتيال", "إساءة أو تحرش", "عنف أو كراهية", "محتوى جنسي", "يعرّض قاصراً للخطر", "سبب آخر"];
+/** المفاتيح مطابقة لقيود جدول reports في قاعدة البيانات. */
+export const REASONS = {
+  spam: "مزعج أو احتيال",
+  harassment: "إساءة أو تحرش",
+  violence: "عنف أو كراهية",
+  sexual: "محتوى جنسي",
+  minor_safety: "يعرّض قاصراً للخطر",
+  other: "سبب آخر"
+};
 
 const nameKey = (name) => String(name ?? "").normalize("NFKC").trim().toLowerCase();
 
@@ -36,6 +44,24 @@ export function createModeration(storage) {
       return posts
         .filter(p => !reported.has(p.id) && !names.has(nameKey(p.author)))
         .map(p => names.size && p.comments ? { ...p, comments: p.comments.filter(c => !names.has(nameKey(c?.author))) } : p);
+    }
+  };
+}
+
+/** معرّفات الرسائل التي أبلغ عنها المستخدم، فتبقى مخفية عنه بعد إعادة الفتح. لا تحفظ نص الرسالة. */
+export function createHiddenMessages(storage, key) {
+  const read = () => {
+    try {
+      const ids = JSON.parse(storage.getItem(key));
+      return Array.isArray(ids) ? ids : [];
+    } catch { return []; }
+  };
+  return {
+    add: (id) => storage.setItem(key, JSON.stringify([...new Set([...read(), id])].slice(-500))),
+    has(id) { return read().includes(id); },
+    filter(messages) {
+      const ids = new Set(read());
+      return ids.size ? messages.filter(m => !ids.has(m.id)) : messages;
     }
   };
 }
