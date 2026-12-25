@@ -153,13 +153,6 @@ body{min-height:100vh;padding-bottom:84px}
 .inbox-msg{align-self:flex-start;max-width:80%;padding:8px 12px;border-radius:14px;background:var(--bg)}
 .inbox-msg.mine{align-self:flex-end;background:var(--tint)}
 .inbox-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px}
-.link-btn{padding:4px 6px;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;cursor:pointer}
-.link-btn:hover{text-decoration:underline}
-#inboxTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.blocked-peers{margin-top:14px;font-size:13.5px}
-.blocked-peers summary{cursor:pointer;color:var(--mut)}
-.blocked-peers ul{list-style:none;margin:8px 0 0;padding:0}
-.blocked-peers li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
 .inbox-msg .muted{font-size:11.5px}
 #inboxCount.over{color:var(--bad);font-weight:700}
 .auth-modes{display:flex;gap:8px;margin-bottom:14px}

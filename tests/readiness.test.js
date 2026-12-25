@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { clearDeviceData, createModeration, isSameName, REASONS } from "../src/lib/moderation.js";
+import { clearDeviceData, createModeration, isSameName } from "../src/lib/moderation.js";
 import { mockPosts } from "../src/mocks/fixtures.js";
 
 const read = (file) => readFileSync(file, "utf8");
@@ -92,8 +92,8 @@ it("كل الروابط الداخلية تشير إلى صفحات موجودة
 describe("الإبلاغ والحظر", () => {
   it("الإبلاغ يخفي المنشور ويبقى بعد إعادة الفتح، ويمكن التراجع", () => {
     const storage = memoryStorage();
-    createModeration(storage).report("mock-post", "other");
-    createModeration(storage).report("mock-post", "other");
+    createModeration(storage).report("mock-post", "سبب آخر");
+    createModeration(storage).report("mock-post", "سبب آخر");
     const reopened = createModeration(storage);
     expect(reopened.reportCount()).toBe(1);
     expect(reopened.filter(mockPosts).map(p => p.id)).toEqual(["mock-reel"]);

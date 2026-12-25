@@ -1,4 +1,4 @@
-import { authMessage, createEmailAuth, isDeletePhrase, linkError } from "./lib/emailAuth.js";
+import { authMessage, createEmailAuth, linkError } from "./lib/emailAuth.js";
 
 const CODE_NOTES = {
   signup: "إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح. وإن كان للبريد حساب سابق فلن تصلك رسالة، فارجع وسجّل الدخول.",
@@ -6,7 +6,7 @@ const CODE_NOTES = {
 };
 
 /** يربط نماذج الدخول والخروج. تغيّر الجلسة نفسه يعالجه onAuthStateChange في inbox.js. */
-export function initAuth({ auth, toast, getInbox, deleteAccount }) {
+export function initAuth({ auth, toast, getInbox }) {
   const $ = (id) => document.getElementById(id);
   const emailAuth = createEmailAuth(auth);
   const revealButtons = document.querySelectorAll("[data-reveal]");
@@ -32,12 +32,9 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     $("credentialsForm").hidden = step !== "credentials";
     $("codeForm").hidden = step !== "code";
     $("accountCard").hidden = step !== "signedIn";
-    $("deleteAccountBtn").hidden = step !== "signedIn";
-    $("deleteAccountSignedOut").hidden = step === "signedIn";
-    $("deleteAccountDialog").close();
     for (const button of signOutButtons) button.hidden = step !== "signedIn";
     // لا تبقى كلمة السر أو الرمز في الصفحة بعد انتهاء الحاجة إليهما
-    for (const id of ["authPassword", "newPassword", "authCode", "deletePassword"]) $(id).value = "";
+    for (const id of ["authPassword", "newPassword", "authCode"]) $(id).value = "";
     for (const button of revealButtons) reveal(button, false);
     showError(null);
   }
@@ -148,33 +145,6 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
       }, (error) => { if (error) toast(authMessage(error)); });
     });
   }
-
-  const deleteDialog = $("deleteAccountDialog");
-  const showDeleteError = (error) => { $("deleteError").textContent = error ? authMessage(error) : ""; };
-  const updateDelete = () => {
-    $("deleteNow").disabled = !$("deletePassword").value || !isDeletePhrase($("deletePhrase").value);
-  };
-  $("deleteAccountBtn").addEventListener("click", () => {
-    $("deleteAccountForm").reset();
-    showDeleteError(null);
-    updateDelete();
-    deleteDialog.showModal();
-  });
-  $("deleteAccountForm").addEventListener("input", updateDelete);
-  $("deleteCancel").addEventListener("click", () => deleteDialog.close());
-  deleteDialog.addEventListener("close", () => { $("deletePassword").value = ""; });
-  $("deleteAccountForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const inbox = getInbox();
-    submit($("deleteNow"), async () => {
-      await emailAuth.deleteAccount(
-        { password: $("deletePassword").value, phrase: $("deletePhrase").value }, deleteAccount
-      );
-      inbox?.clearLocal();
-      deleteDialog.close();
-      toast("حُذف حسابك نهائياً");
-    }, showDeleteError);
-  });
 
   let first = true;
   return {

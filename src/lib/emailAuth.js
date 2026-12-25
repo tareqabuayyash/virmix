@@ -30,9 +30,6 @@ const ERRORS = {
   otp_disabled: "لا يوجد حساب بهذا البريد",
   email_address_invalid: "هذا البريد غير مقبول. استخدم بريداً آخر",
   email_address_not_authorized: "لا يمكن الإرسال إلى هذا البريد حالياً",
-  delete_confirmation: "اكتب عبارة التأكيد كما هي",
-  reauthentication_required: "انتهت مهلة التأكيد. أعد كتابة كلمة السر",
-  delete_failed: "تعذّر تأكيد حذف الحساب. حاول لاحقاً أو راسلنا من صفحة حذف الحساب",
   user_banned: "هذا الحساب موقوف"
 };
 
@@ -59,8 +56,6 @@ export function checkNewPassword(password) {
   if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) return "long_password";
   return null;
 }
-
-export const isDeletePhrase = (text) => text.trim().replace(/\s+/g, " ") === "حذف حسابي";
 
 export function createEmailAuth(auth, now = Date.now) {
   let sentAt = null;
@@ -127,24 +122,10 @@ export function createEmailAuth(auth, now = Date.now) {
     await run(auth.updateUser({ password }));
   }
 
-  /**
-   * تأكيد مزدوج: العبارة، ثم كلمة السر. قاعدة البيانات تشترط دخولاً حديثاً أيضاً،
-   * فإعادة الدخول هنا شرط فعلي وليست شكلية.
-   */
-  async function deleteAccount({ password, phrase }, requestDeletion) {
-    if (!isDeletePhrase(phrase)) throw codeError("delete_confirmation");
-    const { data } = await auth.getSession();
-    await signIn(data.session?.user.email ?? "", password);
-    const { error } = await requestDeletion();
-    if (error) throw codeError(error.message === "reauthentication_required" ? error.message : "delete_failed");
-    // الحساب لم يعد موجوداً، فرفض الخادم لتسجيل الخروج متوقع
-    await run(auth.signOut({ scope: "local" })).catch(() => {});
-  }
-
   /** من هذا الجهاز فقط. */
   const signOut = () => run(auth.signOut({ scope: "local" }));
 
-  return { signIn, signUp, resendConfirmation, sendCode, verifyCode, changePassword, deleteAccount, signOut };
+  return { signIn, signUp, resendConfirmation, sendCode, verifyCode, changePassword, signOut };
 }
 
 async function run(request) {

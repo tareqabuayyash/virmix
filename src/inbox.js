@@ -7,15 +7,8 @@ import { esc } from "./lib/text.js";
 
 const ERRORS = {
   empty_message: "اكتب رسالة أولاً",
-  not_allowed: "لا يمكن الإرسال في هذه المحادثة",
-  rate_limited: "وصلت إلى الحد اليومي. حاول لاحقاً",
   message_too_long: `الرسالة أطول من ${MAX_MESSAGE} حرف`,
   not_saved: "تعذّر حفظ الرسالة، قد تكون مساحة التخزين ممتلئة"
-};
-
-const REPORT_NOTES = {
-  local: "تجربة على هذا الجهاز فقط: تختفي الرسالة ولا يصل البلاغ إلى أحد.",
-  remote: "يصل البلاغ مع نص الرسالة إلى فريق VirMix للمراجعة، وتختفي الرسالة عندك. لا نُعلم الطرف الآخر."
 };
 
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
@@ -28,22 +21,20 @@ const NOTES = {
 
 const STATUS = { pending: " • بانتظار الإرسال", failed: " • لم تُرسل" };
 
-export function initInbox({ toast, onSession, openReport }) {
+export function initInbox({ toast, onSession }) {
   const $ = (id) => document.getElementById(id);
   let inbox = null;
   let mode = null;
   const text = $("inboxText");
   let openId = null;
   let nextCursor = null;
-  /** @type {Map<string, { id: string, name: string, peerId: string | null }>} */
-  let chatsById = new Map();
   // مفتاح المسودة ثابت حتى تُرسل أو يتغير نصها، فالضغط المكرر لا يكرر الرسالة
   let draftKey = null;
 
   const messageHtml = (m) => `
     <div class="inbox-msg ${m.mine ? "mine" : ""}">
       <div class="inbox-body" dir="auto">${esc(m.body)}</div>
-      <div class="muted">${esc(formatTime(m.createdAt))}${mode === "local" ? (m.mine ? " • محفوظة محلياً" : "") : STATUS[m.status] ?? ""}${m.mine ? "" : ` <button class="link-btn" data-report="${esc(m.id)}" type="button">إبلاغ</button>`}</div>
+      <div class="muted">${esc(formatTime(m.createdAt))}${mode === "local" ? (m.mine ? " • محفوظة محلياً" : "") : STATUS[m.status] ?? ""}</div>
     </div>`;
 
   async function renderList() {
@@ -60,34 +51,15 @@ export function initInbox({ toast, onSession, openReport }) {
       return;
     }
     if (current !== inbox) return;
-    chatsById = new Map(chats.map(c => [c.id, c]));
-    renderBlocked(current);
     if (!chats.length) {
       $("inboxChats").innerHTML = `<p class="muted">لا توجد محادثات بعد.</p>`;
       return;
     }
     $("inboxChats").innerHTML = chats.map(c => `
-      <button class="inbox-chat" data-chat="${esc(c.id)}" type="button">
+      <button class="inbox-chat" data-chat="${esc(c.id)}" data-name="${esc(c.name)}" type="button">
         <strong>${esc(c.name)}</strong>
         <span class="muted" dir="auto">${esc(c.last?.body ?? "لا رسائل بعد")}</span>
       </button>`).join("");
-  }
-
-  async function renderBlocked(current) {
-    const list = await current.blocked().catch(() => []);
-    if (current !== inbox) return;
-    $("inboxBlocked").hidden = !list.length;
-    $("inboxBlockedCount").textContent = list.length;
-    $("inboxBlockedList").innerHTML = list.map(({ id, name }) =>
-      `<li><bdi>${esc(name)}</bdi> <button class="btn sm ghost" data-unblock-peer="${esc(id)}" type="button">إلغاء الحظر</button></li>`
-    ).join("");
-  }
-
-  async function block({ name, peerId }) {
-    await inbox.block(peerId);
-    showThread(null);
-    await renderList();
-    toast(`حُظر ${name} واختفت المحادثة`);
   }
 
   async function renderPage(cursor = null) {
@@ -115,13 +87,11 @@ export function initInbox({ toast, onSession, openReport }) {
     $("inboxSend").disabled = length === 0 || length > MAX_MESSAGE;
   }
 
-  function showThread(id) {
-    const chat = chatsById.get(id);
+  function showThread(id, name = "") {
     openId = id;
     $("inboxList").hidden = id !== null;
     $("inboxThread").hidden = id === null;
-    $("inboxTitle").textContent = chat?.name ?? "";
-    $("inboxBlock").hidden = !chat?.peerId;
+    $("inboxTitle").textContent = name;
     text.value = "";
     updateDraft();
   }
@@ -132,44 +102,13 @@ export function initInbox({ toast, onSession, openReport }) {
     if (e.target.closest("[data-retry]")) return void guard(renderList);
     const chat = e.target.closest("[data-chat]");
     if (!chat) return;
-    showThread(chat.dataset.chat);
+    showThread(chat.dataset.chat, chat.dataset.name);
     guard(() => renderPage());
   });
 
   $("inboxBack").addEventListener("click", () => {
     showThread(null);
     guard(renderList);
-  });
-
-  $("inboxBlock").addEventListener("click", () => {
-    const chat = chatsById.get(openId);
-    if (chat) guard(() => block(chat));
-  });
-
-  $("inboxBlockedList").addEventListener("click", (e) => {
-    const button = e.target.closest("[data-unblock-peer]");
-    if (button) guard(async () => {
-      await inbox.unblock(button.dataset.unblockPeer);
-      await renderList();
-    });
-  });
-
-  $("inboxMessages").addEventListener("click", (e) => {
-    const button = e.target.closest("[data-report]");
-    const chat = chatsById.get(openId);
-    if (!button || !chat) return;
-    openReport({
-      title: "الإبلاغ عن رسالة",
-      note: REPORT_NOTES[mode],
-      name: chat.name,
-      canBlock: Boolean(chat.peerId),
-      onSend: ({ reason, block: alsoBlock }) => guard(async () => {
-        await inbox.report(button.dataset.report, reason);
-        if (alsoBlock) return block(chat);
-        await renderPage();
-        toast("أُخفيت الرسالة وسُجّل البلاغ");
-      })
-    });
   });
 
   $("inboxOlder").addEventListener("click", () => {
@@ -202,7 +141,6 @@ export function initInbox({ toast, onSession, openReport }) {
     inbox = nextInbox;
     $("inboxNote").textContent = NOTES[mode];
     $("inboxChats").innerHTML = "";
-    $("inboxBlocked").hidden = true;
     showThread(null);
     return guard(renderList);
   }
@@ -218,12 +156,7 @@ async function connect({ url, key }, use, toast, onSession) {
   const client = createClient(url, key, { db: { retry: false } });
   let userId;
   let inbox = null;
-  const screens = initAuth({
-    auth: client.auth,
-    toast,
-    getInbox: () => inbox,
-    deleteAccount: () => client.rpc("delete_my_account").abortSignal(AbortSignal.timeout(15000))
-  });
+  const screens = initAuth({ auth: client.auth, toast, getInbox: () => inbox });
   client.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user.id ?? null;
     if (nextId === userId) return;

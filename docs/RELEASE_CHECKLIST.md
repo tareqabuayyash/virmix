@@ -20,19 +20,7 @@
 - [ ] عند تفعيل MixCut أضف Bunny Stream والمقاطع والإعجابات إلى سياسة الخصوصية.
 
 ## الإشراف
-- [ ] طبّق هجرة `20261227` وفق [SUPABASE_SETUP.md](SUPABASE_SETUP.md)، وجرّب البنود الخاصة بها.
-- [ ] راجع البلاغات بانتظام. الجديد منها في SQL Editor:
-
-```sql
-select created_at, target_type, reason, snapshot, reported_user_id
-from public.reports where status = 'open' order by created_at;
-```
-
-بعد المعالجة غيّر `status` إلى `actioned` أو `dismissed`. لإيقاف حساب استخدم Ban user من Authentication ← Users. **ابدأ ببلاغات `minor_safety`.**
-
-- [ ] حدّد مدة الاحتفاظ بالبلاغات بعد إغلاقها، واكتبها في سياسة الخصوصية. لا يوجد حذف تلقائي لها.
-- [ ] المنشورات محلية، فالإبلاغ والحظر عليها على الجهاز فقط. عند نقلها إلى الخادم أضفها إلى جدول `reports`.
-- [ ] أزرار الإبلاغ والحظر داخل صفحة MixCut غير منفّذة بعد، والدالتان `report_mixcut` و`block_mixcut_creator` جاهزتان لها. مطلوبة قبل تفعيل MixCut.
+الإبلاغ والحظر يعملان على الجهاز فقط. قبل أن يرى المستخدمون محتوى بعضهم يلزم: جدول بلاغات على الخادم، ومن يراجعها، وحظر يشمل الرسائل، وحذف الحساب من داخل التطبيق.
 
 ## البريد الحي
 خطوات Custom SMTP وقالب الرمز وSite URL في [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
