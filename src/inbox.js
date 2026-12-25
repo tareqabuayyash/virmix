@@ -16,7 +16,7 @@ const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "sho
 const NOTES = {
   local: "رسائل نصية تجريبية، محفوظة على هذا الجهاز فقط ولا تصل إلى أحد.",
   remote: "رسائل نصية خاصة بينك وبين المشاركين في المحادثة.",
-  signedOut: "سجّل الدخول لعرض رسائلك."
+  signedOut: "سجّل الدخول أو أنشئ حساباً لعرض رسائلك."
 };
 
 const STATUS = { pending: " • بانتظار الإرسال", failed: " • لم تُرسل" };

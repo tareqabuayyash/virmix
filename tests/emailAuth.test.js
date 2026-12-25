@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { authMessage, createEmailAuth, linkError, normalizeCode } from "../src/lib/emailAuth.js";
+import { authMessage, checkNewPassword, createEmailAuth, linkError, normalizeCode } from "../src/lib/emailAuth.js";
 
 it.each([
   ["123456", "123456"], [" ١٢٣ ٤٥٦ ", "123456"], ["۱۲۳-۴۵۶", "123456"], ["12345678", "12345678"],
@@ -8,15 +8,15 @@ it.each([
   expect(normalizeCode(input)).toBe(expected);
 });
 
-it("يرسل الرمز ويتحقق منه دون كلمة مرور", async () => {
+it("استعادة الدخول برمز لا تنشئ حساباً جديداً", async () => {
   const auth = {
     signInWithOtp: vi.fn(async () => ({ error: null })),
     verifyOtp: vi.fn(async () => ({ error: null }))
   };
   const { sendCode, verifyCode } = createEmailAuth(auth);
-  const email = await sendCode(" mock@example.com ");
-  await verifyCode(email, "١٢٣٤٥٦");
-  expect(auth.signInWithOtp).toHaveBeenCalledWith({ email: "mock@example.com" });
+  await sendCode(" mock@example.com ");
+  await verifyCode("mock@example.com", "١٢٣٤٥٦");
+  expect(auth.signInWithOtp).toHaveBeenCalledWith({ email: "mock@example.com", options: { shouldCreateUser: false } });
   expect(auth.verifyOtp).toHaveBeenCalledWith({ email: "mock@example.com", token: "123456", type: "email" });
 });
 
@@ -65,4 +65,36 @@ it.each([
   ["#error=server_error", "link_invalid"]
 ])("linkError: %j", (hash, expected) => {
   expect(linkError(hash)?.code ?? null).toBe(expected);
+});
+
+it("إنشاء الحساب: جلسة فورية أو انتظار التأكيد", async () => {
+  const signUp = vi.fn()
+    .mockResolvedValueOnce({ data: { session: null }, error: null })
+    .mockResolvedValueOnce({ data: { session: {} }, error: null });
+  const auth = createEmailAuth({ signUp });
+  expect(await auth.signUp(" mock@example.com ", " mock pass ")).toBe(false);
+  expect(await auth.signUp("mock@example.com", "mock pass")).toBe(true);
+  // المسافات جزء من كلمة السر، ولا تُحذف
+  expect(signUp).toHaveBeenNthCalledWith(1, { email: "mock@example.com", password: " mock pass " });
+});
+
+it("كلمة السر الجديدة تُفحص قبل الإرسال، والقديمة لا يُفحص طولها عند الدخول", async () => {
+  const auth = {
+    signUp: vi.fn(), updateUser: vi.fn(async () => ({ data: {}, error: null })),
+    signInWithPassword: vi.fn(async () => ({ data: {}, error: null }))
+  };
+  const { signUp, signIn, changePassword } = createEmailAuth(auth);
+  await expect(signUp("mock@example.com", "short")).rejects.toMatchObject({ code: "short_password" });
+  await expect(changePassword("ب".repeat(40))).rejects.toMatchObject({ code: "long_password" });
+  await expect(signIn("mock@example.com", "")).rejects.toMatchObject({ code: "missing_password" });
+  expect(auth.signUp).not.toHaveBeenCalled();
+  expect(auth.updateUser).not.toHaveBeenCalled();
+  await signIn("mock@example.com", "old");
+  await changePassword("كلمة سر وهمية");
+  expect(auth.updateUser).toHaveBeenCalledWith({ password: "كلمة سر وهمية" });
+  expect(["1234567", "12345678", "😀".repeat(8)].map(checkNewPassword)).toEqual(["short_password", null, null]);
+});
+
+it("خطأ الدخول لا يكشف هل البريد مسجّل", () => {
+  expect(authMessage({ code: "invalid_credentials" })).toBe("البريد أو كلمة السر غير صحيحة");
 });

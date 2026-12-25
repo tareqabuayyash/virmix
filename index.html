@@ -39,7 +39,7 @@
         <div class="avatar" id="avaLetter">م</div>
         <div>
           <div id="pName" style="font-weight:800">مستخدم</div>
-          <div class="muted" id="pBio">مساحة شبابية • تفاعل حقيقي</div>
+          <div class="muted" id="pBio">منصة عربية</div>
         </div>
       </div>
       <div class="stats">
@@ -104,25 +104,39 @@
       <div id="inboxList">
         <div class="inbox-head">
           <strong>الرسائل</strong>
-          <button class="btn sm ghost" id="signOut" type="button" hidden>تسجيل الخروج</button>
+          <button class="btn sm ghost" data-sign-out type="button" hidden>تسجيل الخروج</button>
         </div>
         <p class="muted" id="inboxNote"></p>
-        <form class="composer" id="emailForm" novalidate hidden>
+        <!-- method=post: لو أُرسل النموذج دون JavaScript فلن تظهر كلمة السر في العنوان -->
+        <form class="composer" id="credentialsForm" method="post" novalidate hidden>
+          <div class="auth-modes" role="group" aria-label="الدخول أو إنشاء حساب">
+            <button class="chip active" id="modeSignIn" type="button" aria-pressed="true">تسجيل الدخول</button>
+            <button class="chip" id="modeSignUp" type="button" aria-pressed="false">إنشاء حساب</button>
+          </div>
           <label for="authEmail">البريد الإلكتروني</label>
-          <input id="authEmail" type="email" dir="ltr" autocomplete="email" placeholder="name@example.com" />
-          <button class="btn" id="sendCode" type="submit">أرسل الرمز</button>
+          <input id="authEmail" type="email" dir="ltr" autocomplete="username" placeholder="name@example.com" aria-describedby="authError" />
+          <label for="authPassword">كلمة السر</label>
+          <div class="password-field">
+            <input id="authPassword" type="password" dir="ltr" autocomplete="current-password" aria-describedby="passwordHint authError" />
+            <button class="btn sm ghost" data-reveal="authPassword" type="button" aria-pressed="false">إظهار</button>
+          </div>
+          <p class="muted" id="passwordHint" hidden>8 أحرف على الأقل، ولا تستخدم كلمة سر من موقع آخر.</p>
+          <div class="settings-row">
+            <button class="btn" id="submitCredentials" type="submit">دخول</button>
+            <button class="btn ghost" id="forgotPassword" type="button">نسيت كلمة السر؟</button>
+          </div>
         </form>
         <form class="composer" id="codeForm" novalidate hidden>
           <label for="authCode">الرمز المرسل إلى <bdi id="codeTarget"></bdi></label>
           <input id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" aria-describedby="authError" />
-          <p class="muted">إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح.</p>
+          <p class="muted" id="codeNote"></p>
           <button class="btn" id="verifyCode" type="submit">تأكيد</button>
           <button class="btn ghost" id="resendCode" type="button">إعادة الإرسال</button>
-          <button class="btn ghost" id="changeEmail" type="button">تغيير البريد</button>
+          <button class="btn ghost" id="changeEmail" type="button">رجوع</button>
         </form>
         <p class="form-error" id="authError" role="alert"></p>
         <div id="inboxChats"></div>
-        <p class="muted auth-hint">خطوة التحقق: نرسل رسالة إلى بريدك، ثم تُدخل الرمز أو تفتح الرابط الذي فيها. بالمتابعة توافق على <a href="./terms.html">الشروط</a> و<a href="./privacy.html">الخصوصية</a>.</p>
+        <p class="muted auth-hint">عند إنشاء حساب نرسل رسالة تأكيد إلى بريدك، ثم تُدخل الرمز أو تفتح الرابط الذي فيها. بالمتابعة توافق على <a href="./terms.html">الشروط</a> و<a href="./privacy.html">الخصوصية</a>.</p>
       </div>
       <div id="inboxThread" hidden>
         <div class="inbox-head">
@@ -179,6 +193,21 @@
         </div>
       </form>
 
+      <section class="card settings-card" id="accountCard" aria-labelledby="accountTitle" hidden>
+        <h3 id="accountTitle">الحساب</h3>
+        <p class="muted">تسجيل الخروج ينهي الجلسة على هذا الجهاز فقط. تبقى منشوراتك وملفك الشخصي، وتُمسح نسخة الرسائل المحفوظة هنا وتعود عند دخولك.</p>
+        <button class="btn ghost" data-sign-out type="button" hidden>تسجيل الخروج</button>
+        <form class="form-card" id="passwordForm" method="post" novalidate>
+          <label for="newPassword">كلمة سر جديدة</label>
+          <div class="password-field">
+            <input id="newPassword" type="password" dir="ltr" autocomplete="new-password" aria-describedby="newPasswordError" />
+            <button class="btn sm ghost" data-reveal="newPassword" type="button" aria-pressed="false">إظهار</button>
+          </div>
+          <button class="btn sm ghost" id="savePassword" type="submit">تغيير كلمة السر</button>
+          <p class="form-error" id="newPasswordError" role="alert"></p>
+        </form>
+      </section>
+
       <section class="card settings-card" aria-labelledby="backupTitle">
         <h3 id="backupTitle">النسخ الاحتياطي</h3>
         <p class="muted">ملف واحد فيه منشوراتك وملفك الشخصي، تحفظه أو تنقله إلى جهاز آخر.</p>
@@ -189,14 +218,10 @@
         </div>
       </section>
 
-      <section class="card settings-card" aria-labelledby="dataTitle">
-        <h3 id="dataTitle">إدارة البيانات</h3>
-        <div id="moderationBlock" hidden>
-          <ul id="blockedList"></ul>
-          <button class="btn sm ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
-        </div>
-        <p class="muted">حذف المنشورات والملف والرسائل المحفوظة على هذا الجهاز، مع تسجيل الخروج.</p>
-        <button class="btn sm ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
+      <section class="card settings-card" id="moderationBlock" aria-labelledby="hiddenTitle" hidden>
+        <h3 id="hiddenTitle">المحتوى المخفي</h3>
+        <ul id="blockedList"></ul>
+        <button class="btn sm ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
       </section>
 
       <section class="card settings-card" aria-labelledby="legalTitle">
@@ -206,6 +231,12 @@
           <a href="./terms.html">شروط الاستخدام</a>
           <a href="./delete-account.html">حذف الحساب والبيانات</a>
         </nav>
+      </section>
+
+      <section class="card settings-card" aria-labelledby="wipeTitle">
+        <h3 id="wipeTitle">حذف بيانات هذا الجهاز</h3>
+        <p class="muted">يمسح كل ما حفظه VirMix في هذا المتصفح. لا يحذف حسابك على الخادم.</p>
+        <button class="btn sm ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
       </section>
     </section>
 
@@ -232,6 +263,26 @@
     <button data-tab="محفوظ" type="button">المحفوظات</button>
     <button data-tab="رسائل" type="button">الرسائل</button>
   </nav>
+
+  <dialog class="modal-box" id="wipeDialog" aria-labelledby="wipeDialogTitle" aria-describedby="wipeDialogText">
+    <form method="dialog">
+      <h3 id="wipeDialogTitle" style="margin:0 0 8px">حذف نهائي من هذا الجهاز؟</h3>
+      <div id="wipeDialogText">
+        <p class="muted">سيُحذف ولا يمكن استرجاعه:</p>
+        <ul>
+          <li>المنشورات والتعليقات والمحفوظات (<span id="wipeCount"></span>)</li>
+          <li>الملف الشخصي والبلاغات وقائمة الحظر</li>
+          <li>الرسائل المحفوظة هنا، مع تسجيل الخروج</li>
+        </ul>
+      </div>
+      <label class="check"><input type="checkbox" id="wipeConfirm" /> <span>أفهم أن الحذف نهائي</span></label>
+      <div class="report-actions">
+        <button class="btn sm ghost" value="cancel" type="submit">إلغاء</button>
+        <button class="btn sm ghost" id="wipeExport" type="button">تصدير نسخة أولاً</button>
+        <button class="btn sm danger-solid" id="wipeNow" value="wipe" type="submit" disabled>حذف نهائي</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="modal-box" id="reportDialog" aria-labelledby="reportTitle">
     <form method="dialog" id="reportForm">

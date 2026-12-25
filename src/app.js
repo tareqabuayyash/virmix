@@ -361,8 +361,20 @@ document.getElementById("showReportedBtn").addEventListener("click", () => {
   renderFeed();
 });
 
+const wipeDialog = document.getElementById("wipeDialog");
 document.getElementById("clearDeviceBtn").addEventListener("click", () => {
-  if (!confirm("سيُحذف من هذا الجهاز كل المنشورات والملف والرسائل المحفوظة، وتُسجَّل خارجاً. لا يمكن التراجع. هل تريد المتابعة؟")) return;
+  document.getElementById("wipeCount").textContent = `${loadPosts().length} منشور`;
+  document.getElementById("wipeConfirm").checked = false;
+  document.getElementById("wipeNow").disabled = true;
+  wipeDialog.returnValue = "";
+  wipeDialog.showModal();
+});
+document.getElementById("wipeConfirm").addEventListener("change", (e) => {
+  document.getElementById("wipeNow").disabled = !e.target.checked;
+});
+document.getElementById("wipeExport").addEventListener("click", () => document.getElementById("exportBtn").click());
+wipeDialog.addEventListener("close", () => {
+  if (wipeDialog.returnValue !== "wipe") return;
   clearDeviceData(localStorage);
   location.replace("./");
 });
