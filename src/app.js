@@ -1,3 +1,4 @@
+import { readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
@@ -271,6 +272,8 @@ document.getElementById("resetDemoBtn").addEventListener("click", () => {
 });
 
 renderFeed();
+
+document.getElementById("mixcutLink").hidden = !readMixcutConfig(import.meta.env);
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
 function onSession({ signedIn, initial }) {

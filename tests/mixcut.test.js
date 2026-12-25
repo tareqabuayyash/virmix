@@ -1,0 +1,106 @@
+import { expect, it, vi } from "vitest";
+import { readMixcutConfig } from "../src/lib/config.js";
+import {
+  backoffMs, checkFile, checkVideo, createFeed, createLike, mixcutError, sharedId, shareUrl, windowState, withRetry
+} from "../src/mixcut/core.js";
+import { playback } from "../src/mixcut/providers.js";
+
+const noSleep = { sleep: async () => {} };
+
+it.each([
+  [{ name: "a.mp4", type: "video/mp4", size: 10 }, null],
+  [{ name: "a.WEBM", type: "", size: 10 }, null],
+  [{ name: "a.webm", type: "video/webm;codecs=vp9", size: 10 }, null],
+  [{ name: "a.mov", type: "video/quicktime", size: 10 }, "invalid_type"],
+  [{ name: "a.mp4", type: "video/mp4", size: 0 }, "invalid_size"],
+  [{ name: "a.mp4", type: "video/mp4", size: 101 * 1024 * 1024 }, "invalid_size"]
+])("checkFile: %j", (file, expected) => expect(checkFile(file)).toBe(expected));
+
+it.each([
+  [{ duration: 20, width: 1080, height: 1920 }, null],
+  [{ duration: 30.4, width: 720, height: 1280 }, null],
+  [{ duration: 14, width: 720, height: 1280 }, "invalid_duration"],
+  [{ duration: 31, width: 720, height: 1280 }, "invalid_duration"],
+  [{ duration: Infinity, width: 720, height: 1280 }, "unreadable"],
+  [{ duration: 20, width: 1920, height: 1080 }, "invalid_ratio"]
+])("checkVideo: %j", (video, expected) => expect(checkVideo(video)).toBe(expected));
+
+it("إعادة المحاولة للأعطال المؤقتة فقط", async () => {
+  const flaky = vi.fn().mockRejectedValueOnce(mixcutError("x", 0)).mockRejectedValueOnce(mixcutError("x", 503)).mockResolvedValue("ok");
+  expect(await withRetry(flaky, noSleep)).toBe("ok");
+  for (const status of [400, 401, 429]) {
+    const task = vi.fn().mockRejectedValue(mixcutError("x", status));
+    await expect(withRetry(task, noSleep)).rejects.toMatchObject({ status });
+    expect(task).toHaveBeenCalledTimes(1);
+  }
+  expect([0, 1, 9].map(n => backoffMs(n, () => 1))).toEqual([500, 1000, 8000]);
+});
+
+it("التصفح بالمؤشر دون تكرار أو جلب مزدوج", async () => {
+  const row = (n) => ({ id: `m${n}`, created_at: `t${n}` });
+  const fetchPage = vi.fn()
+    .mockResolvedValueOnce([row(5), row(4)])
+    .mockResolvedValueOnce([row(4), row(3)])
+    .mockResolvedValueOnce([row(2)]);
+  const feed = createFeed(fetchPage, 2);
+  expect(feed.unique([row(4)])).toHaveLength(1);
+  const [first, second] = await Promise.all([feed.next(), feed.next()]);
+  expect([first, second]).toEqual([[row(5)], []]);
+  expect(await feed.next()).toEqual([row(3)]);
+  expect(fetchPage).toHaveBeenLastCalledWith({ createdAt: "t4", id: "m4" }, 2);
+  expect(await feed.next()).toEqual([row(2)]);
+  expect(feed.done).toBe(true);
+  await feed.next();
+  expect(fetchPage).toHaveBeenCalledTimes(3);
+});
+
+it("فشل الجلب لا يحرّك المؤشر", async () => {
+  const fetchPage = vi.fn().mockRejectedValueOnce(mixcutError("x")).mockResolvedValueOnce([]);
+  const feed = createFeed(fetchPage);
+  await expect(feed.next()).rejects.toThrow();
+  await feed.next();
+  expect(fetchPage.mock.calls.map(([cursor]) => cursor)).toEqual([null, null]);
+});
+
+it("نافذة الذاكرة", () => {
+  expect([3, 4, 5, 6, 7].map(i => windowState(i, 5))).toEqual(["far", "near", "active", "near", "far"]);
+});
+
+it("الإعجاب يظهر فوراً ويتراجع عند الفشل", async () => {
+  const states = [];
+  const like = createLike({ liked: false, count: 7 }, async () => { throw mixcutError("x"); }, (s, e) => states.push([s.liked, s.count, Boolean(e)]));
+  await like.toggle();
+  expect(states).toEqual([[true, 8, false], [false, 7, true]]);
+});
+
+it("الضغط السريع يُدمج وينتهي بآخر حالة مطلوبة", async () => {
+  const send = vi.fn(async (liked) => ({ liked, likes_count: liked ? 8 : 7 }));
+  let last;
+  const like = createLike({ liked: false, count: 7 }, send, (s) => { last = s; });
+  await Promise.all([like.toggle(), like.toggle(), like.toggle()]);
+  expect(last).toEqual({ liked: true, count: 8 });
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("روابط المشاركة والتشغيل", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const url = shareUrl(id, "https://example.com/virmix/mixcut.html?v=old#x");
+  expect(url).toBe(`https://example.com/virmix/mixcut.html?v=${id}`);
+  expect(sharedId(new URL(url).search)).toBe(id);
+  expect(sharedId("?v=<script>")).toBeNull();
+  expect(playback({ provider: "bunny", video_ref: "abc-1", rendition: 720 }, "cdn.example.com").src)
+    .toBe("https://cdn.example.com/abc-1/play_720p.mp4");
+  expect(playback({ provider: "constructor", video_ref: "a" }, "cdn.example.com")).toBeNull();
+  expect(playback({ provider: "bunny", video_ref: "../x", rendition: 720 }, "cdn.example.com")).toBeNull();
+});
+
+it("إعداد MixCut مستقل عن إيقاف الرسائل", () => {
+  const env = {
+    SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_mock",
+    ENABLE_MESSAGING_PULL: "false", MIXCUT_CDN_HOST: "mock.b-cdn.net"
+  };
+  expect(readMixcutConfig(env).cdnHost).toBe("mock.b-cdn.net");
+  expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "" })).toBeNull();
+  expect(readMixcutConfig(undefined)).toBeNull();
+  expect(() => readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "https://x.net/a" })).toThrow("host name");
+});

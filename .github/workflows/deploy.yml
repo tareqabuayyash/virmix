@@ -22,6 +22,7 @@ jobs:
       SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
       ENABLE_MESSAGING_PULL: ${{ vars.ENABLE_MESSAGING_PULL }}
+      MIXCUT_CDN_HOST: ${{ vars.MIXCUT_CDN_HOST }}
     steps:
       # دون هذا الفحص ينجح النشر بالوضع المحلي ولا يظهر أن الإعدادات ناقصة
       - name: Check Supabase settings

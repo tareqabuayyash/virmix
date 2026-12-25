@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0409" />
+  <link rel="manifest" href="./manifest.json" vite-ignore />
+  <title>MixCut — VirMix</title>
+  <link rel="stylesheet" href="./src/mixcut/mixcut.css" />
+</head>
+<body>
+  <!-- مقتطف MixCut: يمكن نقله كما هو إلى أي صفحة تستدعي initMixCut -->
+  <main class="mixcut" id="mixcut">
+    <header class="mixcut-bar">
+      <a class="mixcut-btn" href="./">رجوع</a>
+      <h1>MixCut</h1>
+      <button class="mixcut-btn" data-mixcut="sound" type="button" aria-label="الصوت" aria-pressed="false">🔇</button>
+      <button class="mixcut-btn primary" data-mixcut="open" type="button">نشر مقطع</button>
+    </header>
+
+    <div class="mixcut-feed" data-mixcut="feed" tabindex="0" aria-label="مقاطع MixCut"></div>
+    <div class="mixcut-notice" data-mixcut="notice" hidden>
+      <p data-mixcut="noticeText"></p>
+      <button class="mixcut-btn primary" data-mixcut="reload" type="button" hidden>إعادة المحاولة</button>
+    </div>
+
+    <template data-mixcut="card">
+      <article class="mixcut-card">
+        <div class="mixcut-frame" data-part="frame"></div>
+        <button class="mixcut-tap" data-part="tap" data-playing="false" type="button" aria-label="تشغيل أو إيقاف"></button>
+        <div class="mixcut-error" data-part="error" hidden>
+          <p>تعذّر تشغيل المقطع</p>
+          <button class="mixcut-btn" data-part="retry" type="button">إعادة المحاولة</button>
+        </div>
+        <p class="mixcut-caption" data-part="caption" dir="auto"></p>
+        <div class="mixcut-actions">
+          <button data-part="like" type="button" aria-label="إعجاب" aria-pressed="false"><span aria-hidden="true">♥</span><span data-part="count">0</span></button>
+          <button data-part="share" type="button" aria-label="مشاركة"><span aria-hidden="true">↗</span></button>
+        </div>
+      </article>
+    </template>
+
+    <dialog class="mixcut-dialog" data-mixcut="dialog" aria-label="نشر مقطع">
+      <form data-mixcut="form">
+        <h2>نشر مقطع</h2>
+        <label>فيديو عمودي 9:16، من 15 إلى 30 ثانية، MP4 أو WebM
+          <input data-mixcut="file" type="file" accept="video/mp4,video/webm" />
+        </label>
+        <label>الوصف
+          <textarea data-mixcut="captionInput" maxlength="300" rows="3" dir="auto"></textarea>
+        </label>
+        <progress data-mixcut="progress" max="1" value="0" hidden></progress>
+        <p data-mixcut="uploadStatus" role="status"></p>
+        <div class="mixcut-row">
+          <button class="mixcut-btn primary" data-mixcut="submit" type="submit" disabled>نشر</button>
+          <button class="mixcut-btn" data-mixcut="close" type="button">إغلاق</button>
+        </div>
+      </form>
+      <h3 data-mixcut="mineTitle" hidden>مقاطعي</h3>
+      <ul data-mixcut="mine"></ul>
+    </dialog>
+
+    <p class="mixcut-toast" data-mixcut="toast" role="status"></p>
+  </main>
+  <script type="module" src="./src/mixcut/page.js"></script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+import { createHash, createHmac } from "node:crypto";
+import { beforeEach, expect, it, vi } from "vitest";
+import { createHandler, HttpError, type Database } from "../supabase/functions/mixcut/mixcut_sign_and_webhook";
+
+// قيم وهمية للاختبار فقط
+const config = { libraryId: "133", apiKey: "mock-api", webhookSecret: "mock-read-only", allowedOrigins: ["https://virmix.app"] };
+const GUID = "00000000-0000-4000-8000-0000000000b1";
+const KEY = "00000000-0000-4000-8000-0000000000a1";
+const intent = { idempotencyKey: KEY, caption: "وصف", durationSec: 20, sizeBytes: 1000, type: "video/mp4" };
+
+let db: { [K in keyof Database]: ReturnType<typeof vi.fn> };
+let provider: ReturnType<typeof vi.fn>;
+let handler: (request: Request) => Promise<Response>;
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  db = {
+    reserveUpload: vi.fn(async () => ({ id: "mixcut-1", video_ref: null })),
+    attachVideo: vi.fn(async (_id: string, ref: string) => ref),
+    applyWebhook: vi.fn(async () => "applied")
+  };
+  provider = vi.fn(async (_url: string, init: RequestInit) => Response.json(init.method === "POST"
+    ? { guid: GUID }
+    : { length: 20, hasMP4Fallback: true, availableResolutions: "240p,480p,720p,1080p" }));
+  handler = createHandler({
+    config, db: db as unknown as Database, fetch: provider as unknown as typeof fetch, now: () => 1_000_000,
+    getUserId: async (token) => (token === "good" ? "user-1" : null)
+  });
+});
+
+const post = (route: string, body: string, headers: Record<string, string>) =>
+  handler(new Request(`https://x.supabase.co/functions/v1/mixcut/${route}`, { method: "POST", body, headers }));
+const askIntent = (body: unknown = intent, token = "good") =>
+  post("upload-intent", JSON.stringify(body), { authorization: `Bearer ${token}`, origin: "https://virmix.app" });
+
+function sendWebhook(change: Record<string, unknown> = {}, secret = config.webhookSecret) {
+  const body = JSON.stringify({ IsLiveStreamWebhook: false, VideoLibraryId: 133, VideoGuid: GUID, Status: 3, EventId: "e1", ...change });
+  return post("webhook", body, {
+    "x-bunnystream-signature-version": "v1", "x-bunnystream-signature-algorithm": "hmac-sha256",
+    "x-bunnystream-signature": createHmac("sha256", secret).update(body).digest("hex")
+  });
+}
+
+it("التوقيع مطابق لمواصفة Bunny ولا يكشف المفاتيح", async () => {
+  const response = await askIntent();
+  const text = await response.text();
+  const { upload } = JSON.parse(text);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("access-control-allow-origin")).toBe("https://virmix.app");
+  expect(upload.headers.AuthorizationSignature)
+    .toBe(createHash("sha256").update(`133mock-api${upload.headers.AuthorizationExpire}${GUID}`).digest("hex"));
+  expect(upload.headers.AuthorizationExpire).toBe("4600");
+  expect(text).not.toContain("mock-");
+});
+
+it("إعادة الطلب لا تنشئ فيديو ثانياً", async () => {
+  db.reserveUpload.mockResolvedValue({ id: "mixcut-1", video_ref: GUID });
+  expect((await askIntent()).status).toBe(200);
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("الطلب المتزامن الخاسر يستخدم الفيديو الفائز ويحذف الزائد", async () => {
+  const winner = "00000000-0000-4000-8000-0000000000b2";
+  db.attachVideo.mockResolvedValue(winner);
+  expect((await (await askIntent()).json()).upload.headers.VideoId).toBe(winner);
+  expect(provider.mock.calls.at(-1)).toMatchObject([expect.stringContaining(GUID), { method: "DELETE" }]);
+});
+
+it.each([
+  ["مدة", { durationSec: 40 }], ["صيغة", { type: "video/quicktime" }], ["حجم", { sizeBytes: 1e9 }],
+  ["مفتاح", { idempotencyKey: "x" }], ["وصف", { caption: "أ".repeat(301) }]
+])("يرفض %s خاطئة قبل أي أثر", async (_label, change) => {
+  expect((await askIntent({ ...intent, ...change })).status).toBe(400);
+  expect(db.reserveUpload).not.toHaveBeenCalled();
+});
+
+it("يرفض غير المسجّل، ويمرّر حد الرفع", async () => {
+  expect((await askIntent(intent, "bad")).status).toBe(401);
+  db.reserveUpload.mockRejectedValue(new HttpError(429, "rate_limited"));
+  expect((await askIntent()).status).toBe(429);
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("Webhook بتوقيع خاطئ أو ناقص لا يغيّر شيئاً", async () => {
+  expect((await sendWebhook({}, "wrong")).status).toBe(401);
+  expect((await post("webhook", "{}", {})).status).toBe(401);
+  expect(db.applyWebhook).not.toHaveBeenCalled();
+});
+
+it("Webhook الاكتمال يثبّت المدة وأعلى دقة حتى 720", async () => {
+  expect((await sendWebhook()).status).toBe(200);
+  expect(db.applyWebhook).toHaveBeenCalledWith({ eventId: "bunny:e1", videoRef: GUID, status: "ready", durationSec: 20, rendition: 720 });
+});
+
+it.each([[5, "failed"], [8, "failed"], [32, "deleted"]])("الحالة %i تعني %s", async (Status, status) => {
+  await sendWebhook({ Status });
+  expect(db.applyWebhook).toHaveBeenCalledWith(expect.objectContaining({ status }));
+});
+
+it("يتجاهل الحالات الوسيطة وأي حدث لا يخص فيديو مسجَّلاً", async () => {
+  for (const change of [{ Status: 2 }, { Status: 4 }, { IsLiveStreamWebhook: true }]) {
+    expect(await (await sendWebhook(change)).json()).toEqual({ result: "ignored" });
+  }
+  expect((await sendWebhook({ VideoLibraryId: 999 })).status).toBe(400);
+  expect(db.applyWebhook).not.toHaveBeenCalled();
+});
+
+it("مدة فعلية مخالفة: يفشل المقطع ويُحذف من المزوّد", async () => {
+  provider.mockImplementation(async () => Response.json({ length: 300, hasMP4Fallback: true, availableResolutions: "720p" }));
+  await sendWebhook();
+  expect(db.applyWebhook).toHaveBeenCalledWith(expect.objectContaining({ status: "failed" }));
+  expect(provider).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ method: "DELETE" }));
+});
+
+it("عطل المزوّد أو إعداد ناقص يعيد 5xx كي يُعاد الحدث، ولا يُسجَّل", async () => {
+  provider.mockRejectedValueOnce(new TypeError("network"));
+  expect((await sendWebhook()).status).toBe(502);
+  provider.mockResolvedValueOnce(Response.json({ length: 20, hasMP4Fallback: false, availableResolutions: "720p" }));
+  expect((await sendWebhook()).status).toBe(503);
+  expect(db.applyWebhook).not.toHaveBeenCalled();
+});
+
+it("CORS للنطاقات المسموحة فقط", async () => {
+  const options = (origin: string) => handler(new Request("https://x/mixcut/upload-intent", { method: "OPTIONS", headers: { origin } }));
+  expect((await options("https://virmix.app")).headers.get("access-control-allow-origin")).toBe("https://virmix.app");
+  expect((await options("https://evil.example")).headers.get("access-control-allow-origin")).toBeNull();
+});

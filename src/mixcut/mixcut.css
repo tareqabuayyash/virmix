@@ -1,0 +1,49 @@
+/* كل القواعد تحت mixcut- كي لا تؤثر في صفحات VirMix الأخرى */
+body:has(> .mixcut){margin:0;background:#0b0409;overscroll-behavior:none}
+.mixcut{--mc-bg:#0b0409;--mc-card:#170912;--mc-txt:#fdf2f8;--mc-mut:#c490ae;--mc-acc:#be185d;--mc-line:rgba(244,114,182,.35);
+  position:relative;height:100dvh;overflow:hidden;background:var(--mc-bg);color:var(--mc-txt);
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.55}
+.mixcut *{box-sizing:border-box}
+.mixcut [hidden]{display:none!important}
+.mixcut button,.mixcut textarea,.mixcut input{font:inherit}
+
+.mixcut-bar{position:absolute;inset:0 0 auto;z-index:3;display:flex;align-items:center;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) 12px 24px;background:linear-gradient(rgba(0,0,0,.65),transparent)}
+.mixcut-bar h1{flex:1;margin:0;font-size:18px}
+.mixcut-btn{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--mc-line);border-radius:12px;
+  background:rgba(23,9,18,.8);color:var(--mc-txt);font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer}
+.mixcut-btn.primary{background:var(--mc-acc);border-color:var(--mc-acc)}
+.mixcut-btn:disabled{opacity:.5;cursor:not-allowed}
+
+.mixcut-feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+.mixcut-feed::-webkit-scrollbar{display:none}
+.mixcut-card{position:relative;height:100%;max-width:calc(100dvh * 9 / 16);margin-inline:auto;overflow:hidden;
+  scroll-snap-align:start;scroll-snap-stop:always;background:#000}
+.mixcut-frame,.mixcut-frame video{width:100%;height:100%}
+.mixcut-frame video{display:block;object-fit:contain}
+.mixcut-tap{position:absolute;inset:0;border:0;background:none;cursor:pointer}
+.mixcut-tap[data-playing="false"]::after{content:"▶";font-size:52px;color:#fff;opacity:.75;text-shadow:0 2px 12px #000}
+.mixcut-error{position:absolute;inset:0;z-index:1;display:grid;place-content:center;justify-items:center;background:rgba(0,0,0,.7)}
+.mixcut-caption{position:absolute;inset-block-end:0;inset-inline:0;margin:0;max-height:40%;overflow:auto;pointer-events:none;
+  padding:36px 14px calc(18px + env(safe-area-inset-bottom));padding-inline-end:76px;
+  background:linear-gradient(transparent,rgba(0,0,0,.75));font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mixcut-actions{position:absolute;z-index:1;inset-inline-end:10px;inset-block-end:calc(24px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.mixcut-actions button{display:grid;place-items:center;align-content:center;width:52px;height:56px;border:0;border-radius:16px;
+  background:rgba(0,0,0,.5);color:#fff;font-size:12px;cursor:pointer}
+.mixcut-actions button>span:first-child{font-size:22px;line-height:1.2}
+.mixcut-actions [aria-pressed="true"]>span:first-child{color:#f472b6}
+
+.mixcut-notice{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;padding:24px;text-align:center}
+.mixcut-dialog{width:min(440px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid var(--mc-line);border-radius:20px;
+  padding:20px;background:var(--mc-card);color:var(--mc-txt)}
+.mixcut-dialog::backdrop{background:rgba(0,0,0,.72)}
+.mixcut-dialog h2,.mixcut-dialog h3{margin:0 0 12px;font-size:17px}
+.mixcut-dialog label{display:block;margin-bottom:12px;font-size:13.5px}
+.mixcut-dialog input,.mixcut-dialog textarea{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid var(--mc-line);
+  border-radius:12px;background:var(--mc-bg);color:var(--mc-txt);font-size:16px}
+.mixcut-dialog progress{width:100%;accent-color:var(--mc-acc)}
+.mixcut-dialog ul{margin:0;padding-inline-start:18px;color:var(--mc-mut);font-size:13px;overflow-wrap:anywhere}
+.mixcut-row{display:flex;gap:8px;margin-bottom:16px}
+.mixcut-toast{position:absolute;z-index:5;inset-block-end:110px;inset-inline:16px;width:fit-content;max-width:calc(100% - 32px);margin:0 auto;
+  padding:10px 18px;border:1px solid var(--mc-line);border-radius:18px;background:#260b1b;font-size:13.5px}
+.mixcut-toast:empty{display:none}

@@ -126,3 +126,5 @@ body{background-image:var(--bg-grad);min-height:100vh;padding-bottom:84px}
 @media(max-width:359px){#loginBtn{display:none}}
 .form-error{color:#fca5a5;font-size:13.5px;font-weight:600;margin:12px 0 0}
 .form-error:empty{display:none}
+a.chip{text-decoration:none}
+.chip[hidden]{display:none}

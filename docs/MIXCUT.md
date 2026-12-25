@@ -1,0 +1,72 @@
+# MixCut
+
+فيديو عمودي 9:16 مسجَّل مسبقاً، من 15 إلى 30 ثانية. **لا بث مباشر بأي شكل**، والـ Webhook يتجاهل أحداثه.
+
+مزوّد الفيديو هنا Bunny Stream، ويحل محل Cloudflare Stream المذكور في [SCALABILITY_PLAN.md](SCALABILITY_PLAN.md) لهذه الوحدة.
+
+## الملفات
+| الملف | الدور |
+|---|---|
+| `supabase/migrations/20261226_mixcut_schema.sql` | الجداول والفهارس وRLS والدوال |
+| `supabase/functions/mixcut/mixcut_sign_and_webhook.ts` | توقيع الرفع واستقبال Webhook |
+| `supabase/functions/mixcut/index.ts` | تشغيل الدالة وقراءة الأسرار |
+| `mixcut.html` | الصفحة، وداخل `<main>` المقتطف القابل للنقل |
+| `src/mixcut/mixcut.js` و`mixcut.css` | المشغّل والرفع والتنسيق |
+| `src/mixcut/core.js` و`api.js` و`upload.js` | المنطق والنداءات والرفع |
+| `src/mixcut/providers.js` | روابط التشغيل. **لتبديل المزوّد أو إضافة CDN عدّل هذا الملف** والدالة الخلفية |
+
+## مسار المقطع
+1. الواجهة تفحص الصيغة والحجم والمدة والأبعاد.
+2. `upload-intent` تتحقق من الجلسة والحد (3 في الدقيقة و20 يومياً)، وتحجز سجلاً `processing`، وتعيد توقيعاً صالحاً ساعة.
+3. الرفع بـ TUS من المتصفح إلى Bunny مباشرة، ويُستكمل بعد الانقطاع.
+4. Bunny يستدعي `webhook`: يُتحقق من التوقيع والمدة الفعلية، ثم يصبح المقطع `ready` أو `failed`.
+
+## التشغيل (المالك، على staging أولاً)
+1. **Bunny:** أنشئ Video Library، وفعّل **MP4 Fallback** ‏قبل أول رفع، ودقات 240 و360 و480 و720. الملفات المرفوعة قبل تفعيله لا تعمل.
+2. **قاعدة البيانات:** راجع ملف الهجرة وشغّله.
+3. **أسرار Edge Functions** في لوحة Supabase (لا في المستودع ولا في GitHub):
+
+| السر | القيمة |
+|---|---|
+| `BUNNY_LIBRARY_ID` | رقم المكتبة |
+| `BUNNY_API_KEY` | مفتاح المكتبة (لا مفتاح الحساب) |
+| `BUNNY_READ_ONLY_API_KEY` | Read-Only API key للمكتبة نفسها، ويوقّع به Bunny الـ Webhooks |
+| `MIXCUT_ALLOWED_ORIGINS` | `https://virmix.app,https://tareqabuayyash.github.io` |
+
+4. **نشر الدالة:**
+
+```bash
+npx supabase functions deploy mixcut
+```
+
+5. **Webhook** في إعدادات المكتبة: `https://PROJECT_REF.supabase.co/functions/v1/mixcut/webhook`
+6. **الواجهة:** أضف `MIXCUT_CDN_HOST` في GitHub ← Settings ← Secrets and variables ← Actions ← Variables، بقيمة نطاق الـ Pull Zone مثل `vz-xxxx.b-cdn.net`، ثم أعد النشر. هذه القيمة عامة.
+
+**الإيقاف:** احذف `MIXCUT_CDN_HOST` وأعد النشر، فيختفي MixCut وحده ولا تتأثر بقية الصفحات.
+
+## الربط بعميل Supabase موجود
+انسخ `<main class="mixcut">` من `mixcut.html` إلى الصفحة، ثم:
+
+```js
+import "./src/mixcut/mixcut.css";
+import { initMixCut } from "./src/mixcut/mixcut.js";
+const root = document.getElementById("mixcut");
+const stop = initMixCut({ client, root, cdnHost: "vz-xxxx.b-cdn.net" });
+// عند مغادرة الصفحة: stop();
+```
+
+## حدود معروفة
+- **حجم الملف ونسبته** يُفحصان في المتصفح، ولا يفرضهما توقيع Bunny. المدة وحدها يعاد فحصها على الخادم.
+- **`views_count`** يبقى صفراً. عدّ المشاهدات يحتاج تجميعاً، لا `UPDATE` لكل مشاهدة.
+- **الإشراف:** لا إبلاغ ولا حذف ولا مراجعة محتوى بعد. **مطلوبة قبل فتح النشر للعامة.**
+- **`processing` العالق:** رفع لم يكتمل يبقى كذلك، ويحتاج تنظيفاً دورياً للسجل وللفيديو في Bunny.
+- **حذف الحساب** يحذف السجلات ولا يحذف الملفات من Bunny.
+- **روابط الفيديو عامة** لمن يعرفها. تقييدها يحتاج Token Authentication على الـ Pull Zone.
+
+## الاختناقات عند الملايين
+1. **الباندويث:** الكلفة الأكبر. مقطع 25 ثانية بنحو 2.5 ميغابت/ث يقارب 8 ميغابايت، فمليون مشاهدة نحو 8 تيرابايت. الحل: دقة أقل حسب الشبكة، ومناطق توزيع Bunny القريبة من الجمهور، وتنبيهات كلفة.
+2. **التغذية بلا كاش:** كل تصفح يصل إلى PostgreSQL. الصفحة الأولى للزوار متطابقة، فتُخزَّن ثواني على CDN، وتُفصل عنها حالة الإعجاب (`liked_by_me`) في طلب مستقل.
+3. **صف واحد لكل عدّاد:** إعجابات مقطع رائج تنتظر قفل الصف نفسه. الحل: طابور وتجميع كل بضع ثوانٍ، أو عدّاد موزّع.
+4. **القراءة والكتابة على خادم واحد:** Read Replicas للتغذية، مع قبول تأخر قصير، وتجميع الاتصالات (pooling).
+5. **نمو الجداول:** تقسيم `mixcut_likes`، وحذف `webhook_events` الأقدم من أسابيع (Bunny يعيد المحاولة نحو أربع ساعات فقط).
+6. **التوصيات:** الترتيب الزمني لا يكفي عند هذا الحجم، ويحتاج خدمة منفصلة تُحسب مسبقاً.

@@ -8,6 +8,7 @@
 | `index.html` و`manifest.json` والأيقونات | تبقى في الجذر لأن GitHub Pages والـ manifest يعتمدان على مواقعها |
 | `src/app.js` و`src/styles.css` | منطق الواجهة وتنسيقها |
 | `src/lib/` | دوال مستقلة عن الصفحة وقابلة للاختبار |
+| `mixcut.html` و`src/mixcut/` و`supabase/functions/mixcut/` | وحدة [MixCut](MIXCUT.md) المعزولة |
 | `src/generated/` | نسخة المتصفح من `InboxRepository.ts`، تُولَّد بالأمر `npm run build:inbox` |
 | `src/mocks/seed.js` | بيانات الترحيب الوهمية التي يعرضها التطبيق |
 | `src/mocks/fixtures.js` | بيانات وهمية للاختبارات فقط |
