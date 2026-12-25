@@ -23,7 +23,10 @@
       </div>
       <div class="top-actions">
         <button class="btn sm" id="loginBtn" data-tab="رسائل" type="button" hidden>دخول</button>
-        <button class="btn sm" id="editProfileBtn" type="button">الملف</button>
+        <button class="profile-chip" id="profileBtn" type="button" aria-haspopup="dialog">
+          <span class="chip-avatar" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+          <bdi id="chipLabel">حسابي</bdi>
+        </button>
       </div>
     </div>
   </header>
@@ -33,9 +36,9 @@
   <main class="layout">
     <aside class="card side-left">
       <div class="profile-head">
-        <div class="avatar" id="avaLetter">ط</div>
+        <div class="avatar" id="avaLetter">م</div>
         <div>
-          <div id="pName" style="font-weight:800">طارق زياد</div>
+          <div id="pName" style="font-weight:800">مستخدم</div>
           <div class="muted" id="pBio">مساحة شبابية • تفاعل حقيقي</div>
         </div>
       </div>
@@ -164,34 +167,70 @@
     <button data-tab="رسائل" type="button">رسائل</button>
   </nav>
 
-  <div class="modal" id="profileModal">
-    <div class="modal-box">
-      <h3 style="margin:0 0 12px">تعديل الملف الشخصي</h3>
-      <input id="inName" type="text" maxlength="40" placeholder="الاسم الظاهر" />
-      <textarea id="inBio" maxlength="120" rows="3" placeholder="نبذة قصيرة"></textarea>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn ghost sm" id="closeModalBtn" type="button">إلغاء</button>
-        <button class="btn sm" id="saveProfileBtn" type="button">حفظ</button>
+  <div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="modal-box" id="profileBox" tabindex="-1">
+      <div id="profileView">
+        <div class="profile-bar">
+          <h3 id="profileTitle">حسابي</h3>
+          <button class="btn sm ghost" id="closeProfileBtn" type="button">إغلاق</button>
+        </div>
+        <section class="identity" aria-label="بطاقة الهوية">
+          <div class="avatar" id="idAvatar" aria-hidden="true"></div>
+          <div class="identity-text">
+            <bdi class="identity-name" id="idName"></bdi>
+            <div class="muted" id="idBio" dir="auto"></div>
+          </div>
+          <p class="identity-status" id="idStatus"></p>
+          <dl class="identity-stats">
+            <div><dt>منشور</dt><dd id="idPosts">0</dd></div>
+            <div><dt>محفوظ</dt><dd id="idSaved">0</dd></div>
+            <div><dt>بلاغ</dt><dd id="idReports">0</dd></div>
+            <div><dt>محظور</dt><dd id="idBlocked">0</dd></div>
+          </dl>
+          <div class="identity-actions">
+            <button class="btn sm" id="openEditBtn" type="button">تعديل الملف الشخصي</button>
+            <button class="btn sm ghost" id="profileLoginBtn" data-tab="رسائل" type="button" hidden>تسجيل الدخول</button>
+          </div>
+        </section>
+
+        <section class="settings-block backup" aria-labelledby="backupTitle">
+          <div><h4 id="backupTitle">النسخ الاحتياطي</h4><div class="muted">المنشورات والملف الشخصي</div></div>
+          <button class="btn sm ghost" id="exportBtn" type="button">تصدير</button>
+          <button class="btn sm ghost" id="importBtn" type="button">استيراد</button>
+          <input id="importFile" type="file" accept="application/json" hidden />
+        </section>
+
+        <section class="settings-block" aria-labelledby="dataTitle">
+          <h4 id="dataTitle">إدارة البيانات</h4>
+          <div id="moderationBlock" hidden>
+            <ul id="blockedList"></ul>
+            <button class="btn sm ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
+          </div>
+          <p class="muted">حذف المنشورات والملف والرسائل المحفوظة على هذا الجهاز، مع تسجيل الخروج.</p>
+          <button class="btn sm ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
+        </section>
+
+        <section class="settings-block" aria-labelledby="legalTitle">
+          <h4 id="legalTitle">الخصوصية والحساب</h4>
+          <nav class="settings-links" aria-labelledby="legalTitle">
+            <a href="./privacy.html">سياسة الخصوصية</a>
+            <a href="./terms.html">شروط الاستخدام</a>
+            <a href="./delete-account.html">حذف الحساب والبيانات</a>
+          </nav>
+        </section>
       </div>
-      <div class="backup">
-        <div><strong>النسخة الاحتياطية</strong><div class="muted">المنشورات والملف الشخصي على هذا الجهاز</div></div>
-        <button class="btn sm ghost" id="exportBtn" type="button">تصدير</button>
-        <button class="btn sm ghost" id="importBtn" type="button">استيراد</button>
-        <input id="importFile" type="file" accept="application/json" hidden />
-      </div>
-      <div class="settings-block" id="moderationBlock" hidden>
-        <strong>المحتوى المخفي</strong>
-        <ul id="blockedList"></ul>
-        <button class="btn sm ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
-      </div>
-      <div class="settings-block">
-        <button class="btn sm ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
-        <nav class="legal-links" aria-label="الخصوصية والحساب">
-          <a href="./privacy.html">الخصوصية</a>
-          <a href="./terms.html">الشروط</a>
-          <a href="./delete-account.html">حذف الحساب</a>
-        </nav>
-      </div>
+
+      <form id="profileEdit" hidden>
+        <h3>تعديل الملف الشخصي</h3>
+        <label for="inName">الاسم الظاهر</label>
+        <input id="inName" type="text" maxlength="40" dir="auto" autocomplete="nickname" />
+        <label for="inBio">النبذة</label>
+        <textarea id="inBio" maxlength="120" rows="3" dir="auto"></textarea>
+        <div class="report-actions">
+          <button class="btn ghost sm" id="cancelEditBtn" type="button">إلغاء</button>
+          <button class="btn sm" id="saveProfileBtn" type="submit">حفظ</button>
+        </div>
+      </form>
     </div>
   </div>
 

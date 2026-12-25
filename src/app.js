@@ -3,6 +3,7 @@ import { esc, hasText } from "./lib/text.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
+import { ACCOUNT_STATUS, profileBadge } from "./lib/profile.js";
 import { parseMedia } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
@@ -27,11 +28,12 @@ const loadPosts = () => {
 };
 const savePosts = (list) => localStorage.setItem(DB_KEY, JSON.stringify(normalizePosts(list)));
 
+const loadSavedProfile = () => {
+  try { return JSON.parse(localStorage.getItem(PF_KEY)); } catch { return null; }
+};
 const loadProfile = () => {
-  try {
-    const pf = JSON.parse(localStorage.getItem(PF_KEY));
-    return hasText(pf?.name) ? { ...defaultProfile, ...pf } : defaultProfile;
-  } catch { return defaultProfile; }
+  const pf = loadSavedProfile();
+  return hasText(pf?.name) ? { ...defaultProfile, ...pf } : defaultProfile;
 };
 const saveProfile = (p) => localStorage.setItem(PF_KEY, JSON.stringify(p));
 
@@ -58,6 +60,11 @@ function renderProfileAndStats() {
   document.getElementById("pName").textContent = pf.name;
   document.getElementById("pBio").textContent = pf.bio;
   document.getElementById("avaLetter").textContent = (pf.name.trim()[0] || "V").toUpperCase();
+  const badge = profileBadge(loadSavedProfile());
+  document.getElementById("chipLabel").textContent = badge.label;
+  document.getElementById("chipInitial").textContent = badge.initial ?? "";
+  document.getElementById("chipIcon").toggleAttribute("hidden", Boolean(badge.initial));
+  document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `حسابي: ${badge.name}` : "حسابي");
   document.getElementById("stPosts").textContent = posts.length;
   document.getElementById("stLikes").textContent = posts.reduce((a, p) => a + (p.likes || 0), 0);
   document.getElementById("stSaved").textContent = posts.filter(p => p.saved).length;
@@ -221,21 +228,71 @@ document.getElementById("q").addEventListener("input", (e) => {
   renderFeed();
 });
 
+// ---------- الصفحة الشخصية ----------
+
 const modal = document.getElementById("profileModal");
-document.getElementById("editProfileBtn").addEventListener("click", () => {
-  const pf = loadProfile();
-  document.getElementById("inName").value = pf.name;
-  document.getElementById("inBio").value = pf.bio;
+const profileBtn = document.getElementById("profileBtn");
+let accountStatus = "local";
+
+function showProfileMode(mode) {
+  document.getElementById("profileView").hidden = mode !== "view";
+  document.getElementById("profileEdit").hidden = mode !== "edit";
+  // إخفاء العنصر النشط يُضيع التركيز خارج النافذة، فلا يصلها Esc
+  if (modal.classList.contains("open")) document.getElementById(mode === "edit" ? "inName" : "profileBox").focus();
+}
+
+function renderProfilePanel() {
+  const { name, initial } = profileBadge(loadSavedProfile());
+  const posts = loadPosts();
+  const set = (id, value) => { document.getElementById(id).textContent = value; };
+  set("idAvatar", initial ?? "؟");
+  set("idName", name ?? "لم تُضف اسمك بعد");
+  set("idBio", name ? loadProfile().bio : "أضف اسماً ونبذة يظهران على منشوراتك");
+  set("idStatus", ACCOUNT_STATUS[accountStatus]);
+  document.getElementById("idStatus").dataset.status = accountStatus;
+  set("idPosts", posts.length);
+  set("idSaved", posts.filter(p => p.saved).length);
+  set("idReports", moderation.reportCount());
+  set("idBlocked", moderation.blocked().length);
+  document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
   renderModeration();
+}
+
+function closeProfile() {
+  modal.classList.remove("open");
+  profileBtn.focus();
+}
+
+profileBtn.addEventListener("click", () => {
+  renderProfilePanel();
   modal.classList.add("open");
+  showProfileMode("view");
 });
-document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
-document.getElementById("saveProfileBtn").addEventListener("click", () => {
-  const name = document.getElementById("inName").value.trim() || defaultProfile.name;
+document.getElementById("closeProfileBtn").addEventListener("click", closeProfile);
+document.getElementById("profileLoginBtn").addEventListener("click", () => modal.classList.remove("open"));
+modal.addEventListener("click", (e) => { if (e.target === modal) closeProfile(); });
+modal.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (document.getElementById("profileEdit").hidden) closeProfile();
+  else showProfileMode("view");
+});
+
+document.getElementById("openEditBtn").addEventListener("click", () => {
+  const { name } = profileBadge(loadSavedProfile());
+  document.getElementById("inName").value = name ?? "";
+  document.getElementById("inBio").value = name ? loadProfile().bio : "";
+  showProfileMode("edit");
+});
+document.getElementById("cancelEditBtn").addEventListener("click", () => showProfileMode("view"));
+document.getElementById("profileEdit").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = document.getElementById("inName").value.trim();
+  if (!name) { toast("اكتب اسمك أولاً"); return; }
   const bio = document.getElementById("inBio").value.trim() || defaultProfile.bio;
   saveProfile({ name, bio });
-  modal.classList.remove("open");
   renderFeed();
+  renderProfilePanel();
+  showProfileMode("view");
   toast("تم تحديث الملف الشخصي");
 });
 
@@ -314,13 +371,13 @@ document.getElementById("blockedList").addEventListener("click", (e) => {
   const button = e.target.closest("[data-unblock]");
   if (!button) return;
   moderation.unblock(button.dataset.unblock);
-  renderModeration();
+  renderProfilePanel();
   renderFeed();
 });
 
 document.getElementById("showReportedBtn").addEventListener("click", () => {
   moderation.clearReports();
-  renderModeration();
+  renderProfilePanel();
   renderFeed();
 });
 
@@ -366,6 +423,8 @@ document.getElementById("mixcutLink").hidden = !readMixcutConfig(import.meta.env
 function onSession({ signedIn, initial }) {
   document.getElementById("saveHint").textContent = "المنشورات محفوظة على هذا الجهاز فقط";
   document.getElementById("loginBtn").hidden = signedIn;
+  accountStatus = signedIn ? "signedIn" : "signedOut";
+  if (modal.classList.contains("open")) renderProfilePanel();
   // بوابة الدخول أول ما يراه الزائر، إلا إذا بدأ الكتابة قبل تحميلها
   if (initial && !signedIn && document.activeElement === document.body) {
     activeTab = "رسائل";
