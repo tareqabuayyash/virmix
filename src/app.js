@@ -401,7 +401,6 @@ document.getElementById("mixcutLink").hidden = !readMixcutConfig(import.meta.env
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
 function onSession({ signedIn, initial }) {
-  document.getElementById("saveHint").textContent = "المنشورات محفوظة على هذا الجهاز فقط";
   document.getElementById("loginBtn").hidden = signedIn;
   accountStatus = signedIn ? "signedIn" : "signedOut";
   if (activeTab === "حسابي") renderProfilePage();
