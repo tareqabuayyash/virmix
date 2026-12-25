@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { readConfig } from "../src/lib/config.js";
+import { ENV_NAMES, readConfig } from "../src/lib/config.js";
 import { createRemoteInbox } from "../src/lib/remoteInbox.js";
 
 const ME = "00000000-0000-4000-8000-000000000001";
@@ -25,6 +26,11 @@ it("الإعدادات: محلي دون متغيرات، ويرفض المفات
     expect(() => readConfig({ SUPABASE_URL: url, SUPABASE_ANON_KEY: key })).toThrow("public key");
   }
   expect(() => readConfig({ SUPABASE_URL: "http://example.com", SUPABASE_ANON_KEY: fakeJwt("anon") })).toThrow("https");
+});
+
+it("ملف النشر يمرّر المتغيرات بالأسماء التي يقرؤها الكود", () => {
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  for (const name of ENV_NAMES) expect(workflow).toMatch(new RegExp(`^\\s+${name}: \\S`, "m"));
 });
 
 it("المعلّق لا يُرسل إلا عند استدعاء flushPending، ومرة واحدة", async () => {

@@ -22,6 +22,7 @@
         <button class="btn sm ghost hide-sm" id="exportBtn" type="button">تصدير</button>
         <button class="btn sm ghost hide-sm" id="importBtn" type="button">استيراد</button>
         <input id="importFile" type="file" accept="application/json" hidden />
+        <button class="btn sm" id="loginBtn" data-tab="رسائل" type="button" hidden>دخول</button>
         <button class="btn sm" id="editProfileBtn" type="button">الملف</button>
       </div>
     </div>
@@ -98,6 +99,7 @@
         <form class="composer" id="codeForm" novalidate hidden>
           <label for="authCode">الرمز المرسل إلى <bdi id="codeTarget"></bdi></label>
           <input id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" />
+          <p class="muted">إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح.</p>
           <button class="btn" id="verifyCode" type="submit">تأكيد</button>
           <button class="btn ghost" id="changeEmail" type="button">تغيير البريد أو إعادة الإرسال</button>
         </form>

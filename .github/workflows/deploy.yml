@@ -17,14 +17,30 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # الأسماء مطابقة لـ ENV_NAMES في src/lib/config.js. القيم عامة فقط، ولا يوضع هنا مفتاح سري.
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
+      ENABLE_MESSAGING_PULL: ${{ vars.ENABLE_MESSAGING_PULL }}
     steps:
+      # دون هذا الفحص ينجح النشر بالوضع المحلي ولا يظهر أن الإعدادات ناقصة
+      - name: Check Supabase settings
+        run: |
+          for name in SUPABASE_URL SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty. Add it in Settings > Secrets and variables > Actions (repository level)."
+              missing=1
+            fi
+          done
+          exit "${missing:-0}"
+
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - name: Install dependencies
@@ -32,9 +48,6 @@ jobs:
 
       - name: Build Vite dist
         run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

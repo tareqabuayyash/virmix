@@ -21,7 +21,7 @@ const NOTES = {
 
 const STATUS = { pending: " • بانتظار الإرسال", failed: " • لم تُرسل" };
 
-export function initInbox({ toast }) {
+export function initInbox({ toast, onSession }) {
   const $ = (id) => document.getElementById(id);
   let inbox = null;
   let mode = null;
@@ -147,10 +147,10 @@ export function initInbox({ toast }) {
 
   // import.meta.env يضيفه Vite عند البناء، ولا وجود له عند فتح الملفات مباشرة
   const config = readConfig(import.meta.env);
-  return config ? connect(config, use, toast) : use("local", createLocalInbox(localStorage));
+  return config ? connect(config, use, toast, onSession) : use("local", createLocalInbox(localStorage));
 }
 
-async function connect({ url, key }, use, toast) {
+async function connect({ url, key }, use, toast, onSession) {
   const { createClient } = await import("@supabase/supabase-js");
   // دون إعادة محاولة تلقائية: عند الانقطاع تظهر النسخة المحلية فوراً
   const client = createClient(url, key, { db: { retry: false } });
@@ -160,6 +160,7 @@ async function connect({ url, key }, use, toast) {
   client.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user.id ?? null;
     if (nextId === userId) return;
+    const initial = userId === undefined;
     userId = nextId;
     inbox = nextId && createRemoteInbox({ client, userId: nextId, storage: localStorage });
     // للتشغيل اليدوي فقط: لا شيء في التطبيق يستدعي flushPending
@@ -170,6 +171,7 @@ async function connect({ url, key }, use, toast) {
       if (next) screens.showSignedIn();
       else screens.showSignedOut();
       use(next ? "remote" : "signedOut", next);
+      onSession({ signedIn: Boolean(next), initial });
     });
   });
 }

@@ -48,18 +48,16 @@ commit;
 - [ ] كل حساب يقرأ صفّه فقط في `profiles`.
 
 ## 6. نشر `dist/`
-GitHub Pages ينشر الملفات المصدرية دون بناء، فيبقى على الوضع التجريبي. المقترح Cloudflare Pages:
+`.github/workflows/deploy.yml` يبني `dist/` وينشره على GitHub Pages مع كل دمج في `main`. يلزم مرة واحدة:
+- [ ] Settings ← Pages ← Source: ‏GitHub Actions.
+- [ ] Settings ← Secrets and variables ← Actions: أضف `SUPABASE_URL` و`SUPABASE_ANON_KEY` في تبويب Variables أو Secrets، على مستوى المستودع (Repository) لا البيئة (Environment).
 
-| الإعداد | القيمة |
-|---|---|
-| Build command | `npm run build` |
-| Output directory | `dist` |
-| Environment variables | المتغيران أعلاه، و`NODE_VERSION` بقيمة `22` |
+إذا غاب أحدهما يفشل النشر برسالة واضحة ويبقى الموقع على نسخته السابقة. بعد تغيير القيم شغّل الـ workflow يدوياً من تبويب Actions.
 
-لا ترفع `dist/` إلى Git. بعد النشر حدّث Site URL في Supabase، ولا تنشر الإنتاج قبل اكتمال الخطوة 5.
+لا ترفع `dist/` إلى Git. اضبط Site URL في Supabase على عنوان الموقع المنشور، ولا تنشر الإنتاج قبل اكتمال الخطوة 5.
 
 ## 7. إرسال المعلّق
 يدوياً ومرة واحدة، كما في [README.md](README.md#قبل-ربط-supabase-لأول-مرة).
 
 ## التراجع
-أعد البناء مع `ENABLE_MESSAGING_PULL=false`، فيعود الموقع إلى الوضع التجريبي وتبقى البيانات في Supabase.
+أضف المتغير `ENABLE_MESSAGING_PULL` بقيمة `false` في Variables وأعد تشغيل النشر، فيعود الموقع إلى الوضع التجريبي وتبقى البيانات في Supabase.
