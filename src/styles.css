@@ -122,3 +122,5 @@ body{background-image:var(--bg-grad);min-height:100vh;padding-bottom:84px}
 #inboxList .inbox-head{justify-content:space-between}
 .btn[hidden]{display:none}
 .btn:disabled{opacity:.5;cursor:not-allowed}
+/* لا يتسع الشريط لحقل البحث معه، والبوابة متاحة من تبويب "رسائل" في الأسفل */
+@media(max-width:359px){#loginBtn{display:none}}
