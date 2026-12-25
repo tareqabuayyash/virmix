@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { normalizePosts } from "../src/lib/posts.js";
 import { profileBadge } from "../src/lib/profile.js";
+import { defaultProfile, seedPosts } from "../src/mocks/seed.js";
 
 it.each([
   [null, { name: null, label: "حسابي", initial: null }],
@@ -17,4 +19,13 @@ it("الصفحات القانونية تسمّي زر الحساب كما يظه
     expect(text).toContain('"حسابي"');
     expect(text).not.toContain('"الملف"');
   }
+});
+
+it("الاسم الافتراضي \"مستخدم\" في كل مكان", () => {
+  const html = readFileSync("index.html", "utf8");
+  expect(defaultProfile.name).toBe("مستخدم");
+  expect(seedPosts().map(p => p.author)).toEqual([defaultProfile.name]);
+  expect(normalizePosts([{ text: "x" }])[0].author).toBe(defaultProfile.name);
+  expect(/id="pName"[^>]*>([^<]*)</.exec(html)[1]).toBe(defaultProfile.name);
+  expect(/id="avaLetter">([^<]*)</.exec(html)[1]).toBe(defaultProfile.name[0]);
 });
