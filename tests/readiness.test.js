@@ -66,6 +66,20 @@ describe("PWA", () => {
   });
 });
 
+it("التبويب الواحد له تسمية واحدة في الفلاتر والشريط السفلي والقائمة", () => {
+  const html = read("index.html");
+  const labels = (start, end) => Object.fromEntries(
+    [...html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)))
+      .matchAll(/data-tab="([^"]+)"[^>]*>(?:<svg.*?<\/svg>)?([^<]+)</g)].map(([, tab, label]) => [tab, label])
+  );
+  const chips = labels('id="chips"', "</div>");
+  const bottom = labels('id="bottomNav"', "</nav>");
+  const { الكل: home, ...side } = labels('id="sideNav"', "</nav>");
+  expect(home).toBe("الرئيسية");
+  expect(chips).toEqual({ الكل: "الكل", منشور: "المنشورات", ريلز: "MixCut", نقاش: "النقاشات", محفوظ: "المحفوظات" });
+  expect({ ...chips, ...bottom, ...side }).toEqual({ ...chips, رسائل: "الرسائل" });
+});
+
 it("كل الروابط الداخلية تشير إلى صفحات موجودة", () => {
   const pages = ["index.html", ...readdirSync("public").filter(f => f.endsWith(".html")).map(f => `public/${f}`)];
   for (const page of pages) {
