@@ -98,11 +98,13 @@
         </form>
         <form class="composer" id="codeForm" novalidate hidden>
           <label for="authCode">الرمز المرسل إلى <bdi id="codeTarget"></bdi></label>
-          <input id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" />
+          <input id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" aria-describedby="authError" />
           <p class="muted">إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح.</p>
           <button class="btn" id="verifyCode" type="submit">تأكيد</button>
-          <button class="btn ghost" id="changeEmail" type="button">تغيير البريد أو إعادة الإرسال</button>
+          <button class="btn ghost" id="resendCode" type="button">إعادة الإرسال</button>
+          <button class="btn ghost" id="changeEmail" type="button">تغيير البريد</button>
         </form>
+        <p class="form-error" id="authError" role="alert"></p>
         <div id="inboxChats"></div>
       </div>
       <div id="inboxThread" hidden>
