@@ -8,6 +8,8 @@ import { seedPosts, defaultProfile } from "./mocks/seed.js";
 const DB_KEY = "virmix_pro_v1";
 const PF_KEY = "virmix_profile_v1";
 let activeTab = "الكل";
+// "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
+const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
 
 const loadPosts = () => {
@@ -72,7 +74,7 @@ function renderFeed() {
       activeTab === "الكل" ? true :
       activeTab === "محفوظ" ? !!p.saved :
       p.type === activeTab;
-    const qOk = !q || (p.text + " " + p.author + " " + p.type).toLowerCase().includes(q);
+    const qOk = !q || (p.text + " " + p.author + " " + p.type + " " + typeLabel(p.type)).toLowerCase().includes(q);
     return tabOk && qOk;
   });
 
@@ -93,7 +95,7 @@ function renderFeed() {
             <div class="mini-ava">${esc((p.author[0] || "V").toUpperCase())}</div>
             <div>
               <div style="font-weight:700;font-size:14px">${esc(p.author)}</div>
-              <div class="muted">${esc(p.type)} • ${esc(p.time)}</div>
+              <div class="muted">${esc(typeLabel(p.type))} • ${esc(p.time)}</div>
             </div>
           </div>
           <button class="act-btn" data-act="del" title="حذف">حذف</button>
