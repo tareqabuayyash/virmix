@@ -138,3 +138,22 @@ a.chip{text-decoration:none}
 #emailForm:not([hidden])~.auth-hint,#codeForm:not([hidden])~.auth-hint{display:block}
 .backup{display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .backup>div{flex:1}
+
+.net-banner{max-width:1028px;margin:14px auto 0;padding:10px 16px;border:1px solid var(--line-strong);border-radius:12px;background:#260b1b;font-size:13.5px}
+@media(max-width:1060px){.net-banner{margin-inline:16px}}
+.boot-error{visibility:hidden;animation:boot-error 0s 8s forwards}
+@keyframes boot-error{to{visibility:visible}}
+.modal-box{max-height:calc(100dvh - 32px);overflow-y:auto}
+dialog.modal-box{color:var(--txt);width:calc(100% - 32px)}
+dialog.modal-box::backdrop{background:rgba(0,0,0,.72)}
+.modal-box .check{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px;cursor:pointer}
+.modal-box .check[hidden]{display:none}
+.modal-box .check input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--acc)}
+#blockRow{margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.report-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.settings-block{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.settings-block ul{list-style:none;margin:8px 0;padding:0}
+.settings-block li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;overflow-wrap:anywhere}
+.btn.danger{color:#fca5a5;border-color:rgba(252,165,165,.4)}
+.legal-links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:12.5px}
+.legal-links a,.auth-hint a,.boot-error a{color:var(--soft)}

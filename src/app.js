@@ -2,6 +2,7 @@ import { readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
+import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
 import { parseMedia } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
@@ -11,6 +12,7 @@ let activeTab = "الكل";
 // "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
+const moderation = createModeration(localStorage);
 
 const loadPosts = () => {
   try {
@@ -69,7 +71,7 @@ function renderFeed() {
   const feed = document.getElementById("feed");
   const q = queryText.trim().toLowerCase();
 
-  const list = loadPosts().filter(p => {
+  const list = moderation.filter(loadPosts()).filter(p => {
     const tabOk =
       activeTab === "الكل" ? true :
       activeTab === "محفوظ" ? !!p.saved :
@@ -106,6 +108,7 @@ function renderFeed() {
           <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
           <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
           <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
+          <button class="act-btn" data-act="report">إبلاغ</button>
         </div>
         <div class="comments" data-comments>
           ${commentsHtml}
@@ -181,6 +184,8 @@ document.getElementById("feed").addEventListener("click", (e) => {
       savePosts(posts);
       renderFeed();
       toast("تم حذف المنشور");
+    } else if (act === "report") {
+      openReport(posts[idx]);
     }
   }
 });
@@ -221,6 +226,7 @@ document.getElementById("editProfileBtn").addEventListener("click", () => {
   const pf = loadProfile();
   document.getElementById("inName").value = pf.name;
   document.getElementById("inBio").value = pf.bio;
+  renderModeration();
   modal.classList.add("open");
 });
 document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
@@ -266,6 +272,75 @@ importFile.addEventListener("change", async () => {
   } catch { toast("ملف غير صالح"); }
   importFile.value = "";
 });
+
+// ---------- الإبلاغ والحظر ----------
+
+const reportDialog = document.getElementById("reportDialog");
+let reportedPost = null;
+document.getElementById("reportReasons").innerHTML = REASONS.map(r =>
+  `<label class="check"><input type="radio" name="reason" value="${esc(r)}" required /> <span>${esc(r)}</span></label>`
+).join("");
+
+function openReport(post) {
+  reportedPost = post;
+  document.getElementById("reportForm").reset();
+  document.getElementById("blockName").textContent = post.author;
+  // لا يحظر المستخدم اسمه، وإلا اختفت منشوراته
+  document.getElementById("blockRow").hidden = isSameName(post.author, loadProfile().name);
+  reportDialog.returnValue = "";
+  reportDialog.showModal();
+}
+
+reportDialog.addEventListener("close", () => {
+  if (reportDialog.returnValue !== "send") return;
+  moderation.report(reportedPost.id, new FormData(document.getElementById("reportForm")).get("reason"));
+  const block = document.getElementById("blockAuthor").checked;
+  if (block) moderation.block(reportedPost.author);
+  renderFeed();
+  toast(block ? "أُخفي المنشور وحُظر الحساب" : "أُخفي المنشور");
+});
+
+function renderModeration() {
+  const blocked = moderation.blocked();
+  const reports = moderation.reportCount();
+  document.getElementById("moderationBlock").hidden = !blocked.length && !reports;
+  document.getElementById("showReportedBtn").hidden = !reports;
+  document.getElementById("blockedList").innerHTML = blocked.map(name =>
+    `<li><bdi>${esc(name)}</bdi> <button class="btn sm ghost" data-unblock="${esc(name)}" type="button">إلغاء الحظر</button></li>`
+  ).join("");
+}
+
+document.getElementById("blockedList").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-unblock]");
+  if (!button) return;
+  moderation.unblock(button.dataset.unblock);
+  renderModeration();
+  renderFeed();
+});
+
+document.getElementById("showReportedBtn").addEventListener("click", () => {
+  moderation.clearReports();
+  renderModeration();
+  renderFeed();
+});
+
+document.getElementById("clearDeviceBtn").addEventListener("click", () => {
+  if (!confirm("سيُحذف من هذا الجهاز كل المنشورات والملف والرسائل المحفوظة، وتُسجَّل خارجاً. لا يمكن التراجع. هل تريد المتابعة؟")) return;
+  clearDeviceData(localStorage);
+  location.replace("./");
+});
+
+// ---------- الاتصال والعمل دون إنترنت ----------
+
+const showConnection = () => { document.getElementById("netBanner").hidden = navigator.onLine; };
+addEventListener("online", showConnection);
+addEventListener("offline", showConnection);
+showConnection();
+
+// في النسخة المبنية فقط، كي لا يحفظ ملفات التطوير
+if (import.meta.env?.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
 
 // الزر يظهر بإضافة ?admin إلى العنوان. إخفاء بصري لا حماية، فلا يوضع في البطاقة ما هو سرّي
 const adminPreviewBtn = document.getElementById("adminPreviewBtn");
