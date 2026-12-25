@@ -1,0 +1,89 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { clearDeviceData, createModeration, isSameName } from "../src/lib/moderation.js";
+import { mockPosts } from "../src/mocks/fixtures.js";
+
+const read = (file) => readFileSync(file, "utf8");
+const memoryStorage = (entries = {}) => {
+  const store = new Map(Object.entries(entries));
+  return {
+    get length() { return store.size; },
+    key: i => [...store.keys()][i],
+    getItem: k => store.get(k) ?? null,
+    setItem: (k, v) => void store.set(k, v),
+    removeItem: k => void store.delete(k)
+  };
+};
+
+describe("PWA", () => {
+  const manifest = JSON.parse(read("manifest.json"));
+
+  it("start_url وscope يشيران إلى جذر النطاق", () => {
+    for (const key of ["start_url", "scope"]) {
+      expect(new URL(manifest[key], "https://virmix.app/manifest.json").href).toBe("https://virmix.app/");
+    }
+  });
+
+  it("الأيقونات موجودة بمقاسها المعلن، ومنها maskable", () => {
+    for (const { src, sizes } of manifest.icons) {
+      const png = readFileSync(`public/${src}`);
+      expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`).toBe(sizes);
+    }
+    const sizesOf = (purpose) => manifest.icons.filter(i => i.purpose === purpose).map(i => i.sizes);
+    expect(sizesOf("any")).toEqual(["192x192", "512x512"]);
+    expect(sizesOf("maskable")).toEqual(["192x192", "512x512"]);
+  });
+
+  it("assetlinks.json بصيغة صالحة", () => {
+    const [{ relation, target }] = JSON.parse(read("public/.well-known/assetlinks.json"));
+    expect(relation).toEqual(["delegate_permission/common.handle_all_urls"]);
+    expect(target.namespace).toBe("android_app");
+    expect(target.sha256_cert_fingerprints).toHaveLength(1);
+  });
+});
+
+it("كل الروابط الداخلية تشير إلى صفحات موجودة", () => {
+  const pages = ["index.html", ...readdirSync("public").filter(f => f.endsWith(".html")).map(f => `public/${f}`)];
+  for (const page of pages) {
+    for (const [, href] of read(page).matchAll(/<a [^>]*href="\.\/([^"#?]*)/g)) {
+      expect(href === "" || existsSync(href) || existsSync(`public/${href}`), `${page} → ${href}`).toBe(true);
+    }
+  }
+});
+
+describe("الإبلاغ والحظر", () => {
+  it("الإبلاغ يخفي المنشور ويبقى بعد إعادة الفتح، ويمكن التراجع", () => {
+    const storage = memoryStorage();
+    createModeration(storage).report("mock-post", "سبب آخر");
+    createModeration(storage).report("mock-post", "سبب آخر");
+    const reopened = createModeration(storage);
+    expect(reopened.reportCount()).toBe(1);
+    expect(reopened.filter(mockPosts).map(p => p.id)).toEqual(["mock-reel"]);
+    reopened.clearReports();
+    expect(reopened.filter(mockPosts)).toEqual(mockPosts);
+  });
+
+  it("الحظر يخفي المنشورات والتعليقات دون تعديل الأصل", () => {
+    const moderation = createModeration(memoryStorage());
+    const before = structuredClone(mockPosts);
+    moderation.block(" مستخدم تجريبي ");
+    moderation.block("مستخدم تجريبي");
+    expect(moderation.blocked()).toHaveLength(1);
+    const visible = moderation.filter(mockPosts);
+    expect(visible.map(p => [p.id, p.comments.length])).toEqual([["mock-reel", 0]]);
+    expect(mockPosts).toEqual(before);
+    moderation.unblock("مستخدم تجريبي");
+    expect(moderation.filter(mockPosts)).toEqual(mockPosts);
+  });
+
+  it("بيانات تالفة لا تعطّل العرض", () => {
+    expect(createModeration(memoryStorage({ virmix_moderation_v1: "{x" })).filter(mockPosts)).toEqual(mockPosts);
+    expect(isSameName("Ali ", "ali")).toBe(true);
+  });
+});
+
+it("حذف بيانات الجهاز لا يمس مواقع أخرى على النطاق", () => {
+  const storage = memoryStorage({ virmix_pro_v1: "1", "virmix_inbox_v1:u": "1", "sb-mock-auth-token": "1", other_app: "1" });
+  clearDeviceData(storage);
+  expect([storage.length, storage.key(0)]).toEqual([1, "other_app"]);
+});
