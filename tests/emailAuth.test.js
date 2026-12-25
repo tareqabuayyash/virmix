@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { authMessage, createEmailAuth, normalizeCode } from "../src/lib/emailAuth.js";
+import { authMessage, createEmailAuth, linkError, normalizeCode } from "../src/lib/emailAuth.js";
 
 it.each([
   ["123456", "123456"], [" ١٢٣ ٤٥٦ ", "123456"], ["۱۲۳-۴۵۶", "123456"], ["12345678", "12345678"],
@@ -23,7 +23,7 @@ it("يرسل الرمز ويتحقق منه دون كلمة مرور", async () 
 it("المدخلات الخاطئة لا تصل إلى الخادم، وأخطاؤه تظهر بالعربية", async () => {
   const auth = {
     signInWithOtp: vi.fn(),
-    verifyOtp: vi.fn(async () => ({ error: { code: "otp_expired" } }))
+    verifyOtp: vi.fn(async () => ({ error: { code: "over_request_rate_limit" } }))
   };
   const { sendCode, verifyCode } = createEmailAuth(auth);
   await expect(sendCode("not-an-email")).rejects.toMatchObject({ code: "invalid_email" });
@@ -32,6 +32,37 @@ it("المدخلات الخاطئة لا تصل إلى الخادم، وأخطا
   expect(auth.verifyOtp).not.toHaveBeenCalled();
 
   const error = await verifyCode("mock@example.com", "123456").catch(e => e);
-  expect(authMessage(error)).toBe("الرمز غير صحيح أو انتهت صلاحيته");
+  expect(authMessage(error)).toBe("محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً");
+  expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
   expect(authMessage(new TypeError("Failed to fetch"))).toBe("تعذّر الاتصال، حاول مرة أخرى");
+});
+
+it("رمز تأكيد الحساب الجديد يُقبل بنوع signup", async () => {
+  const verifyOtp = vi.fn(async ({ type }) => ({ error: type === "signup" ? null : { code: "otp_expired" } }));
+  await createEmailAuth({ verifyOtp }).verifyCode("mock@example.com", "123456");
+  expect(verifyOtp.mock.calls.map(([args]) => args.type)).toEqual(["email", "signup"]);
+});
+
+it("يميّز الرمز غير المطابق من المنتهي بحسب وقت الإرسال", async () => {
+  let time = 0;
+  const { sendCode, verifyCode } = createEmailAuth({
+    signInWithOtp: async () => ({ error: null }),
+    verifyOtp: async () => ({ error: { code: "otp_expired" } })
+  }, () => time);
+  await sendCode("mock@example.com");
+  time = 5 * 60 * 1000;
+  await expect(verifyCode("mock@example.com", "123456")).rejects.toMatchObject({ code: "code_mismatch" });
+  time = 61 * 60 * 1000;
+  await expect(verifyCode("mock@example.com", "123456")).rejects.toMatchObject({ code: "code_expired" });
+  await sendCode("mock@example.com");
+  await expect(verifyCode("mock@example.com", "123456")).rejects.toMatchObject({ code: "code_mismatch" });
+});
+
+it.each([
+  ["", null],
+  ["#access_token=mock&type=magiclink", null],
+  ["#error=access_denied&error_code=otp_expired&error_description=x", "link_expired"],
+  ["#error=server_error", "link_invalid"]
+])("linkError: %j", (hash, expected) => {
+  expect(linkError(hash)?.code ?? null).toBe(expected);
 });

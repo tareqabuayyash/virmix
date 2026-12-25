@@ -1,10 +1,15 @@
 // تسجيل الدخول برمز يُرسل إلى البريد. لا كلمات مرور.
 const TIMEOUT_MS = 15000;
+// المدة الافتراضية في Supabase (Email OTP Expiration)
+const CODE_LIFETIME_MS = 60 * 60 * 1000;
 
 const ERRORS = {
   invalid_email: "اكتب بريداً إلكترونياً صحيحاً",
   invalid_code: "اكتب الرمز المكوّن من أرقام كما وصلك",
-  otp_expired: "الرمز غير صحيح أو انتهت صلاحيته",
+  code_mismatch: "الرمز غير مطابق. تأكد من أنه آخر رمز وصلك إلى هذا البريد",
+  code_expired: "انتهت صلاحية الرمز. اطلب رمزاً جديداً",
+  link_expired: "انتهت صلاحية رابط الدخول أو سبق استخدامه. اطلب رمزاً جديداً",
+  link_invalid: "تعذّر الدخول من هذا الرابط. اطلب رمزاً جديداً",
   over_email_send_rate_limit: "طلبت رموزاً كثيرة، انتظر قليلاً ثم حاول مجدداً",
   over_request_rate_limit: "محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً",
   signup_disabled: "التسجيل مغلق حالياً",
@@ -24,18 +29,39 @@ export function normalizeCode(input) {
   return /^\d{6,10}$/.test(code) ? code : null;
 }
 
-export function createEmailAuth(auth) {
+/** يعيد خطأ رابط البريد من عنوان الصفحة (#error_code=...)، أو null. */
+export function linkError(hash) {
+  const params = new URLSearchParams(hash.replace(/^#/, ""));
+  if (!params.has("error") && !params.has("error_code")) return null;
+  return codeError(params.get("error_code") === "otp_expired" ? "link_expired" : "link_invalid");
+}
+
+export function createEmailAuth(auth, now = Date.now) {
+  let sentAt = null;
+
   async function sendCode(input) {
     const email = input.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw codeError("invalid_email");
     await run(auth.signInWithOtp({ email }));
+    sentAt = now();
     return email;
   }
 
   async function verifyCode(email, input) {
     const token = normalizeCode(input);
     if (!token) throw codeError("invalid_code");
-    await run(auth.verifyOtp({ email, token, type: "email" }));
+    try {
+      await run(auth.verifyOtp({ email, token, type: "email" }));
+    } catch (error) {
+      if (error.code !== "otp_expired") throw error;
+      // قد يكون رمز تأكيد حساب جديد. لا يخبرنا الخادم مسبقاً أيهما أُرسل
+      await run(auth.verifyOtp({ email, token, type: "signup" })).catch((signupError) => {
+        if (signupError.code !== "otp_expired") throw signupError;
+        // Supabase يعيد otp_expired للرمز الخاطئ والمنتهي معاً، فنميّز بينهما بوقت الإرسال
+        const expired = sentAt !== null && now() - sentAt >= CODE_LIFETIME_MS;
+        throw codeError(expired ? "code_expired" : "code_mismatch");
+      });
+    }
   }
 
   /** من هذا الجهاز فقط. */
