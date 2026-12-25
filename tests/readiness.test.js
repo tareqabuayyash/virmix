@@ -87,3 +87,12 @@ it("حذف بيانات الجهاز لا يمس مواقع أخرى على ال
   clearDeviceData(storage);
   expect([storage.length, storage.key(0)]).toEqual([1, "other_app"]);
 });
+
+it("الصفحات القانونية متسقة: بريد التواصل والعمر ومدة الحذف", () => {
+  const [privacy, terms, deletion] = ["privacy", "terms", "delete-account"].map(name => read(`public/${name}.html`));
+  const contacts = [privacy, terms, deletion].map(page => /href="mailto:([^"]+)"/.exec(page)?.[1]);
+  expect(contacts[0]).toMatch(/^\S+@\S+$/);
+  expect(new Set(contacts).size).toBe(1);
+  for (const page of [privacy, terms]) expect(page).toContain("13 سنة فأكثر");
+  for (const page of [privacy, terms, deletion]) expect(page).toContain("مدة أقصاها 30 يوماً");
+});
