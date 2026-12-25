@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#170912" />
+  <meta name="theme-color" content="#831843" />
   <link rel="manifest" href="./manifest.json" vite-ignore />
   <meta name="description" content="VirMix: مساحة عربية لليوميات والنقاشات والمقاطع القصيرة." />
-  <link rel="icon" href="./icon-192.png" vite-ignore />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" vite-ignore />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" vite-ignore />
   <title>VirMix — منصة الشباب</title>
   <link rel="stylesheet" href="./src/styles.css" />
@@ -23,7 +23,7 @@
       </div>
       <div class="top-actions">
         <button class="btn sm" id="loginBtn" data-tab="رسائل" type="button" hidden>دخول</button>
-        <button class="profile-chip" id="profileBtn" type="button" aria-haspopup="dialog">
+        <button class="profile-chip" id="profileBtn" data-tab="حسابي" type="button">
           <span class="chip-avatar" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
           <bdi id="chipLabel">حسابي</bdi>
         </button>
@@ -42,7 +42,6 @@
           <div class="muted" id="pBio">مساحة شبابية • تفاعل حقيقي</div>
         </div>
       </div>
-      <span class="pill">زهري غامق • PWA</span>
       <div class="stats">
         <div class="stat"><strong id="stPosts">0</strong><span>منشور</span></div>
         <div class="stat"><strong id="stLikes">0</strong><span>إعجاب</span></div>
@@ -71,7 +70,7 @@
         </div>
         <textarea id="postText" maxlength="600" placeholder="شارك فكرة، MixCut قصيراً، أو افتح نقاشاً حقيقياً..."></textarea>
         <div class="grid-2">
-          <select id="postType">
+          <select id="postType" aria-label="نوع المنشور">
             <option value="منشور">منشور</option>
             <option value="ريلز">MixCut</option>
             <option value="نقاش">نقاش</option>
@@ -143,6 +142,72 @@
       </div>
     </section>
 
+    <section id="profilePage" aria-label="الصفحة الشخصية" hidden>
+      <article class="card identity">
+        <div class="cover" aria-hidden="true"></div>
+        <div class="identity-body">
+          <div class="identity-top">
+            <div class="avatar" id="idAvatar" aria-hidden="true"></div>
+            <div class="identity-actions">
+              <button class="btn" id="openEditBtn" type="button" aria-controls="profileEdit">تعديل الملف الشخصي</button>
+              <button class="btn ghost" data-tab="محفوظ" type="button">المحفوظات</button>
+              <button class="btn ghost" id="profileLoginBtn" data-tab="رسائل" type="button" hidden>تسجيل الدخول</button>
+            </div>
+          </div>
+          <h2><bdi id="idName"></bdi></h2>
+          <div id="idBio" dir="auto"></div>
+          <p class="identity-status muted" id="idStatus"></p>
+          <dl class="identity-stats">
+            <div><dt>منشور</dt><dd id="idPosts">0</dd></div>
+            <div><dt>محفوظ</dt><dd id="idSaved">0</dd></div>
+            <div><dt>بلاغ</dt><dd id="idReports">0</dd></div>
+            <div><dt>محظور</dt><dd id="idBlocked">0</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <form class="card form-card" id="profileEdit" hidden>
+        <h3>تعديل الملف الشخصي</h3>
+        <label for="inName">الاسم الظاهر</label>
+        <input id="inName" type="text" maxlength="40" dir="auto" autocomplete="nickname" />
+        <label for="inBio">النبذة</label>
+        <textarea id="inBio" maxlength="120" rows="3" dir="auto"></textarea>
+        <div class="settings-row">
+          <button class="btn" id="saveProfileBtn" type="submit">حفظ</button>
+          <button class="btn ghost" id="cancelEditBtn" type="button">إلغاء</button>
+        </div>
+      </form>
+
+      <section class="card settings-card" aria-labelledby="backupTitle">
+        <h3 id="backupTitle">النسخ الاحتياطي</h3>
+        <p class="muted">ملف واحد فيه منشوراتك وملفك الشخصي، تحفظه أو تنقله إلى جهاز آخر.</p>
+        <div class="settings-row">
+          <button class="btn sm ghost" id="exportBtn" type="button">تصدير</button>
+          <button class="btn sm ghost" id="importBtn" type="button">استيراد</button>
+          <input id="importFile" type="file" accept="application/json" hidden />
+        </div>
+      </section>
+
+      <section class="card settings-card" aria-labelledby="dataTitle">
+        <h3 id="dataTitle">إدارة البيانات</h3>
+        <div id="moderationBlock" hidden>
+          <ul id="blockedList"></ul>
+          <button class="btn sm ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
+        </div>
+        <p class="muted">حذف المنشورات والملف والرسائل المحفوظة على هذا الجهاز، مع تسجيل الخروج.</p>
+        <button class="btn sm ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
+      </section>
+
+      <section class="card settings-card" aria-labelledby="legalTitle">
+        <h3 id="legalTitle">الخصوصية والحساب</h3>
+        <nav class="settings-links" aria-labelledby="legalTitle">
+          <a href="./privacy.html">سياسة الخصوصية</a>
+          <a href="./terms.html">شروط الاستخدام</a>
+          <a href="./delete-account.html">حذف الحساب والبيانات</a>
+        </nav>
+      </section>
+    </section>
+
     <aside class="card side-right" id="launchCard" hidden>
       <strong style="display:block;margin-bottom:6px">حالة الإطلاق</strong>
       <div class="right-item">
@@ -166,73 +231,6 @@
     <button data-tab="محفوظ" type="button">محفوظ</button>
     <button data-tab="رسائل" type="button">رسائل</button>
   </nav>
-
-  <div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
-    <div class="modal-box" id="profileBox" tabindex="-1">
-      <div id="profileView">
-        <div class="profile-bar">
-          <h3 id="profileTitle">حسابي</h3>
-          <button class="btn sm ghost" id="closeProfileBtn" type="button">إغلاق</button>
-        </div>
-        <section class="identity" aria-label="بطاقة الهوية">
-          <div class="avatar" id="idAvatar" aria-hidden="true"></div>
-          <div class="identity-text">
-            <bdi class="identity-name" id="idName"></bdi>
-            <div class="muted" id="idBio" dir="auto"></div>
-          </div>
-          <p class="identity-status" id="idStatus"></p>
-          <dl class="identity-stats">
-            <div><dt>منشور</dt><dd id="idPosts">0</dd></div>
-            <div><dt>محفوظ</dt><dd id="idSaved">0</dd></div>
-            <div><dt>بلاغ</dt><dd id="idReports">0</dd></div>
-            <div><dt>محظور</dt><dd id="idBlocked">0</dd></div>
-          </dl>
-          <div class="identity-actions">
-            <button class="btn sm" id="openEditBtn" type="button">تعديل الملف الشخصي</button>
-            <button class="btn sm ghost" id="profileLoginBtn" data-tab="رسائل" type="button" hidden>تسجيل الدخول</button>
-          </div>
-        </section>
-
-        <section class="settings-block backup" aria-labelledby="backupTitle">
-          <div><h4 id="backupTitle">النسخ الاحتياطي</h4><div class="muted">المنشورات والملف الشخصي</div></div>
-          <button class="btn sm ghost" id="exportBtn" type="button">تصدير</button>
-          <button class="btn sm ghost" id="importBtn" type="button">استيراد</button>
-          <input id="importFile" type="file" accept="application/json" hidden />
-        </section>
-
-        <section class="settings-block" aria-labelledby="dataTitle">
-          <h4 id="dataTitle">إدارة البيانات</h4>
-          <div id="moderationBlock" hidden>
-            <ul id="blockedList"></ul>
-            <button class="btn sm ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
-          </div>
-          <p class="muted">حذف المنشورات والملف والرسائل المحفوظة على هذا الجهاز، مع تسجيل الخروج.</p>
-          <button class="btn sm ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
-        </section>
-
-        <section class="settings-block" aria-labelledby="legalTitle">
-          <h4 id="legalTitle">الخصوصية والحساب</h4>
-          <nav class="settings-links" aria-labelledby="legalTitle">
-            <a href="./privacy.html">سياسة الخصوصية</a>
-            <a href="./terms.html">شروط الاستخدام</a>
-            <a href="./delete-account.html">حذف الحساب والبيانات</a>
-          </nav>
-        </section>
-      </div>
-
-      <form id="profileEdit" hidden>
-        <h3>تعديل الملف الشخصي</h3>
-        <label for="inName">الاسم الظاهر</label>
-        <input id="inName" type="text" maxlength="40" dir="auto" autocomplete="nickname" />
-        <label for="inBio">النبذة</label>
-        <textarea id="inBio" maxlength="120" rows="3" dir="auto"></textarea>
-        <div class="report-actions">
-          <button class="btn ghost sm" id="cancelEditBtn" type="button">إلغاء</button>
-          <button class="btn sm" id="saveProfileBtn" type="submit">حفظ</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
   <dialog class="modal-box" id="reportDialog" aria-labelledby="reportTitle">
     <form method="dialog" id="reportForm">

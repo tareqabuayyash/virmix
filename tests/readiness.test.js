@@ -34,6 +34,15 @@ describe("PWA", () => {
     expect(sizesOf("maskable")).toEqual(["192x192", "512x512"]);
   });
 
+  it("لون شريط المتصفح مطابق للشريط العلوي في كل الصفحات", () => {
+    const brand = /--brand:(#\w+)/.exec(read("src/styles.css"))[1];
+    expect(manifest.theme_color).toBe(brand);
+    for (const page of ["index.html", "public/privacy.html", "public/terms.html", "public/delete-account.html", "public/offline.html"]) {
+      expect(read(page)).toContain(`<meta name="theme-color" content="${brand}" />`);
+      expect(read(page)).toContain('rel="icon" href="./icon.svg"');
+    }
+  });
+
   it("assetlinks.json بصيغة صالحة", () => {
     const [{ relation, target }] = JSON.parse(read("public/.well-known/assetlinks.json"));
     expect(relation).toEqual(["delegate_permission/common.handle_all_urls"]);
