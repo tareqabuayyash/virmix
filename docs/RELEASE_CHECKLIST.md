@@ -3,11 +3,10 @@
 ما يحتاج إدخالاً يدوياً من المالك قبل الإطلاق العام أو النشر على Google Play.
 
 ## تطبيق Android ‏(TWA)
-الملف `public/.well-known/assetlinks.json` قالب. صيغة JSON لا تقبل التعليقات، فالقيمتان المطلوبتان تبدآن بـ`REPLACE_WITH_`:
+خطوات البناء في [ANDROID_BUILD.md](ANDROID_BUILD.md). ملف `public/.well-known/assetlinks.json` ينتظر البصمة فقط، واسم الحزمة فيه `app.virmix.twa`:
 
 | القيمة | من أين |
 |---|---|
-| `REPLACE_WITH_ANDROID_PACKAGE_NAME` | اسم الحزمة الذي تختاره للتطبيق. لا يمكن تغييره بعد النشر |
 | `REPLACE_WITH_SHA256_FROM_PLAY_CONSOLE_APP_SIGNING` | Play Console، صفحة App signing: بصمة **SHA-256** لشهادة **App signing key**، بالنقطتين `AA:BB:…` |
 
 - بصمة Upload key مختلفة، ولا تكفي للتطبيق المثبّت من المتجر. لتجربة نسخة موقّعة محلياً أضف بصمتها عنصراً ثانياً في القائمة.

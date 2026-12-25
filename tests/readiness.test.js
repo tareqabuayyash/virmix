@@ -38,7 +38,22 @@ describe("PWA", () => {
     const [{ relation, target }] = JSON.parse(read("public/.well-known/assetlinks.json"));
     expect(relation).toEqual(["delegate_permission/common.handle_all_urls"]);
     expect(target.namespace).toBe("android_app");
-    expect(target.sha256_cert_fingerprints).toHaveLength(1);
+    expect(target.sha256_cert_fingerprints).not.toHaveLength(0);
+    for (const fingerprint of target.sha256_cert_fingerprints) {
+      expect(fingerprint).toMatch(/^(REPLACE_WITH_SHA256_\w+|([0-9A-F]{2}:){31}[0-9A-F]{2})$/);
+    }
+  });
+
+  it("إعدادات أندرويد متسقة مع الموقع", () => {
+    const twa = JSON.parse(read("android/twa-manifest.json"));
+    const [{ target }] = JSON.parse(read("public/.well-known/assetlinks.json"));
+    expect(twa).toMatchObject({ packageId: "app.virmix.twa", host: read("CNAME").trim(), startUrl: "/", display: manifest.display });
+    expect(target.package_name).toBe(twa.packageId);
+    expect([twa.themeColor, twa.backgroundColor].map(c => c.toLowerCase())).toEqual([manifest.theme_color, manifest.background_color]);
+    for (const url of [twa.iconUrl, twa.maskableIconUrl]) {
+      expect(new URL(url).host).toBe(twa.host);
+      expect(existsSync(`public${new URL(url).pathname}`)).toBe(true);
+    }
   });
 });
 

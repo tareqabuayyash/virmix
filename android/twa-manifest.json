@@ -1,0 +1,31 @@
+{
+  "packageId": "app.virmix.twa",
+  "host": "virmix.app",
+  "name": "VirMix",
+  "launcherName": "VirMix",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#170912",
+  "themeColorDark": "#170912",
+  "navigationColor": "#0B0409",
+  "navigationColorDark": "#0B0409",
+  "navigationDividerColor": "#0B0409",
+  "navigationDividerColorDark": "#0B0409",
+  "backgroundColor": "#0B0409",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "fullScopeUrl": "https://virmix.app/",
+  "webManifestUrl": "https://virmix.app/manifest.json",
+  "iconUrl": "https://virmix.app/icon-512.png",
+  "maskableIconUrl": "https://virmix.app/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "fallbackType": "customtabs",
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "virmix"
+  },
+  "appVersionCode": 1,
+  "appVersion": "0.1.0",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli"
+}
