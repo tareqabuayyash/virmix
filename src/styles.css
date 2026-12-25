@@ -73,7 +73,12 @@ body{min-height:100vh;padding-bottom:84px}
 }
 .composer textarea{min-height:92px;resize:vertical}
 .composer textarea:focus,.composer input:focus,.composer select:focus,.form-card input:focus,.form-card textarea:focus{background:#fff;border-color:var(--acc)}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.media-add{margin-bottom:10px;border:1px dashed var(--line);border-radius:9px;color:var(--mut);font-size:13px}
+.media-add summary{display:flex;align-items:center;gap:8px;padding:8px 12px;list-style:none;cursor:pointer}
+.media-add summary::-webkit-details-marker{display:none}
+.media-add summary:hover{color:var(--acc)}
+.media-add[open]{padding-bottom:10px}
+.media-add input{width:calc(100% - 24px);margin:0 12px}
 .composer-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
@@ -182,7 +187,6 @@ body{min-height:100vh;padding-bottom:84px}
   .search{max-width:none}
 }
 @media(max-width:600px){
-  .grid-2{grid-template-columns:1fr}
   .cover{height:104px}
   .identity-body{padding:0 16px 16px}
   .identity-actions{width:100%}
@@ -195,8 +199,15 @@ body{min-height:100vh;padding-bottom:84px}
   #loginBtn:not([hidden])~.profile-chip bdi{display:none}
   #loginBtn:not([hidden])~.profile-chip{padding:3px}
 }
-/* لا يتسع الشريط لحقل البحث معهما. البوابة متاحة من تبويب "رسائل" في الأسفل */
+/* الشعار وحده يكفي هنا، والمساحة للبحث. الاسم يبقى لقارئ الشاشة */
+@media(max-width:460px){
+  .topbar-in{padding-inline:10px;gap:8px}
+  .search input{padding-inline:11px}
+  .brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .bottom-nav{padding-inline:4px}
+  .bottom-nav button{padding-inline:7px}
+}
 @media(max-width:359px){
-  #loginBtn,#chipLabel{display:none}
+  #chipLabel{display:none}
   .profile-chip{padding:3px}
 }

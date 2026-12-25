@@ -162,6 +162,7 @@ document.getElementById("publishBtn").addEventListener("click", () => {
   savePosts(posts);
   postText.value = "";
   document.getElementById("postMedia").value = "";
+  document.getElementById("mediaAdd").open = false;
   document.getElementById("charCount").textContent = "0 / 600";
   activeTab = "الكل";
   renderFeed();
