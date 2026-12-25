@@ -1,6 +1,6 @@
 // يفتح VirMix دون إنترنت. الشبكة أولاً للصفحات، فلا تُعرض نسخة قديمة والاتصال متاح.
 // لا يمس طلبات Supabase أو أي نطاق آخر.
-const CACHE = "virmix-v1";
+const CACHE = "virmix-v2";
 const OFFLINE = ["offline.html", "legal.css", "icon-192.png"];
 const MAX_ENTRIES = 80;
 
