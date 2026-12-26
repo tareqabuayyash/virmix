@@ -3,6 +3,8 @@
 const TIMEOUT_MS = 15000;
 // المدة الافتراضية في Supabase (Email OTP Expiration)
 const CODE_LIFETIME_MS = 60 * 60 * 1000;
+// أقل فاصل بين رسالتين للبريد نفسه في Supabase
+const RESEND_AFTER_MS = 60 * 1000;
 export const MIN_PASSWORD = 8;
 // حد خوارزمية bcrypt التي يستخدمها Supabase. الحرف العربي بايتان
 const MAX_PASSWORD_BYTES = 72;
@@ -24,7 +26,10 @@ const ERRORS = {
   code_expired: "انتهت صلاحية الرمز. اطلب رمزاً جديداً",
   link_expired: "انتهت صلاحية الرابط أو سبق استخدامه. سجّل الدخول لطلب رسالة جديدة",
   link_invalid: "تعذّر الدخول من هذا الرابط. سجّل الدخول لطلب رسالة جديدة",
-  over_email_send_rate_limit: "طلبت رسائل كثيرة، انتظر قليلاً ثم حاول مجدداً",
+  over_email_send_rate_limit: "أُرسلت رسالة قبل قليل. انتظر حتى ينتهي العدّاد ثم أعد الإرسال",
+  send_failed: "تعذّر إرسال البريد من الخادم الآن. لم تصلك رسالة، فحاول بعد دقائق",
+  offline: "لا يوجد اتصال بالإنترنت",
+  timeout: "تأخر الرد. تحقق من اتصالك ثم حاول مرة أخرى",
   over_request_rate_limit: "محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً",
   signup_disabled: "إنشاء الحسابات مغلق حالياً",
   otp_disabled: "لا يوجد حساب بهذا البريد",
@@ -63,7 +68,34 @@ export function checkNewPassword(password) {
 export const isDeletePhrase = (text) => text.trim().replace(/\s+/g, " ") === "حذف حسابي";
 
 export function createEmailAuth(auth, now = Date.now) {
-  let sentAt = null;
+  /** آخر رسالة لكل بريد: { sentAt, nextAt }. الرجوع أو تبديل النموذج لا يصفّر الانتظار. */
+  const sends = new Map();
+  const lastSend = (email) => sends.get(email.trim().toLowerCase());
+  const holdFor = (email, ms, sentAt = now()) => sends.set(email.trim().toLowerCase(), { sentAt, nextAt: now() + ms });
+
+  /** الثواني الباقية قبل السماح بإرسال جديد إلى البريد نفسه. */
+  function secondsUntilResend(emailInput) {
+    return Math.max(0, Math.ceil(((lastSend(emailInput)?.nextAt ?? 0) - now()) / 1000));
+  }
+
+  /** إرسال واحد في كل فترة انتظار. يعيد false إذا كانت الرسالة السابقة ما زالت حديثة. */
+  async function sendOnce(email, request) {
+    if (secondsUntilResend(email) > 0) return false;
+    try {
+      await run(request());
+    } catch (error) {
+      if (error.code === "over_email_send_rate_limit") {
+        // "…you can only request this after 43 seconds."
+        const seconds = Number(/after (\d+) second/.exec(error.message)?.[1] ?? 60);
+        holdFor(email, seconds * 1000, lastSend(email)?.sentAt);
+      }
+      // خطأ 500 دون رمز محدد في نداءات الإرسال: Supabase لم يستطع تسليم الرسالة إلى خادم البريد
+      if (error.status >= 500) throw codeError("send_failed");
+      throw error;
+    }
+    holdFor(email, RESEND_AFTER_MS);
+    return true;
+  }
 
   function readEmail(input) {
     const email = input.trim();
@@ -87,39 +119,44 @@ export function createEmailAuth(auth, now = Date.now) {
   async function signUp(emailInput, password) {
     const email = readEmail(emailInput);
     requireNew(password);
-    const data = await run(auth.signUp({ email, password }));
-    sentAt = now();
+    let data;
+    const sent = await sendOnce(email, async () => {
+      const result = await auth.signUp({ email, password });
+      data = result.data;
+      return result;
+    });
+    if (!sent) return false;
     return Boolean(data?.session);
   }
 
   async function resendConfirmation(emailInput) {
-    await run(auth.resend({ type: "signup", email: readEmail(emailInput) }));
-    sentAt = now();
+    const email = readEmail(emailInput);
+    return sendOnce(email, () => auth.resend({ type: "signup", email }));
   }
 
   /** لمن نسي كلمة السر. لا ينشئ حساباً جديداً. */
   async function sendCode(emailInput) {
     const email = readEmail(emailInput);
-    await run(auth.signInWithOtp({ email, options: { shouldCreateUser: false } }));
-    sentAt = now();
+    return sendOnce(email, () => auth.signInWithOtp({ email, options: { shouldCreateUser: false } }));
   }
 
-  async function verifyCode(emailInput, input) {
+  /** reason: signup لتأكيد حساب جديد، أو recover لمن نسي كلمة السر. */
+  async function verifyCode(emailInput, input, reason) {
     const email = readEmail(emailInput);
     const token = normalizeCode(input);
     if (!token) throw codeError("invalid_code");
-    try {
-      await run(auth.verifyOtp({ email, token, type: "email" }));
-    } catch (error) {
-      if (error.code !== "otp_expired") throw error;
-      // قد يكون رمز تأكيد حساب جديد. لا يخبرنا الخادم مسبقاً أيهما أُرسل
-      await run(auth.verifyOtp({ email, token, type: "signup" })).catch((signupError) => {
-        if (signupError.code !== "otp_expired") throw signupError;
-        // Supabase يعيد otp_expired للرمز الخاطئ والمنتهي معاً، فنميّز بينهما بوقت الإرسال
-        const expired = sentAt !== null && now() - sentAt >= CODE_LIFETIME_MS;
-        throw codeError(expired ? "code_expired" : "code_mismatch");
-      });
+    // النوع email يشمل الحالتين في Supabase الحالي، وsignup احتياط لتأكيد الحساب الجديد فقط
+    const types = reason === "signup" ? ["email", "signup"] : ["email"];
+    for (const type of types) {
+      try {
+        return await run(auth.verifyOtp({ email, token, type }));
+      } catch (error) {
+        if (error.code !== "otp_expired") throw error;
+      }
     }
+    // Supabase يعيد otp_expired للرمز الخاطئ والمنتهي معاً، فنميّز بينهما بوقت الإرسال
+    const sentAt = lastSend(email)?.sentAt;
+    throw codeError(sentAt !== undefined && now() - sentAt >= CODE_LIFETIME_MS ? "code_expired" : "code_mismatch");
   }
 
   async function changePassword(password) {
@@ -144,10 +181,11 @@ export function createEmailAuth(auth, now = Date.now) {
   /** من هذا الجهاز فقط. */
   const signOut = () => run(auth.signOut({ scope: "local" }));
 
-  return { signIn, signUp, resendConfirmation, sendCode, verifyCode, changePassword, deleteAccount, signOut };
+  return { signIn, signUp, resendConfirmation, sendCode, secondsUntilResend, verifyCode, changePassword, deleteAccount, signOut };
 }
 
 async function run(request) {
+  if (globalThis.navigator?.onLine === false) throw codeError("offline");
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => reject(codeError("timeout")), TIMEOUT_MS);

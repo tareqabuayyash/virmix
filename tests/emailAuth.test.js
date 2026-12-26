@@ -39,7 +39,7 @@ it("المدخلات الخاطئة لا تصل إلى الخادم، وأخطا
 
 it("رمز تأكيد الحساب الجديد يُقبل بنوع signup", async () => {
   const verifyOtp = vi.fn(async ({ type }) => ({ error: type === "signup" ? null : { code: "otp_expired" } }));
-  await createEmailAuth({ verifyOtp }).verifyCode("mock@example.com", "123456");
+  await createEmailAuth({ verifyOtp }).verifyCode("mock@example.com", "123456", "signup");
   expect(verifyOtp.mock.calls.map(([args]) => args.type)).toEqual(["email", "signup"]);
 });
 
@@ -73,7 +73,7 @@ it("إنشاء الحساب: جلسة فورية أو انتظار التأكي�
     .mockResolvedValueOnce({ data: { session: {} }, error: null });
   const auth = createEmailAuth({ signUp });
   expect(await auth.signUp(" mock@example.com ", " mock pass ")).toBe(false);
-  expect(await auth.signUp("mock@example.com", "mock pass")).toBe(true);
+  expect(await auth.signUp("other@example.com", "mock pass")).toBe(true);
   // المسافات جزء من كلمة السر، ولا تُحذف
   expect(signUp).toHaveBeenNthCalledWith(1, { email: "mock@example.com", password: " mock pass " });
 });
@@ -97,4 +97,42 @@ it("كلمة السر الجديدة تُفحص قبل الإرسال، والق
 
 it("خطأ الدخول لا يكشف هل البريد مسجّل", () => {
   expect(authMessage({ code: "invalid_credentials" })).toBe("البريد أو كلمة السر غير صحيحة");
+});
+
+it("رمز الاستعادة لا يجرّب نوع signup، فلا يستهلك محاولتين", async () => {
+  const verifyOtp = vi.fn(async () => ({ error: { code: "otp_expired" } }));
+  await expect(createEmailAuth({ verifyOtp }).verifyCode("mock@example.com", "123456", "recover"))
+    .rejects.toMatchObject({ code: "code_mismatch" });
+  expect(verifyOtp).toHaveBeenCalledTimes(1);
+});
+
+it("لا يُرسل البريد نفسه مرتين خلال دقيقة، ولو من نموذج آخر أو بحالة أحرف مختلفة", async () => {
+  let time = 0;
+  const ok = async () => ({ data: { session: null }, error: null });
+  const auth = { signInWithOtp: vi.fn(ok), resend: vi.fn(ok), signUp: vi.fn(ok) };
+  const { signUp, sendCode, resendConfirmation, secondsUntilResend } = createEmailAuth(auth, () => time);
+
+  await signUp("mock@example.com", "mock pass");
+  expect(await resendConfirmation("Mock@Example.com ")).toBe(false);
+  time = 20_000;
+  expect(secondsUntilResend("mock@example.com")).toBe(40);
+  expect(await sendCode("other@example.com")).toBe(true);
+  expect(secondsUntilResend("mock@example.com")).toBe(40);
+  time = 60_000;
+  expect(await resendConfirmation("mock@example.com")).toBe(true);
+  expect(auth.resend).toHaveBeenCalledTimes(1);
+});
+
+it("رفض الخادم للتكرار يضبط العدّاد على مدته، وتعطّل خادم البريد يظهر بوضوح", async () => {
+  let time = 0;
+  const signInWithOtp = vi.fn()
+    .mockResolvedValueOnce({ error: { code: "over_email_send_rate_limit", status: 429, message: "you can only request this after 43 seconds." } })
+    .mockResolvedValueOnce({ error: { code: "unexpected_failure", status: 500, message: "Error sending magic link email" } });
+  const { sendCode, secondsUntilResend } = createEmailAuth({ signInWithOtp }, () => time);
+  await expect(sendCode("mock@example.com")).rejects.toMatchObject({ code: "over_email_send_rate_limit" });
+  expect(secondsUntilResend("mock@example.com")).toBe(43);
+  time = 43_000;
+  await expect(sendCode("mock@example.com")).rejects.toMatchObject({ code: "send_failed" });
+  // لم تُرسل رسالة، فلا انتظار
+  expect(secondsUntilResend("mock@example.com")).toBe(0);
 });

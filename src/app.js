@@ -4,18 +4,22 @@ import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
 import { ACCOUNT_STATUS, profileBadge } from "./lib/profile.js";
+import { createProfileRemote, createProfileStore } from "./lib/profileStore.js";
 import { parseMedia } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
 const DB_KEY = "virmix_pro_v1";
-const PF_KEY = "virmix_profile_v1";
 let activeTab = "الكل";
-const OTHER_PAGES = ["رسائل", "حسابي"];
+const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات"];
 // "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
 const moderation = createModeration(localStorage);
+const profileStore = createProfileStore(localStorage);
+/** مفتاح من ACCOUNT_STATUS. */
 let accountStatus = "local";
+/** عدد المحظورين على الخادم للمسجّل، يُجلب عند فتح الصفحة الشخصية. */
+let fetchBlockedCount = null;
 
 const loadPosts = () => {
   try {
@@ -30,14 +34,10 @@ const loadPosts = () => {
 };
 const savePosts = (list) => localStorage.setItem(DB_KEY, JSON.stringify(normalizePosts(list)));
 
-const loadSavedProfile = () => {
-  try { return JSON.parse(localStorage.getItem(PF_KEY)); } catch { return null; }
-};
 const loadProfile = () => {
-  const pf = loadSavedProfile();
-  return hasText(pf?.name) ? { ...defaultProfile, ...pf } : defaultProfile;
+  const saved = profileStore.get();
+  return { name: saved?.name || defaultProfile.name, bio: saved?.bio ?? defaultProfile.bio };
 };
-const saveProfile = (p) => localStorage.setItem(PF_KEY, JSON.stringify(p));
 
 const toast = (msg) => {
   const el = document.getElementById("toast");
@@ -57,29 +57,23 @@ function syncNav() {
   targets.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
 }
 
-function renderProfileAndStats() {
-  const pf = loadProfile();
-  const posts = loadPosts();
-  document.getElementById("pName").textContent = pf.name;
-  document.getElementById("pBio").textContent = pf.bio;
-  document.getElementById("avaLetter").textContent = (pf.name.trim()[0] || "V").toUpperCase();
-  const badge = profileBadge(loadSavedProfile());
+function renderHeader() {
+  const badge = profileBadge(profileStore.get());
   document.getElementById("chipLabel").textContent = badge.label;
   document.getElementById("chipInitial").textContent = badge.initial ?? "";
   document.getElementById("chipIcon").toggleAttribute("hidden", Boolean(badge.initial));
   document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `حسابي: ${badge.name}` : "حسابي");
-  document.getElementById("stPosts").textContent = posts.length;
-  document.getElementById("stLikes").textContent = posts.reduce((a, p) => a + (p.likes || 0), 0);
-  document.getElementById("stSaved").textContent = posts.filter(p => p.saved).length;
 }
 
 function renderFeed() {
-  renderProfileAndStats();
+  renderHeader();
   syncNav();
   document.getElementById("feedView").hidden = OTHER_PAGES.includes(activeTab);
   document.getElementById("inboxView").hidden = activeTab !== "رسائل";
   document.getElementById("profilePage").hidden = activeTab !== "حسابي";
+  document.getElementById("settingsPage").hidden = activeTab !== "إعدادات";
   if (activeTab === "حسابي") renderProfilePage();
+  if (activeTab === "إعدادات") renderModeration();
   const feed = document.getElementById("feed");
   const q = queryText.trim().toLowerCase();
 
@@ -240,12 +234,13 @@ document.getElementById("q").addEventListener("input", (e) => {
 // ---------- الصفحة الشخصية ----------
 
 function renderProfilePage() {
-  const { name, initial } = profileBadge(loadSavedProfile());
+  const saved = profileStore.get();
+  const { initial } = profileBadge(saved);
   const posts = loadPosts();
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   set("idAvatar", initial ?? defaultProfile.name[0]);
-  set("idName", name ?? defaultProfile.name);
-  set("idBio", name ? loadProfile().bio : "أضف اسمك ونبذة عنك ليظهرا على منشوراتك");
+  set("idName", loadProfile().name);
+  set("idBio", saved ? saved.bio : "أضف اسمك ونبذة عنك");
   set("idStatus", ACCOUNT_STATUS[accountStatus]);
   document.getElementById("idStatus").dataset.status = accountStatus;
   set("idPosts", posts.length);
@@ -253,7 +248,23 @@ function renderProfilePage() {
   set("idReports", moderation.reportCount());
   set("idBlocked", moderation.blocked().length);
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
-  renderModeration();
+  const count = fetchBlockedCount;
+  count?.().then((remote) => {
+    if (count === fetchBlockedCount) set("idBlocked", moderation.blocked().length + remote);
+  }, () => {});
+}
+
+async function syncProfile() {
+  const store = fetchBlockedCount;
+  accountStatus = "syncing";
+  if (activeTab === "حسابي") renderProfilePage();
+  let result = "pending";
+  try { result = await profileStore.sync(); } catch { /* تبقى محلياً، وتُعاد عند عودة الاتصال أو الحفظ التالي */ }
+  // خرج المستخدم أو بدّل الحساب أثناء المزامنة
+  if (store !== fetchBlockedCount) return null;
+  accountStatus = result === "pending" ? "pending" : "synced";
+  renderFeed();
+  return result;
 }
 
 function closeEdit() {
@@ -263,22 +274,27 @@ function closeEdit() {
 
 document.getElementById("profileBtn").addEventListener("click", () => scrollTo({ top: 0 }));
 document.getElementById("openEditBtn").addEventListener("click", () => {
-  const { name } = profileBadge(loadSavedProfile());
-  document.getElementById("inName").value = name ?? "";
-  document.getElementById("inBio").value = name ? loadProfile().bio : "";
+  const saved = profileStore.get();
+  document.getElementById("inName").value = saved?.name ?? "";
+  document.getElementById("inBio").value = saved?.bio ?? "";
   document.getElementById("profileEdit").hidden = false;
   document.getElementById("inName").focus();
 });
 document.getElementById("cancelEditBtn").addEventListener("click", closeEdit);
-document.getElementById("profileEdit").addEventListener("submit", (e) => {
+document.getElementById("profileEdit").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = document.getElementById("inName").value.trim();
   if (!name) { toast("اكتب اسمك أولاً"); return; }
-  const bio = document.getElementById("inBio").value.trim() || defaultProfile.bio;
-  saveProfile({ name, bio });
+  profileStore.save({ name, bio: document.getElementById("inBio").value });
   renderFeed();
   closeEdit();
-  toast("تم تحديث الملف الشخصي");
+  if (!fetchBlockedCount) { toast("تم تحديث الملف الشخصي"); return; }
+  const result = await syncProfile();
+  if (result) toast({
+    synced: "حُفظ ملفك في حسابك",
+    conflict: "عُدّل ملفك من جهاز آخر، فاعتُمدت النسخة الأحدث",
+    pending: "حُفظ على هذا الجهاز، وسيُزامَن عند عودة الاتصال"
+  }[result]);
 });
 
 document.getElementById("exportBtn").addEventListener("click", () => {
@@ -307,7 +323,10 @@ importFile.addEventListener("change", async () => {
       return;
     }
     if (hasPosts) savePosts(data.posts);
-    if (hasProfile) saveProfile(data.profile);
+    if (hasProfile) {
+      profileStore.save(data.profile);
+      if (fetchBlockedCount) syncProfile();
+    }
     renderFeed();
     document.getElementById("profileEdit").hidden = true; // حقوله تعرض الاسم السابق للاستيراد
     toast("تم استيراد البيانات");
@@ -349,7 +368,7 @@ const canBlock = (post) => !isSameName(post.author, loadProfile().name);
 function blockAuthor(post) {
   moderation.block(post.author);
   renderFeed();
-  toast(`حُظر ${post.author}. التراجع من "حسابي"`);
+  toast(`حُظر ${post.author}. التراجع من "الإعدادات"`);
 }
 
 function reportPost(post) {
@@ -411,6 +430,7 @@ wipeDialog.addEventListener("close", () => {
 
 const showConnection = () => { document.getElementById("netBanner").hidden = navigator.onLine; };
 addEventListener("online", showConnection);
+addEventListener("online", () => { if (accountStatus === "pending") syncProfile(); });
 addEventListener("offline", showConnection);
 showConnection();
 
@@ -440,10 +460,16 @@ renderFeed();
 document.getElementById("mixcutLink").hidden = !readMixcutConfig(import.meta.env);
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
-function onSession({ signedIn, initial }) {
+/** account: { userId, email, client, blockedCount } للمسجّل، أو null. */
+function onSession({ account, initial }) {
+  const signedIn = Boolean(account);
   document.getElementById("loginBtn").hidden = signedIn;
-  accountStatus = signedIn ? "signedIn" : "signedOut";
-  if (activeTab === "حسابي") renderProfilePage();
+  document.getElementById("accountEmail").textContent = account?.email ?? "";
+  profileStore.setAccount(account?.userId, account && createProfileRemote(account.client, account.userId));
+  fetchBlockedCount = account?.blockedCount ?? null;
+  accountStatus = "signedOut";
+  if (signedIn) syncProfile();
+  else renderFeed();
   // بوابة الدخول أول ما يراه الزائر، إلا إذا بدأ الكتابة قبل تحميلها
   if (initial && !signedIn && document.activeElement === document.body) {
     activeTab = "رسائل";

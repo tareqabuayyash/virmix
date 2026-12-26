@@ -1,5 +1,5 @@
 // بيانات ترحيب وهمية يعرضها التطبيق عند أول تشغيل
-export const defaultProfile = { name: "مستخدم", bio: "منصة عربية" };
+export const defaultProfile = { name: "مستخدم", bio: "" };
 
 export const seedPosts = () => ([
   {
