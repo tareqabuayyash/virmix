@@ -26,6 +26,6 @@ it("الاسم الافتراضي \"مستخدم\" في كل مكان", () => {
   expect(defaultProfile.name).toBe("مستخدم");
   expect(seedPosts().map(p => p.author)).toEqual([defaultProfile.name]);
   expect(normalizePosts([{ text: "x" }])[0].author).toBe(defaultProfile.name);
-  expect(html).not.toMatch(/مساحة شبابية|منصة عربية/);
+  expect(html).not.toMatch(/مساحة شبابية/);
   expect(defaultProfile.bio).toBe("");
 });

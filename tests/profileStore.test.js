@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { cleanProfile, createProfileRemote, createProfileStore } from "../src/lib/profileStore.js";
+import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "../src/lib/profileStore.js";
 
 const memoryStorage = (entries = {}) => {
   const store = new Map(Object.entries(entries).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -11,9 +12,11 @@ const memoryStorage = (entries = {}) => {
 };
 
 /** صف واحد في profiles مع شرط updated_at، كما في createProfileRemote. */
-function fakeRemote(name = "مستخدم", bio = "") {
+function fakeRemote(name = "مستخدم", bio = "", onboarded = true) {
   let version = 1;
-  const row = () => ({ display_name: name, bio, updated_at: `t${version}` });
+  const row = () => ({
+    display_name: name, bio, avatar_url: null, onboarding_completed: onboarded, updated_at: `t${version}`
+  });
   return {
     fetch: vi.fn(async () => row()),
     update: vi.fn(async (profile, base) => {
@@ -29,10 +32,10 @@ function fakeRemote(name = "مستخدم", bio = "") {
 
 it("النبذة الافتراضية القديمة المحفوظة في المتصفح لا تعود بعد التحديث", () => {
   const storage = memoryStorage({ virmix_profile_v1: { name: "سارة", bio: "مساحة شبابية • تفاعل حقيقي" } });
-  expect(createProfileStore(storage).get()).toEqual({ name: "سارة", bio: "" });
+  expect(createProfileStore(storage).get()).toMatchObject({ name: "سارة", bio: "" });
   const store = createProfileStore(storage);
   store.save({ name: "سارة", bio: "" });
-  expect(createProfileStore(storage).get()).toEqual({ name: "سارة", bio: "" });
+  expect(createProfileStore(storage).get()).toMatchObject({ name: "سارة", bio: "" });
 });
 
 it("التنظيف مطابق لقيود قاعدة البيانات", () => {
@@ -43,13 +46,25 @@ it("التنظيف مطابق لقيود قاعدة البيانات", () => {
 });
 
 describe("المزامنة", () => {
-  it("أول دخول لحساب فارغ يرفع ما كتبه المستخدم قبل التسجيل", async () => {
-    const remote = fakeRemote();
+  it("حساب غير مكتمل: لا يُرفع شيء تلقائياً، وملف الزائر مسودة للنموذج", async () => {
+    const remote = fakeRemote("مستخدم", "", false);
     const store = createProfileStore(memoryStorage({ virmix_profile_v1: { name: "سارة", bio: "نبذة" } }));
     store.setAccount("u1", remote);
-    expect(store.get()).toEqual({ name: "سارة", bio: "نبذة" });
-    expect(await store.sync()).toBe("synced");
-    expect(remote.row()).toMatchObject({ display_name: "سارة", bio: "نبذة" });
+    expect(store.isOnboarded("u1")).toBe(false);
+    await store.sync();
+    expect(remote.update).not.toHaveBeenCalled();
+    expect(store.isOnboarded("u1")).toBe(false);
+    expect(store.guest()).toMatchObject({ name: "سارة", bio: "نبذة" });
+  });
+
+  it("الاكتمال يُحفظ لكل حساب على حدة، ويبقى بعد إعادة الفتح وبعد تعديل دون اتصال", async () => {
+    const storage = memoryStorage();
+    const store = createProfileStore(storage);
+    store.accept("u1", fakeRemote("ليان").row());
+    store.setAccount("u1", fakeRemote("ليان"));
+    store.save({ name: "ليان", bio: "جديدة" });
+    const reopened = createProfileStore(storage);
+    expect([reopened.isOnboarded("u1"), reopened.isOnboarded("u2")]).toEqual([true, false]);
   });
 
   it("حساب له ملف: نسخة الخادم تظهر، وملف الزائر لا يُكتب فوقه أو به", async () => {
@@ -58,10 +73,10 @@ describe("المزامنة", () => {
     const store = createProfileStore(storage);
     store.setAccount("u1", remote);
     await store.sync();
-    expect(store.get()).toEqual({ name: "ليان", bio: "من الخادم" });
+    expect(store.get()).toMatchObject({ name: "ليان", bio: "من الخادم" });
     expect(remote.update).not.toHaveBeenCalled();
     store.setAccount(null);
-    expect(store.get()).toEqual({ name: "زائر", bio: "" });
+    expect(store.get()).toMatchObject({ name: "زائر", bio: "" });
   });
 
   it("تعديل دون اتصال يبقى بعد إعادة الفتح ويُرفع لاحقاً", async () => {
@@ -117,16 +132,67 @@ describe("المزامنة", () => {
   });
 });
 
-it("التحديث مشروط بصاحب الصف وبآخر نسخة، ولا يرسل حقولاً أخرى", async () => {
-  const calls = [];
-  const query = new Proxy({}, {
-    get: (_target, method) => (...args) => {
-      calls.push([method, ...args]);
-      return method === "maybeSingle" ? Promise.resolve({ data: null, error: null }) : query;
-    }
+describe("createProfileRemote", () => {
+  const setup = (result = { data: { ok: true }, error: null }) => {
+    const calls = [];
+    const query = new Proxy({}, {
+      get: (_target, method) => (...args) => {
+        calls.push([method, ...args]);
+        return method === "maybeSingle" ? Promise.resolve(result) : query;
+      }
+    });
+    return { calls, remote: createProfileRemote({ from: (table) => { calls.push(["from", table]); return query; } }, "u1") };
+  };
+
+  it("القراءة: صف واحد بالمفتاح الأساسي وأعمدة محددة", async () => {
+    const { calls, remote } = setup();
+    await remote.fetch();
+    expect(calls.map(([method]) => method)).toEqual(["from", "select", "eq", "abortSignal", "maybeSingle"]);
+    expect(calls).toContainEqual(["eq", "id", "u1"]);
+    expect(calls).toContainEqual(["select", "display_name,bio,avatar_url,onboarding_completed,updated_at"]);
   });
-  await createProfileRemote({ from: () => query }, "u1").update({ name: "", bio: "ب" }, "t1");
-  expect(calls).toContainEqual(["update", { display_name: "مستخدم", bio: "ب" }]);
-  expect(calls).toContainEqual(["eq", "id", "u1"]);
-  expect(calls).toContainEqual(["eq", "updated_at", "t1"]);
+
+  it("التعديل مشروط بصاحب الصف وبآخر نسخة، ولا يرسل حقولاً أخرى", async () => {
+    const { calls, remote } = setup({ data: null, error: null });
+    expect(await remote.update({ name: "", bio: "ب" }, "t1")).toBeNull();
+    expect(calls).toContainEqual(["update", { display_name: "مستخدم", bio: "ب" }]);
+    expect(calls.filter(([method]) => method === "eq")).toEqual([["eq", "id", "u1"], ["eq", "updated_at", "t1"]]);
+  });
+
+  it("إكمال الحساب: القيم الافتراضية والعلامة في تحديث واحد", async () => {
+    const { calls, remote } = setup();
+    await remote.completeOnboarding({ name: "", bio: "", avatarUrl: null });
+    expect(calls.filter(([method]) => method === "update")).toEqual([
+      ["update", { display_name: "مستخدم", bio: "منصة عربية", onboarding_completed: true }]
+    ]);
+    expect(calls).toContainEqual(["eq", "id", "u1"]);
+  });
+
+  it("تحديث لم يطابق صفاً، أو رفضه الخادم، لا يُعدّ نجاحاً", async () => {
+    await expect(setup({ data: null, error: null }).remote.completeOnboarding({})).rejects.toThrow("profile_missing");
+    await expect(setup({ data: null, error: { message: "denied", code: "42501" } }).remote.completeOnboarding({}))
+      .rejects.toMatchObject({ code: "42501" });
+  });
+});
+
+it("لا استعلام في profiles بعمود user_id، في الواجهة أو الهجرات", () => {
+  const files = ["src/app.js", "src/onboarding.js", "src/inbox.js", "src/lib/profileStore.js", "src/lib/avatar.js"];
+  for (const file of files) {
+    const statements = readFileSync(file, "utf8").match(/from\("profiles"\)[\s\S]*?;/g) ?? [];
+    for (const statement of statements) expect(statement).not.toContain("user_id");
+  }
+  expect(readFileSync("src/lib/profileStore.js", "utf8")).not.toContain("user_id");
+  for (const file of ["20261225_profiles_and_direct_conversations.sql", "20261229_profiles_onboarding.sql"]) {
+    const statements = readFileSync(`supabase/migrations/${file}`, "utf8").match(/^.*public\.profiles[^;]*;/gm);
+    for (const statement of statements) expect(statement).not.toContain("user_id");
+  }
+});
+
+it("معرّف الجلسة المحفوظة قبل تحميل supabase-js", () => {
+  const storage = (entries) => ({
+    length: entries.length, key: i => entries[i][0], getItem: k => Object.fromEntries(entries)[k] ?? null
+  });
+  expect(savedSessionUserId(storage([["x", "1"], ["sb-ref-auth-token", JSON.stringify({ user: { id: "u1" } })]]))).toBe("u1");
+  expect(savedSessionUserId(storage([["sb-ref-auth-token", "{broken"]]))).toBeNull();
+  expect(savedSessionUserId(storage([]))).toBeNull();
 });

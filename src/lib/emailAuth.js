@@ -65,6 +65,18 @@ export function checkNewPassword(password) {
   return null;
 }
 
+// Supabase لا يخبر المتصفح هل للحساب كلمة سر، فنسجّل ذلك في user_metadata. علامة للواجهة فقط، لا للصلاحيات.
+const PASSWORD_SET = { password_set: true };
+
+/** الدخول الحالي بكلمة سر، أو سبق تعيينها. حسابات الرمز وحده تعيد false. */
+export function hasPassword(session) {
+  if (session.user.user_metadata?.password_set === true) return true;
+  try {
+    const payload = session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(payload)).amr?.some(({ method }) => method === "password") ?? false;
+  } catch { return false; }
+}
+
 export const isDeletePhrase = (text) => text.trim().replace(/\s+/g, " ") === "حذف حسابي";
 
 export function createEmailAuth(auth, now = Date.now) {
@@ -121,7 +133,7 @@ export function createEmailAuth(auth, now = Date.now) {
     requireNew(password);
     let data;
     const sent = await sendOnce(email, async () => {
-      const result = await auth.signUp({ email, password });
+      const result = await auth.signUp({ email, password, options: { data: PASSWORD_SET } });
       data = result.data;
       return result;
     });
@@ -161,7 +173,7 @@ export function createEmailAuth(auth, now = Date.now) {
 
   async function changePassword(password) {
     requireNew(password);
-    await run(auth.updateUser({ password }));
+    await run(auth.updateUser({ password, data: PASSWORD_SET }));
   }
 
   /**
