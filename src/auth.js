@@ -39,7 +39,7 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     $("deleteAccountDialog").close();
     for (const button of signOutButtons) button.hidden = step !== "signedIn";
     // لا تبقى كلمة السر أو الرمز في الصفحة بعد انتهاء الحاجة إليهما
-    for (const id of ["authPassword", "newPassword", "authCode", "deletePassword"]) $(id).value = "";
+    for (const id of ["authPassword", "authPasswordConfirm", "newPassword", "authCode", "deletePassword"]) $(id).value = "";
     for (const button of revealButtons) reveal(button, false);
     showError(null);
   }
@@ -54,6 +54,8 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     $("submitCredentials").textContent = signUp ? "إنشاء الحساب" : "دخول";
     $("authPassword").autocomplete = signUp ? "new-password" : "current-password";
     $("passwordHint").hidden = !signUp;
+    $("confirmRow").hidden = !signUp;
+    $("authPasswordConfirm").value = "";
     $("forgotPassword").hidden = signUp;
     showError(null);
   }
@@ -108,7 +110,7 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     submit($("submitCredentials"), async () => {
       const password = $("authPassword").value;
       if (mode === "signUp") {
-        if (!await emailAuth.signUp($("authEmail").value, password)) askForCode("signup");
+        if (!await emailAuth.signUp($("authEmail").value, password, $("authPasswordConfirm").value)) askForCode("signup");
         return;
       }
       try {

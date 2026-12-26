@@ -13,6 +13,7 @@ const ERRORS = {
   invalid_email: "اكتب بريداً إلكترونياً صحيحاً",
   missing_password: "اكتب كلمة السر",
   short_password: `كلمة السر يجب ألا تقل عن ${MIN_PASSWORD} أحرف`,
+  password_mismatch: "كلمتا السر غير متطابقتين",
   long_password: "كلمة السر طويلة جداً",
   invalid_credentials: "البريد أو كلمة السر غير صحيحة",
   email_not_confirmed: "أكّد بريدك أولاً. أدخل الرمز الذي وصلك أو اطلب رسالة جديدة",
@@ -128,9 +129,10 @@ export function createEmailAuth(auth, now = Date.now) {
   }
 
   /** يعيد true إذا بدأت الجلسة فوراً، وfalse إذا كان تأكيد البريد مطلوباً. */
-  async function signUp(emailInput, password) {
+  async function signUp(emailInput, password, confirmation) {
     const email = readEmail(emailInput);
     requireNew(password);
+    if (password !== confirmation) throw codeError("password_mismatch");
     let data;
     const sent = await sendOnce(email, async () => {
       const result = await auth.signUp({ email, password, options: { data: PASSWORD_SET } });
