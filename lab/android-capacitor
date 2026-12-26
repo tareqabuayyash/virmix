@@ -1,0 +1,4 @@
+git checkout main
+git pull origin main
+git checkout -b lab/android-capacitor
+git push -u origin lab/android-capacitor
