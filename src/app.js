@@ -1,7 +1,9 @@
-import { initOnboarding, paintAvatar, paintPhoto, profileMessage } from "./onboarding.js";
+import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
 import { initProfileLater } from "./profileLater.js";
 import { createAccountRemote } from "./lib/account.js";
-import { prepareAvatar, uploadAvatar } from "./lib/avatar.js";
+import { initProfilePhotos } from "./profilePhotos.js";
+import { createCoverStore } from "./lib/coverStore.js";
+import { removeAvatar, uploadAvatar } from "./lib/avatar.js";
 import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
 import { normalizePosts } from "./lib/posts.js";
@@ -20,6 +22,7 @@ const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
 const moderation = createModeration(localStorage);
 const profileStore = createProfileStore(localStorage);
+const covers = createCoverStore(localStorage);
 /** مفتاح من ACCOUNT_STATUS. */
 let accountStatus = "local";
 /** { userId, email, client, remote, extra, hasPassword, fullName, wantedUsername, username, blockedCount } للمسجّل، أو null. */
@@ -252,7 +255,9 @@ function renderProfilePage() {
   const posts = loadPosts();
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   paintAvatar(document.getElementById("idAvatar"), saved?.avatarUrl, initial ?? defaultProfile.name[0]);
-  document.getElementById("photoRow").hidden = !account;
+  const cover = covers.get(account?.userId);
+  paintCover(document.getElementById("idCover"), cover);
+  photos.render({ avatar: saved?.avatarUrl, cover, canEditAvatar: Boolean(account) });
   set("idName", loadProfile().name);
   set("idBio", saved ? saved.bio : "أضف اسمك ونبذة عنك");
   set("idStatus", ACCOUNT_STATUS[accountStatus]);
@@ -354,24 +359,36 @@ const onboarding = initOnboarding({
   }
 });
 
-document.getElementById("editPhoto").addEventListener("change", async (e) => {
-  const file = e.target.files[0];
+/** يعدّل الصورة على الخادم ثم يحدّث النسخة المحلية عبر المزامنة، كي لا يضيع تعديل اسم أو نبذة لم يُرفع بعد. */
+async function changeAvatar(work) {
   const current = account;
-  if (!file || !current) return;
-  e.target.disabled = true;
-  toast("جارٍ رفع الصورة…");
-  try {
-    const url = await uploadAvatar(current.client, current.userId, await prepareAvatar(file));
-    await current.remote.setAvatar(url);
-    if (current !== account) return;
-    // عبر المزامنة لا accept، كي لا يضيع تعديل اسم أو نبذة لم يُرفع بعد
-    await syncProfile();
-    toast("تغيّرت صورتك");
-  } catch (error) {
-    toast(profileMessage(error));
-  } finally {
-    e.target.disabled = false;
-    e.target.value = "";
+  if (!current) return;
+  await work(current);
+  if (current === account) await syncProfile();
+}
+
+const photos = initProfilePhotos({
+  toast,
+  actions: {
+    avatar: {
+      save: (blob) => changeAvatar(async ({ client, userId, remote }) =>
+        remote.setAvatar(await uploadAvatar(client, userId, blob))),
+      remove: () => changeAvatar(async ({ client, userId, remote }) => {
+        await remote.setAvatar(null);
+        // الرابط أُزيل من الملف. بقاء ملف بلا رابط يُستبدل عند الرفع التالي
+        await removeAvatar(client, userId).catch(() => {});
+      })
+    },
+    cover: {
+      async save(blob) {
+        await covers.save(account?.userId, blob);
+        renderProfilePage();
+      },
+      async remove() {
+        covers.remove(account?.userId);
+        renderProfilePage();
+      }
+    }
   }
 });
 
@@ -581,6 +598,7 @@ function onSession({ account: next }) {
   document.getElementById("accountEmail").textContent = account?.email ?? "";
   profileStore.setAccount(account?.userId, account?.remote);
   later.setAccount(account);
+  photos.close();
   if (account) {
     // حساب مكتمل معروف على هذا الجهاز يدخل فوراً. غيره ينتظر إجابة الخادم
     gated = !profileStore.isOnboarded(account.userId);

@@ -96,9 +96,9 @@ body{min-height:100vh;padding-bottom:84px}
 #profilePage h3,#settingsPage h3{margin:0 0 var(--s1);font-size:16px}
 .settings-group{margin:var(--s3) 0 0;font-size:13px;font-weight:700;color:var(--mut)}
 .identity{padding:0;overflow:hidden}
-.cover{height:132px;background:radial-gradient(420px 200px at 18% 0,rgba(244,114,182,.55),transparent 70%),linear-gradient(120deg,#be185d,#831843 60%,#5b0f2f)}
+.cover{position:relative;height:168px;background:radial-gradient(420px 200px at 18% 0,rgba(244,114,182,.55),transparent 70%),linear-gradient(120deg,#be185d,#831843 60%,#5b0f2f)}
 .identity-body{padding:0 20px 18px}
-.identity-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:-48px}
+.identity-top{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:-48px}
 .identity .avatar{width:104px;height:104px;border:4px solid #fff;font-size:40px}
 .identity-actions{display:flex;flex-wrap:wrap;gap:8px}
 .identity-status{margin:8px 0 0;font-size:13px}
@@ -184,7 +184,7 @@ body{min-height:100vh;padding-bottom:84px}
   .search{max-width:none}
 }
 @media(max-width:600px){
-  .cover{height:104px}
+  .cover{height:124px}
   .identity-body{padding:0 16px 16px}
   .identity-actions{width:100%}
   .identity-actions .btn{flex:1 0 auto;padding-inline:12px}
@@ -220,7 +220,7 @@ body{min-height:100vh;padding-bottom:84px}
 /* يبقى الحقل قابلاً للتركيز من لوحة المفاتيح تحت شكل الزر */
 .form-card .file-btn input{position:absolute;inset:0;margin:0;padding:0;opacity:0;font-size:0;cursor:pointer}
 .file-btn:focus-within{outline:2px solid var(--acc);outline-offset:2px}
-.avatar-picker .file-btn,.form-card #photoRow .file-btn{margin:0}
+.avatar-picker .file-btn{margin:0}
 #onboardingSave{width:100%}
 #onboardingPage .onboarding-out{margin:var(--s4) 0 0;text-align:center}
 .link-btn[hidden]{display:none}
@@ -289,4 +289,36 @@ body{min-height:100vh;padding-bottom:84px}
 .later-card p{margin:2px 0 0}
 #laterForm select{width:100%;margin-bottom:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--field);color:var(--txt);font-size:16px}
 #laterForm .at-field span{top:50%;transform:translateY(-70%)}
-#idUsername{margin:0;text-align:start}
+#idUsername{margin:0;text-align:right}
+
+/* ---------- أزرار الصورة والغلاف ---------- */
+/* طبقة تظليل أعلى الغلاف: يبقى الزر واضحاً فوق أي صورة */
+.identity .cover.has-photo::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(20,10,16,.45),transparent 60%)}
+.avatar-wrap{position:relative;flex:none}
+.photo-btn{
+  position:absolute;display:grid;place-items:center;width:40px;height:40px;padding:0;
+  border:1px solid rgba(255,255,255,.55);border-radius:50%;cursor:pointer;
+  color:#fff;background:rgba(20,10,16,.64);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .15s;
+}
+.photo-btn[hidden]{display:none}
+.photo-btn:hover{background:rgba(131,24,67,.88)}
+.photo-btn:focus-visible{outline:2px solid #fff;outline-offset:0;box-shadow:0 0 0 5px var(--acc)}
+/* مساحة لمس 48 بكسل دون تكبير الشكل */
+.photo-btn::after{content:"";position:absolute;inset:-4px;border-radius:50%}
+.cover .photo-btn{top:12px;inset-inline-end:12px}
+/* مركز الزر على محيط دائرة 104 بكسل عند 45 درجة */
+.avatar-wrap .photo-btn{bottom:-5px;inset-inline-end:-5px;border:2px solid #fff;background:rgba(20,10,16,.8)}
+.photo-icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.photo-icon .badge{fill:#fbcfe0;stroke:none}
+.photo-icon .badge-line{stroke:var(--brand);stroke-width:1.5}
+.photo-btn:not(.editing) .edit,.photo-btn.editing .add{display:none}
+.photo-stage{display:grid;place-items:center;margin:var(--s3) 0}
+.avatar.photo-preview{width:168px;height:168px}
+.cover.photo-preview{width:100%;height:auto;aspect-ratio:3/1;border-radius:var(--radius-sm)}
+.photo-preview.loading{animation:photo-pulse 1s ease-in-out infinite alternate}
+@keyframes photo-pulse{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.photo-preview.loading{animation:none;opacity:.6}}
+/* حد رفيع كي لا تختفي حافة الصورة الفاتحة على البطاقة البيضاء */
+.identity .avatar{box-shadow:0 0 0 1px var(--line)}
+.photo-preview.has-photo{box-shadow:0 0 0 1px var(--line)}

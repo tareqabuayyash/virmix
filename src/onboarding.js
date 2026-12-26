@@ -6,7 +6,9 @@ const ERRORS = {
   avatar_type: "اختر صورة بصيغة JPG أو PNG أو WebP",
   avatar_size: "حجم الصورة يجب ألا يتجاوز 15 ميغابايت",
   avatar_unreadable: "تعذّرت قراءة الصورة. جرّب صورة أخرى",
-  avatar_upload: "تعذّر رفع الصورة. حاول مرة أخرى، أو أزلها وتابع دونها"
+  avatar_upload: "تعذّر رفع الصورة. حاول مرة أخرى، أو أزلها وتابع دونها",
+  cover_storage: "مساحة التخزين على هذا الجهاز ممتلئة، فلم يُحفظ الغلاف",
+  photo_timeout: "تأخر الحفظ. تحقق من اتصالك ثم حاول مرة أخرى"
 };
 export const profileMessage = (error) => ERRORS[error.code] ?? "تعذّر حفظ الملف. تحقق من اتصالك ثم حاول مرة أخرى";
 
@@ -16,6 +18,13 @@ export function paintPhoto(element, url) {
   element.style.backgroundImage = safe ? `url("${safe}")` : "";
   element.classList.toggle("has-photo", Boolean(safe));
   return Boolean(safe);
+}
+
+/** الغلاف من نسخة الجهاز أو من المعاينة. دونه يظهر التدرّج العنابي. */
+export function paintCover(element, url) {
+  const safe = /^(blob:|data:image\/jpeg;base64,)/.test(url ?? "") ? url : null;
+  element.style.backgroundImage = safe ? `url("${safe}")` : "";
+  element.classList.toggle("has-photo", Boolean(safe));
 }
 
 /** الصورة إن وُجدت، وإلا الحرف الأول. */
