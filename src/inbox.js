@@ -221,8 +221,9 @@ async function connect({ url, key }, use, toast, onSession) {
   let userId;
   let inbox = null;
   const screens = initAuth({
-    auth: client.auth,
+    client,
     toast,
+    phoneEnabled: () => phoneEnabled(url, key),
     getInbox: () => inbox,
     async deleteAccount() {
       // حذف الحساب لا يحذف ملفات Storage. الفشل هنا لا يمنع المستخدم من حذف حسابه
@@ -233,7 +234,6 @@ async function connect({ url, key }, use, toast, onSession) {
   client.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user.id ?? null;
     if (nextId === userId) return;
-    const initial = userId === undefined;
     userId = nextId;
     inbox = nextId && createRemoteInbox({ client, userId: nextId, storage: localStorage });
     // للتشغيل اليدوي فقط: لا شيء في التطبيق يستدعي flushPending
@@ -241,21 +241,31 @@ async function connect({ url, key }, use, toast, onSession) {
     // خارج رد النداء، لأن supabase-js يقفل الجلسة أثناءه
     const next = inbox;
     setTimeout(() => {
-      if (next) screens.showSignedIn();
-      else screens.showSignedOut();
+      const signup = next ? screens.showSignedIn(session.user) : screens.showSignedOut();
+      // بيانات النموذج أحدث من الجلسة، وuser_metadata لمن أكّد حسابه من رابط البريد
+      const profile = signup ?? session?.user.user_metadata;
       use(next ? "remote" : "signedOut", next);
       onSession({
-        initial,
         account: next && {
           userId: nextId,
-          email: session.user.email,
-          hasPassword: hasPassword(session),
+          email: session.user.email || session.user.phone,
+          hasPassword: Boolean(signup) || hasPassword(session),
+          fullName: String(profile?.full_name ?? ""),
+          wantedUsername: String(profile?.username ?? ""),
           client,
           blockedCount: async () => (await next.blocked()).length
         }
       });
     });
   });
+}
+
+/** إعداد عام في Supabase، يُقرأ كي لا يُعرض رقم الهاتف قبل تفعيل مزوّد الرسائل النصية. */
+async function phoneEnabled(url, key) {
+  const response = await fetch(new URL("/auth/v1/settings", url), {
+    headers: { apikey: key }, signal: AbortSignal.timeout(8000)
+  });
+  return response.ok && (await response.json()).external?.phone === true;
 }
 
 /** randomUUID غير متاحة عند فتح الموقع عبر http من جهاز آخر على الشبكة المحلية. */

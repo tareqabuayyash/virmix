@@ -1,4 +1,6 @@
 import { initOnboarding, paintAvatar, paintPhoto, profileMessage } from "./onboarding.js";
+import { initProfileLater } from "./profileLater.js";
+import { createAccountRemote } from "./lib/account.js";
 import { prepareAvatar, uploadAvatar } from "./lib/avatar.js";
 import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
@@ -6,7 +8,7 @@ import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
 import { ACCOUNT_STATUS, profileBadge } from "./lib/profile.js";
-import { createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
+import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { parseMedia } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
@@ -20,7 +22,7 @@ const moderation = createModeration(localStorage);
 const profileStore = createProfileStore(localStorage);
 /** مفتاح من ACCOUNT_STATUS. */
 let accountStatus = "local";
-/** { userId, email, client, remote, hasPassword, blockedCount } للمسجّل، أو null. */
+/** { userId, email, client, remote, extra, hasPassword, fullName, wantedUsername, username, blockedCount } للمسجّل، أو null. */
 let account = null;
 /** بوابة إكمال الحساب مغلقة ما دامت true: لا تظهر الخلاصة ولا أي صفحة أخرى. */
 let gated = false;
@@ -275,9 +277,43 @@ async function syncProfile() {
   // خرج المستخدم أو بدّل الحساب أثناء المزامنة
   if (current !== account) return null;
   accountStatus = result === "pending" ? "pending" : "synced";
+  if (result !== "pending") await finishSignup(current);
+  if (current !== account) return null;
   updateGate(result === "pending");
   renderFeed();
+  if (!gated) loadUsername(current);
   return result;
+}
+
+/** حساب جديد كتب اسمه وكلمة سره عند التسجيل: يُكمَل دون شاشة إضافية. الفشل يعرض نموذج الإكمال. */
+async function finishSignup(current) {
+  const { name } = cleanProfile({ name: current.fullName });
+  if (profileStore.isOnboarded(current.userId) || !current.hasPassword || !name) return;
+  try {
+    const row = await current.remote.completeOnboarding({ name, bio: profileStore.get()?.bio });
+    if (current !== account) return;
+    profileStore.accept(current.userId, row);
+    activeTab = "الكل";
+    toast("أهلاً بك في VirMix");
+  } catch (error) {
+    console.error("finish signup:", error.code ?? error.message);
+  }
+}
+
+/** يقرأ اسم المستخدم، أو يثبّت الذي اختاره عند التسجيل. مرة واحدة لكل جلسة، ولا يعطّل شيئاً إن فشل. */
+async function loadUsername(current) {
+  if (current.usernameLoaded) return;
+  current.usernameLoaded = true;
+  try {
+    current.username = await current.extra.username();
+    if (!current.username && current.wantedUsername) {
+      current.username = await current.extra.claimUsername(current.wantedUsername);
+    }
+  } catch (error) {
+    if (error.code === "username_taken") current.usernameTaken = true;
+    else if (error.code !== "not_ready") current.usernameLoaded = false;
+  }
+  if (current === account) later.render();
 }
 
 /** تفتح البوابة فقط لحساب onboarding_completed = true، من الخادم أو من آخر نسخة معروفة. */
@@ -287,8 +323,19 @@ function updateGate(unknown) {
   // تعذّر السؤال: لا نفتح الخلاصة ولا نعرض النموذج، فقد يكون الحساب مكتملاً
   if (unknown) return onboarding.failed();
   const saved = profileStore.get();
-  onboarding.open(account, saved?.name || saved?.bio ? saved : profileStore.guest());
+  const draft = saved?.name || saved?.bio ? saved : profileStore.guest();
+  onboarding.open(account, { ...draft, name: account.fullName || draft.name });
 }
+
+const later = initProfileLater({
+  toast,
+  getProfile: () => ({ ...loadProfile(), avatarUrl: profileStore.get()?.avatarUrl }),
+  async saveBio(bio) {
+    if (bio.trim() !== loadProfile().bio) profileStore.save({ name: profileStore.get()?.name, bio });
+    if (await syncProfile() === "pending") throw new Error("not_synced");
+  },
+  onSaved: () => renderFeed()
+});
 
 const onboarding = initOnboarding({
   onRetry() {
@@ -301,6 +348,7 @@ const onboarding = initOnboarding({
     updateGate(false);
     activeTab = "الكل";
     renderFeed();
+    loadUsername(account);
     scrollTo({ top: 0 });
     toast("أهلاً بك في VirMix");
   }
@@ -527,11 +575,12 @@ document.getElementById("mixcutLink").hidden = !readMixcutConfig(import.meta.env
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
 /** next: بيانات الحساب المسجّل، أو null. */
-function onSession({ account: next, initial }) {
-  account = next && { ...next, remote: createProfileRemote(next.client, next.userId) };
+function onSession({ account: next }) {
+  account = next && { ...next, remote: createProfileRemote(next.client, next.userId), extra: createAccountRemote(next.client, next.userId) };
   document.getElementById("loginBtn").hidden = Boolean(account);
   document.getElementById("accountEmail").textContent = account?.email ?? "";
   profileStore.setAccount(account?.userId, account?.remote);
+  later.setAccount(account);
   if (account) {
     // حساب مكتمل معروف على هذا الجهاز يدخل فوراً. غيره ينتظر إجابة الخادم
     gated = !profileStore.isOnboarded(account.userId);
@@ -543,8 +592,6 @@ function onSession({ account: next, initial }) {
   gated = false;
   onboarding.close();
   accountStatus = "signedOut";
-  // بوابة الدخول أول ما يراه الزائر، إلا إذا بدأ الكتابة قبل تحميلها
-  if (initial && document.activeElement === document.body) activeTab = "رسائل";
   renderFeed();
 }
 

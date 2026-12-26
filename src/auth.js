@@ -1,85 +1,156 @@
-import { authMessage, createEmailAuth, isDeletePhrase, linkError } from "./lib/emailAuth.js";
+import { isUsername, normalizeUsername, usernameStatus } from "./lib/account.js";
+import { dynamicText, HTML_EN, LANGUAGES } from "./lib/authText.js";
+import { authMessage, checkNewPassword, createEmailAuth, isDeletePhrase, linkError, normalizeCode, readIdentifier } from "./lib/emailAuth.js";
+import { cleanProfile } from "./lib/profileStore.js";
 
-const CODE_NOTES = {
-  signup: "إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح. وإن كان للبريد حساب سابق فلن تصلك رسالة، فارجع وسجّل الدخول.",
-  recover: "إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح. بعد الدخول غيّر كلمة السر من \"الإعدادات\"."
-};
+const LANGUAGE_KEY = "virmix_auth_language_v1";
+const GUEST_KEY = "virmix_guest_v1";
+const USERNAME_DELAY_MS = 400;
+/** الخطوات داخل نافذة الدخول، ومعرّف عنصر كل منها. */
+const STEPS = { welcome: "authWelcome", signIn: "credentialsForm", signUp: "signupForm", code: "codeForm" };
+const SECRET_FIELDS = [
+  "authPassword", "signupPassword", "signupConfirm", "newPassword", "authCode", "deletePassword"
+];
 
-/** يربط نماذج الدخول والخروج. تغيّر الجلسة نفسه يعالجه onAuthStateChange في inbox.js. */
-export function initAuth({ auth, toast, getInbox, deleteAccount }) {
+const codeError = (code) => Object.assign(new Error(code), { code });
+
+/**
+ * يربط شاشات الدخول والخروج. تغيّر الجلسة نفسه يعالجه onAuthStateChange في inbox.js.
+ * phoneEnabled: هل فُعّل مزوّد الهاتف في Supabase؟ قبل الإجابة يُعرض البريد وحده.
+ */
+export function initAuth({ client, toast, getInbox, deleteAccount, phoneEnabled }) {
   const $ = (id) => document.getElementById(id);
-  const emailAuth = createEmailAuth(auth);
+  const emailAuth = createEmailAuth(client.auth);
+  const screen = $("authScreen");
   const revealButtons = document.querySelectorAll("[data-reveal]");
   const signOutButtons = document.querySelectorAll("[data-sign-out]");
-  let mode = "signIn";
+  /** النص العربي الأصلي لكل عنصر مترجم. */
+  const arabic = new Map([...screen.querySelectorAll("[data-i18n]")].map(element => [element, element.textContent]));
+  let language = LANGUAGES.includes(localStorage.getItem(LANGUAGE_KEY)) ? localStorage.getItem(LANGUAGE_KEY) : "ar";
+  let step = "welcome";
+  let signedIn = false;
+  let phoneAllowed = false;
   /** سبب انتظار الرمز: signup أو recover. */
   let codeFor = null;
-  let email = "";
+  let target = "";
+  /** بيانات التسجيل حتى يؤكَّد الحساب، في الذاكرة فقط: { identifier, password, profile }. */
+  let pending = null;
+  let currentError = null;
   let resendTimer;
+  /** { name, status } لآخر اسم مستخدم فُحص. status: checking، available، taken، format، unknown. */
+  let username = { name: "", status: null };
+  let usernameTimer;
+
+  const ownLabel = (element) => language === "en" && arabic.has(element) ? HTML_EN[element.dataset.i18n] : arabic.get(element);
+  const t = (key, values) => dynamicText(language, key, values);
 
   // رابط البريد الفاشل يعيد المستخدم إلى الموقع والخطأ في عنوان الصفحة
   const failedLink = linkError(location.hash);
   if (failedLink) history.replaceState(null, "", location.pathname + location.search);
 
+  // ---------- اللغة ----------
+
+  function applyLanguage() {
+    screen.lang = language;
+    screen.dir = language === "en" ? "ltr" : "rtl";
+    for (const element of arabic.keys()) {
+      if (element.getAttribute("aria-busy") !== "true") element.textContent = ownLabel(element);
+    }
+    for (const button of document.querySelectorAll("[data-language]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.language === language));
+    }
+    for (const label of document.querySelectorAll("[data-identifier-label]")) {
+      label.textContent = t(phoneAllowed ? "identifierBoth" : "identifierEmail");
+    }
+    for (const button of revealButtons) reveal(button, $(button.dataset.reveal).type === "text");
+    $("authStep").textContent = step === "signUp" ? t("step2") : step === "code" && codeFor === "signup" ? t("step3") : "";
+    if (codeFor) $("codeNote").textContent = t(codeFor === "signup" ? "noteSignup" : "noteRecover");
+    showError(currentError);
+    showUsername();
+    updateResend();
+  }
+
+  for (const button of document.querySelectorAll("[data-language]")) {
+    button.addEventListener("click", () => {
+      language = button.dataset.language;
+      localStorage.setItem(LANGUAGE_KEY, language);
+      applyLanguage();
+    });
+  }
+
+  // ---------- الشاشات ----------
+
   function reveal(button, show) {
     $(button.dataset.reveal).type = show ? "text" : "password";
-    button.textContent = show ? "إخفاء" : "إظهار";
+    // أزرار الإعدادات خارج نافذة الدخول تبقى عربية
+    const label = screen.contains(button) ? language : "ar";
+    button.textContent = dynamicText(label, show ? "hide" : "show");
     button.setAttribute("aria-pressed", String(show));
   }
 
-  const showError = (error) => { $("authError").textContent = error ? authMessage(error) : ""; };
-
-  function showStep(step) {
-    $("credentialsForm").hidden = step !== "credentials";
-    $("codeForm").hidden = step !== "code";
-    $("accountCard").hidden = step !== "signedIn";
-    $("accountSignedOut").hidden = step === "signedIn";
-    $("deleteAccountBtn").hidden = step !== "signedIn";
-    $("deleteAccountSignedOut").hidden = step === "signedIn";
-    $("deleteAccountDialog").close();
-    for (const button of signOutButtons) button.hidden = step !== "signedIn";
-    // لا تبقى كلمة السر أو الرمز في الصفحة بعد انتهاء الحاجة إليهما
-    for (const id of ["authPassword", "authPasswordConfirm", "newPassword", "authCode", "deletePassword"]) $(id).value = "";
-    for (const button of revealButtons) reveal(button, false);
-    showError(null);
-  }
-
-  function setMode(next) {
-    mode = next;
-    const signUp = mode === "signUp";
-    for (const [id, active] of [["modeSignIn", !signUp], ["modeSignUp", signUp]]) {
-      $(id).classList.toggle("active", active);
-      $(id).setAttribute("aria-pressed", String(active));
+  function showError(error, field) {
+    currentError = error;
+    $("authError").textContent = error ? authMessage(error, language) : "";
+    if (!error) $("authStatus").textContent = "";
+    for (const input of screen.querySelectorAll("[aria-invalid]")) input.removeAttribute("aria-invalid");
+    if (error && field) {
+      $(field).setAttribute("aria-invalid", "true");
+      $(field).focus();
     }
-    $("submitCredentials").textContent = signUp ? "إنشاء الحساب" : "دخول";
-    $("authPassword").autocomplete = signUp ? "new-password" : "current-password";
-    $("passwordHint").hidden = !signUp;
-    $("confirmRow").hidden = !signUp;
-    $("authPasswordConfirm").value = "";
-    $("forgotPassword").hidden = signUp;
-    showError(null);
   }
 
-  function askForCode(reason) {
-    codeFor = reason;
-    email = $("authEmail").value.trim();
-    $("codeTarget").textContent = email;
-    $("codeNote").textContent = CODE_NOTES[reason];
-    showStep("code");
-    updateResend();
-    $("authCode").focus();
+  function clearSecrets() {
+    // لا تبقى كلمة السر أو الرمز في الصفحة بعد انتهاء الحاجة إليهما
+    for (const id of SECRET_FIELDS) $(id).value = "";
+    for (const button of revealButtons) reveal(button, false);
   }
 
-  /** عدّاد زر إعادة الإرسال. يتوقف وحده عند الصفر أو مغادرة الخطوة. */
-  function updateResend() {
+  function showStep(next) {
+    step = next;
+    for (const [name, id] of Object.entries(STEPS)) $(id).hidden = name !== step;
+    $("authBack").hidden = step === "welcome";
+    clearSecrets();
+    currentError = null;
+    applyLanguage();
+    screen.scrollTop = 0;
+    (step === "code" ? $("authCode") : screen.querySelector(`#${STEPS[step]} h2`)).focus();
+  }
+
+  function open(next = "welcome", error = null) {
+    if (signedIn) return;
+    if (!screen.open) screen.showModal();
+    document.body.classList.add("auth-open");
+    showStep(next);
+    if (error) showError(error);
+  }
+
+  function goBack() {
+    showStep(step === "code" ? (codeFor === "signup" && pending ? "signUp" : "signIn") : "welcome");
+  }
+
+  function continueAsGuest() {
+    localStorage.setItem(GUEST_KEY, "1");
+    screen.close();
+  }
+
+  screen.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    if (step === "welcome") continueAsGuest();
+    else goBack();
+  });
+  screen.addEventListener("close", () => {
+    document.body.classList.remove("auth-open");
     clearTimeout(resendTimer);
-    const button = $("resendCode");
-    if (button.getAttribute("aria-busy") === "true") return;
-    const seconds = emailAuth.secondsUntilResend(email);
-    button.disabled = seconds > 0;
-    button.textContent = seconds > 0 ? `إعادة الإرسال (${seconds})` : "إعادة الإرسال";
-    if (seconds > 0 && !$("codeForm").hidden) resendTimer = setTimeout(updateResend, 1000);
-  }
+    clearSecrets();
+  });
+  $("authBack").addEventListener("click", goBack);
+  $("guestBtn").addEventListener("click", continueAsGuest);
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest("[data-auth-open]");
+    if (!button) return;
+    e.preventDefault();
+    open(button.dataset.authOpen);
+  });
 
   /** يعطّل الزر ويعرض حالة العمل حتى ينتهي الطلب، فلا يتكرر بضغطات متتالية. */
   async function submit(button, action, onError = showError, busyText = "لحظة…") {
@@ -92,62 +163,170 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     try {
       await action();
     } catch (error) {
-      onError(error);
+      onError(error, error.field);
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
-      // قد يكون الإجراء نفسه غيّر النص، مثل تبديل النموذج
-      if (button.textContent === busyText) button.textContent = label;
+      // نص الزر يعود بلغة الشاشة الحالية، ولو تغيّرت أثناء الانتظار
+      button.textContent = ownLabel(button) ?? label;
       updateResend();
     }
   }
 
-  $("modeSignIn").addEventListener("click", () => setMode("signIn"));
-  $("modeSignUp").addEventListener("click", () => setMode("signUp"));
+  // ---------- تسجيل الدخول ----------
 
   $("credentialsForm").addEventListener("submit", (e) => {
     e.preventDefault();
+    const identifier = $("authIdentifier").value;
     submit($("submitCredentials"), async () => {
-      const password = $("authPassword").value;
-      if (mode === "signUp") {
-        if (!await emailAuth.signUp($("authEmail").value, password, $("authPasswordConfirm").value)) askForCode("signup");
-        return;
-      }
+      requireAllowed(identifier, "authIdentifier");
       try {
-        await emailAuth.signIn($("authEmail").value, password);
+        await emailAuth.signIn(identifier, $("authPassword").value);
       } catch (error) {
-        if (error.code === "email_not_confirmed") askForCode("signup");
+        if (error.code === "email_not_confirmed" || error.code === "phone_not_confirmed") {
+          pending = null;
+          askForCode("signup", identifier);
+        }
         throw error;
       }
-    }, showError, mode === "signUp" ? "جارٍ إنشاء الحساب…" : "جارٍ الدخول…");
+    }, showError, t("busySignIn"));
   });
 
   $("forgotPassword").addEventListener("click", () => {
+    const identifier = $("authIdentifier").value;
     submit($("forgotPassword"), async () => {
-      await emailAuth.sendCode($("authEmail").value);
-      askForCode("recover");
-    }, showError, "جارٍ الإرسال…");
+      requireAllowed(identifier, "authIdentifier");
+      await emailAuth.sendCode(identifier);
+      askForCode("recover", identifier);
+    }, showError, t("busySend"));
   });
+
+  /** يفحص صيغة البريد أو الرقم، ويرفض الرقم مبكراً إن لم يكن مزوّده مفعّلاً. */
+  function requireAllowed(identifier, field) {
+    try {
+      if (readIdentifier(identifier).phone && !phoneAllowed) throw codeError("phone_provider_disabled");
+    } catch (error) {
+      throw Object.assign(error, { field });
+    }
+  }
+
+  // ---------- إنشاء الحساب ----------
+
+  function showUsername() {
+    const text = { checking: "nameChecking", available: "nameAvailable", taken: "nameTaken", format: "nameFormat", unknown: "nameUnknown" };
+    $("usernameStatus").textContent = username.status ? t(text[username.status]) : "";
+    $("usernameStatus").dataset.status = username.status ?? "";
+    $("usernameHint").hidden = Boolean(username.status);
+  }
+
+  /** إجابة وصلت بعد تغيير الاسم تُهمل. */
+  async function checkUsername(name) {
+    username = { name, status: "checking" };
+    showUsername();
+    const status = await usernameStatus(client, name);
+    if (username.name === name) {
+      username = { name, status };
+      showUsername();
+    }
+    return status;
+  }
+
+  $("signupUsername").addEventListener("input", () => {
+    clearTimeout(usernameTimer);
+    const name = normalizeUsername($("signupUsername").value);
+    username = { name, status: null };
+    if (name && !isUsername(name)) username.status = "format";
+    else if (name) {
+      username.status = "checking";
+      usernameTimer = setTimeout(checkUsername, USERNAME_DELAY_MS, name);
+    }
+    showUsername();
+  });
+
+  $("signupForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const identifier = $("signupIdentifier").value;
+    const password = $("signupPassword").value;
+    const confirmation = $("signupConfirm").value;
+    submit($("submitSignup"), async () => {
+      const invalid = (code, field) => { throw Object.assign(codeError(code), { field }); };
+      const fullName = cleanProfile({ name: $("signupName").value }).name;
+      const name = normalizeUsername($("signupUsername").value);
+      // بترتيب الحقول، فيذهب التركيز إلى أول خطأ
+      if (!fullName) invalid("missing_name", "signupName");
+      if (!isUsername(name)) invalid("invalid_username", "signupUsername");
+      requireAllowed(identifier, "signupIdentifier");
+      const weak = checkNewPassword(password);
+      if (weak) invalid(weak, "signupPassword");
+      if (password !== confirmation) invalid("password_mismatch", "signupConfirm");
+      if (!$("signupConsent").checked) invalid("missing_consent", "signupConsent");
+
+      clearTimeout(usernameTimer);
+      if (await checkUsername(name) === "taken") invalid("username_taken", "signupUsername");
+
+      pending = {
+        identifier: readIdentifier(identifier),
+        password,
+        profile: { full_name: fullName, username: name, terms_accepted_at: new Date().toISOString() }
+      };
+      if (!await emailAuth.signUp(identifier, password, confirmation, pending.profile)) askForCode("signup", identifier);
+    }, showError, t("busySignUp"));
+  });
+
+  // ---------- الرمز ----------
+
+  function askForCode(reason, identifier) {
+    codeFor = reason;
+    target = identifier.trim();
+    $("codeTarget").textContent = target;
+    showStep("code");
+  }
+
+  /** عدّاد زر إعادة الإرسال. يتوقف وحده عند الصفر أو مغادرة الخطوة. */
+  function updateResend() {
+    clearTimeout(resendTimer);
+    const button = $("resendCode");
+    if (button.getAttribute("aria-busy") === "true") return;
+    const seconds = emailAuth.secondsUntilResend(target);
+    button.disabled = seconds > 0;
+    button.textContent = seconds > 0 ? t("resendIn", { n: seconds }) : ownLabel(button);
+    if (seconds > 0 && screen.open && step === "code") resendTimer = setTimeout(updateResend, 1000);
+  }
 
   $("codeForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    submit($("verifyCode"), () => emailAuth.verifyCode(email, $("authCode").value, codeFor), (error) => {
-      showError(error);
+    submit($("verifyCode"), async () => {
+      const details = codeFor === "signup" ? pending : null;
+      await emailAuth.verifyCode(target, $("authCode").value, codeFor);
+      if (!details) return;
+      await emailAuth.confirmSignup(details)
+        .catch(() => toast("لم نتأكد من حفظ كلمة السر. إن لم تعمل لاحقاً فاستخدم \"نسيت كلمة السر؟\""));
+    }, (error) => {
+      showError(error, error && "authCode");
       if (error) $("authCode").select();
-    }, "جارٍ التحقق…");
+    }, t("busyVerify"));
+  });
+
+  // اللصق والتعبئة التلقائية من الرسالة يؤكدان مباشرة. الكتابة اليدوية تنتظر الزر
+  let codeLength = 0;
+  $("authCode").addEventListener("input", (e) => {
+    const { value } = $("authCode");
+    const filled = e.inputType === "insertFromPaste" || value.length - codeLength >= 6;
+    codeLength = value.length;
+    if (filled && normalizeCode(value)) $("codeForm").requestSubmit();
   });
 
   $("resendCode").addEventListener("click", () => {
     submit($("resendCode"), async () => {
-      if (codeFor === "signup") await emailAuth.resendConfirmation(email);
-      else await emailAuth.sendCode(email);
+      if (codeFor === "signup") await emailAuth.resendConfirmation(target);
+      else await emailAuth.sendCode(target);
       $("authCode").value = "";
       $("authCode").focus();
-      toast("أرسلنا رسالة جديدة. الرمز السابق لم يعد صالحاً");
-    }, showError, "جارٍ الإرسال…");
+      $("authStatus").textContent = t("resent");
+    }, showError, t("busySend"));
   });
 
-  $("changeEmail").addEventListener("click", () => showStep("credentials"));
+  // ---------- الإعدادات: كلمة السر والخروج والحذف ----------
 
   $("passwordForm").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -165,8 +344,8 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
   for (const button of signOutButtons) {
     button.addEventListener("click", () => {
       const inbox = getInbox();
-      const pending = inbox?.listPending().length ?? 0;
-      if (pending && !confirm(`لديك ${pending} من الرسائل لم تُرسل وستُحذف عند الخروج. منشوراتك لن تتأثر. هل تريد المتابعة؟`)) return;
+      const unsent = inbox?.listPending().length ?? 0;
+      if (unsent && !confirm(`لديك ${unsent} من الرسائل لم تُرسل وستُحذف عند الخروج. منشوراتك لن تتأثر. هل تريد المتابعة؟`)) return;
       submit(button, async () => {
         await emailAuth.signOut();
         // نسخة الرسائل فقط، كي لا تبقى على جهاز مشترك. المنشورات والملف لا يُمسّان
@@ -203,17 +382,48 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     }, showDeleteError);
   });
 
+  // ---------- الجلسة ----------
+
+  function showAccount(active) {
+    signedIn = active;
+    $("accountCard").hidden = !active;
+    $("accountSignedOut").hidden = active;
+    $("inboxSignedOut").hidden = active;
+    $("deleteAccountBtn").hidden = !active;
+    $("deleteAccountSignedOut").hidden = active;
+    deleteDialog.close();
+    for (const button of signOutButtons) button.hidden = !active;
+    clearSecrets();
+  }
+
+  phoneEnabled().then((enabled) => {
+    phoneAllowed = enabled;
+    applyLanguage();
+  }, () => {});
+  applyLanguage();
+
   let first = true;
   return {
-    showSignedIn() {
-      showStep("signedIn");
+    /** يعيد بيانات التسجيل الذي اكتمل للتو في هذه الصفحة، أو null إذا كان الداخل حساباً آخر. */
+    showSignedIn(user) {
+      const { email, phone } = pending?.identifier ?? {};
+      const same = email ? email.toLowerCase() === user.email?.toLowerCase() : Boolean(phone) && phone === `+${user.phone}`;
+      const signup = same && codeFor !== "recover" ? pending.profile : null;
       if (codeFor === "recover") toast("تم الدخول. غيّر كلمة السر من \"الإعدادات\"");
+      pending = null;
       codeFor = null;
+      first = false;
+      for (const id of ["credentialsForm", "signupForm"]) $(id).reset();
+      username = { name: "", status: null };
+      showAccount(true);
+      screen.close();
+      return signup;
     },
     showSignedOut() {
-      setMode("signIn");
-      showStep("credentials");
-      if (first) showError(failedLink);
+      showAccount(false);
+      if (failedLink && first) open("signIn", failedLink);
+      // أول زيارة فقط، إلا إذا بدأ الزائر الكتابة قبل التحميل
+      else if (first && !localStorage.getItem(GUEST_KEY) && document.activeElement === document.body) open();
       first = false;
     }
   };
