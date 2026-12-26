@@ -1,4 +1,6 @@
-git checkout main
-git pull origin main
-git checkout -b lab/android-capacitor
-git push -u origin lab/android-capacitor
+# VirMix Lab — Android Capacitor Notes
+
+- Target app name: VirMix Lab
+- Proposed isolated applicationId: com.virmix.lab (keep production unchanged)
+- Reference existing `android/` directory without deleting or resetting it.
+- Follow `CLAUDE.md` guardrails: do not modify `src/mixcut`, `mixcut.html`, Amazon SES settings, messaging tables, or `public.profiles`.
