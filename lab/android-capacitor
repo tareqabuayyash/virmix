@@ -4,3 +4,87 @@
 - Proposed isolated applicationId: com.virmix.lab (keep production unchanged)
 - Reference existing `android/` directory without deleting or resetting it.
 - Follow `CLAUDE.md` guardrails: do not modify `src/mixcut`, `mixcut.html`, Amazon SES settings, messaging tables, or `public.profiles`.
+
+## نتيجة الفحص
+
+- **العزل ممكن.** معرّف الإنتاج `app.virmix.twa` ومعرّف المختبر `com.virmix.lab` مختلفان، فيُثبَّت التطبيقان معاً على الجهاز نفسه وبيانات كل منهما منفصلة.
+- `android/` ليس مشروع Capacitor. فيه إعداد TWA للإنتاج (`twa-manifest.json`) و`.gitignore` فقط، ولا يوجد فيه Gradle أو `applicationId`.
+- لا توجد حزم Capacitor أو ملف `capacitor.config` في المشروع.
+- **لا تشغّل أوامر `cap` من جذر المستودع:** المسار الافتراضي لـ Capacitor هو `android/`، أي مجلد إنتاج TWA نفسه.
+- لذلك يُنشأ مشروع المختبر في `lab/capacitor-app/` بملف `package.json` خاص به، فلا يتغير `package.json` الرئيسي ولا `android/`.
+
+| | الإنتاج | المختبر |
+|---|---|---|
+| المجلد | `android/` | `lab/capacitor-app/android/` |
+| النوع | TWA عبر Bubblewrap | Capacitor (WebView) |
+| applicationId | `app.virmix.twa` | `com.virmix.lab` |
+| الاسم | VirMix | VirMix Lab |
+| المحتوى | `https://virmix.app` مباشرة | نسخة من `dist/` داخل APK |
+
+## المتطلبات
+
+- Node 22، وAndroid Studio مع Android SDK 36، وJDK 21.
+- ثبّت حزم Capacitor الثلاث بالإصدار نفسه. على Node 22 يختار npm تلقائياً مكتبة 9 مع أداة 8، لأن أداة 9 تشترط Node 24.
+- **مشروع Supabase تجريبي منفصل.** قيم `SUPABASE_URL` و`SUPABASE_ANON_KEY` وقت البناء تُحفظ داخل APK. لا تستخدم قيم الإنتاج، ولا أي مفتاح سري.
+
+## الإعداد أول مرة
+
+من جذر المستودع:
+
+    npm ci
+    npm run build
+    mkdir -p lab/capacitor-app
+    cd lab/capacitor-app
+    npm init -y
+    npm install -E @capacitor/core@8.7.2 @capacitor/android@8.7.2
+    npm install -E -D @capacitor/cli@8.7.2
+    npx cap init "VirMix Lab" com.virmix.lab --web-dir ../../dist
+    npx cap add android
+
+تحقق قبل المتابعة. يجب أن يظهر `com.virmix.lab`:
+
+    grep applicationId android/app/build.gradle
+
+## بعد كل تعديل على الواجهة
+
+من جذر المستودع:
+
+    npm run build
+    cd lab/capacitor-app
+    npx cap sync android
+
+## بناء APK تجريبي
+
+من `lab/capacitor-app`:
+
+    cd android
+    ./gradlew assembleDebug
+
+على Windows: `gradlew.bat assembleDebug`. الناتج:
+
+    lab/capacitor-app/android/app/build/outputs/apk/debug/app-debug.apk
+
+التثبيت على جهاز موصول مع تفعيل USB debugging:
+
+    adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+إن ظهر `SDK location not found` فافتح المشروع مرة في Android Studio، أو اضبط `ANDROID_HOME`.
+
+## حدود يجب معرفتها قبل الاختبار
+
+- التطبيق يعمل من `https://localhost` داخل WebView، لا من `virmix.app`. الجلسة والمنشورات المحلية منفصلة عن الموقع.
+- روابط البريد تفتح المتصفح لا التطبيق. استخدم **الرمز** لتأكيد الحساب.
+- "تصدير" النسخة الاحتياطية يعتمد على تنزيل المتصفح، وقد لا يعمل داخل WebView دون إضافة.
+- القالب يفعّل `android:allowBackup`، فقد تُنسخ بيانات الجلسة احتياطياً. عطّله قبل التجربة بحسابات حقيقية.
+- لا تضف `com.virmix.lab` إلى `public/.well-known/assetlinks.json`، فهو للإنتاج فقط.
+- `dist/` تحوي `mixcut.html` كما تُبنى للموقع. تبقى مخفية ما دام `MIXCUT_CDN_HOST` غير مضبوط.
+
+## ما لا يُرفع إلى Git
+
+- ملفات المفاتيح: `.gitignore` الذي يولّده Capacitor **لا** يستثني `*.keystore` و`*.jks`.
+- `node_modules/` وملفات APK و`local.properties` مستثناة أصلاً.
+
+## حالة التحقق (26 ديسمبر 2026)
+
+- نُفّذ: `cap init` و`cap add` و`cap sync` بإصدار 8.7.2 في نسخة مؤقتة خارج المستودع. ظهر `com.virmix.lab` في المشروع المولَّد، ولم يتغير `android/`.
+- **لم يُنفَّذ:** `assembleDebug`، لأن حزم Android SDK محجوبة في بيئة الفحص. لم يُجرَّب APK على جهاز.
