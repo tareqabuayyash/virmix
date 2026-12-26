@@ -72,8 +72,8 @@ it("إنشاء الحساب: جلسة فورية أو انتظار التأكي�
     .mockResolvedValueOnce({ data: { session: null }, error: null })
     .mockResolvedValueOnce({ data: { session: {} }, error: null });
   const auth = createEmailAuth({ signUp });
-  expect(await auth.signUp(" mock@example.com ", " mock pass ")).toBe(false);
-  expect(await auth.signUp("other@example.com", "mock pass")).toBe(true);
+  expect(await auth.signUp(" mock@example.com ", " mock pass ", " mock pass ")).toBe(false);
+  expect(await auth.signUp("other@example.com", "mock pass", "mock pass")).toBe(true);
   // المسافات جزء من كلمة السر، ولا تُحذف
   expect(signUp).toHaveBeenNthCalledWith(1, {
     email: "mock@example.com", password: " mock pass ", options: { data: { password_set: true } }
@@ -86,7 +86,7 @@ it("كلمة السر الجديدة تُفحص قبل الإرسال، والق
     signInWithPassword: vi.fn(async () => ({ data: {}, error: null }))
   };
   const { signUp, signIn, changePassword } = createEmailAuth(auth);
-  await expect(signUp("mock@example.com", "short")).rejects.toMatchObject({ code: "short_password" });
+  await expect(signUp("mock@example.com", "short", "short")).rejects.toMatchObject({ code: "short_password" });
   await expect(changePassword("ب".repeat(40))).rejects.toMatchObject({ code: "long_password" });
   await expect(signIn("mock@example.com", "")).rejects.toMatchObject({ code: "missing_password" });
   expect(auth.signUp).not.toHaveBeenCalled();
@@ -114,7 +114,7 @@ it("لا يُرسل البريد نفسه مرتين خلال دقيقة، ول�
   const auth = { signInWithOtp: vi.fn(ok), resend: vi.fn(ok), signUp: vi.fn(ok) };
   const { signUp, sendCode, resendConfirmation, secondsUntilResend } = createEmailAuth(auth, () => time);
 
-  await signUp("mock@example.com", "mock pass");
+  await signUp("mock@example.com", "mock pass", "mock pass");
   expect(await resendConfirmation("Mock@Example.com ")).toBe(false);
   time = 20_000;
   expect(secondsUntilResend("mock@example.com")).toBe(40);
@@ -147,4 +147,20 @@ it("hasPassword: من علامة الحساب أو من طريقة الدخول 
   expect(hasPassword(session([{ method: "otp" }]))).toBe(false);
   expect(hasPassword(session([{ method: "otp" }], { password_set: true }))).toBe(true);
   expect(hasPassword({ access_token: "broken", user: {} })).toBe(false);
+});
+
+it("إنشاء الحساب لا يصل إلى الخادم إلا بكلمة سر كافية ومطابقة لتأكيدها", async () => {
+  const signUp = vi.fn(async () => ({ data: { session: null }, error: null }));
+  const auth = createEmailAuth({ signUp });
+  // القصيرة أولاً، ولو كانت غير مطابقة أيضاً
+  await expect(auth.signUp("mock@example.com", "short", "x")).rejects.toMatchObject({ code: "short_password" });
+  for (const confirmation of ["", "Mock pass", "mock pass "]) {
+    await expect(auth.signUp("mock@example.com", "mock pass", confirmation)).rejects.toMatchObject({ code: "password_mismatch" });
+  }
+  expect(signUp).not.toHaveBeenCalled();
+  expect(authMessage({ code: "password_mismatch" })).toBe("كلمتا السر غير متطابقتين");
+  await auth.signUp("mock@example.com", "mock pass", "mock pass");
+  expect(signUp).toHaveBeenCalledTimes(1);
+  // التأكيد فحص في الواجهة، ولا يُرسل
+  expect(JSON.stringify(signUp.mock.calls)).not.toContain("confirm");
 });

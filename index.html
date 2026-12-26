@@ -144,6 +144,13 @@
             <button class="btn sm ghost" data-reveal="authPassword" type="button" aria-pressed="false">إظهار</button>
           </div>
           <p class="muted" id="passwordHint" hidden>8 أحرف على الأقل، ولا تستخدم كلمة سر من موقع آخر.</p>
+          <div id="confirmRow" hidden>
+            <label for="authPasswordConfirm">تأكيد كلمة السر</label>
+            <div class="password-field">
+              <input id="authPasswordConfirm" type="password" dir="ltr" autocomplete="new-password" aria-describedby="authError" />
+              <button class="btn sm ghost" data-reveal="authPasswordConfirm" type="button" aria-pressed="false">إظهار</button>
+            </div>
+          </div>
           <div class="settings-row">
             <button class="btn" id="submitCredentials" type="submit">دخول</button>
             <button class="btn ghost" id="forgotPassword" type="button">نسيت كلمة السر؟</button>
