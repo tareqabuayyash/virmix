@@ -97,8 +97,8 @@ it("كلمة السر الجديدة تُفحص قبل الإرسال، والق
   expect(["1234567", "12345678", "😀".repeat(8)].map(checkNewPassword)).toEqual(["short_password", null, null]);
 });
 
-it("خطأ الدخول لا يكشف هل البريد مسجّل", () => {
-  expect(authMessage({ code: "invalid_credentials" })).toBe("البريد أو كلمة السر غير صحيحة");
+it("خطأ الدخول لا يكشف هل الحساب مسجّل", () => {
+  expect(authMessage({ code: "invalid_credentials" })).toBe("بيانات الدخول أو كلمة السر غير صحيحة");
 });
 
 it("رمز الاستعادة لا يجرّب نوع signup، فلا يستهلك محاولتين", async () => {

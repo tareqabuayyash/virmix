@@ -22,7 +22,7 @@
         <input id="q" type="search" placeholder="ابحث في VirMix" aria-label="ابحث في المنشورات" />
       </div>
       <div class="top-actions">
-        <button class="btn sm" id="loginBtn" data-tab="رسائل" type="button" hidden>دخول</button>
+        <button class="btn sm" id="loginBtn" data-auth-open="welcome" type="button" hidden>دخول</button>
         <button class="profile-chip" id="profileBtn" data-tab="حسابي" type="button">
           <span class="chip-avatar" id="chipPhoto" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
           <bdi id="chipLabel">حسابي</bdi>
@@ -87,6 +87,16 @@
     </section>
 
     <section id="feedView">
+      <div class="card later-card" id="laterCard" hidden>
+        <div>
+          <strong>إكمال الملف لاحقاً</strong>
+          <p class="muted" id="laterCardText"></p>
+        </div>
+        <div class="settings-row">
+          <button class="btn sm" data-later-open type="button">إكمال الآن</button>
+          <button class="btn sm ghost" id="laterDismiss" type="button">ليس الآن</button>
+        </div>
+      </div>
       <div class="card composer">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <strong>إنشاء منشور جديد</strong>
@@ -130,49 +140,15 @@
           <strong>الرسائل</strong>
           </div>
         <p class="muted" id="inboxNote"></p>
-        <!-- method=post: لو أُرسل النموذج دون JavaScript فلن تظهر كلمة السر في العنوان -->
-        <form class="composer" id="credentialsForm" method="post" novalidate hidden>
-          <div class="auth-modes" role="group" aria-label="الدخول أو إنشاء حساب">
-            <button class="chip active" id="modeSignIn" type="button" aria-pressed="true">تسجيل الدخول</button>
-            <button class="chip" id="modeSignUp" type="button" aria-pressed="false">إنشاء حساب</button>
-          </div>
-          <label for="authEmail">البريد الإلكتروني</label>
-          <input id="authEmail" type="email" dir="ltr" autocomplete="username" placeholder="name@example.com" aria-describedby="authError" />
-          <label for="authPassword">كلمة السر</label>
-          <div class="password-field">
-            <input id="authPassword" type="password" dir="ltr" autocomplete="current-password" aria-describedby="passwordHint authError" />
-            <button class="btn sm ghost" data-reveal="authPassword" type="button" aria-pressed="false">إظهار</button>
-          </div>
-          <p class="muted" id="passwordHint" hidden>8 أحرف على الأقل، ولا تستخدم كلمة سر من موقع آخر.</p>
-          <div id="confirmRow" hidden>
-            <label for="authPasswordConfirm">تأكيد كلمة السر</label>
-            <div class="password-field">
-              <input id="authPasswordConfirm" type="password" dir="ltr" autocomplete="new-password" aria-describedby="authError" />
-              <button class="btn sm ghost" data-reveal="authPasswordConfirm" type="button" aria-pressed="false">إظهار</button>
-            </div>
-          </div>
-          <div class="settings-row">
-            <button class="btn" id="submitCredentials" type="submit">دخول</button>
-            <button class="btn ghost" id="forgotPassword" type="button">نسيت كلمة السر؟</button>
-          </div>
-        </form>
-        <form class="composer" id="codeForm" novalidate hidden>
-          <label for="authCode">الرمز المرسل إلى <bdi id="codeTarget"></bdi></label>
-          <input id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" aria-describedby="authError" />
-          <p class="muted" id="codeNote"></p>
-          <div class="settings-row">
-            <button class="btn" id="verifyCode" type="submit">تأكيد</button>
-            <button class="btn ghost" id="resendCode" type="button">إعادة الإرسال</button>
-            <button class="btn ghost" id="changeEmail" type="button">رجوع</button>
-          </div>
-        </form>
-        <p class="form-error" id="authError" role="alert"></p>
+        <div class="settings-row" id="inboxSignedOut" hidden>
+          <button class="btn" data-auth-open="signIn" type="button">تسجيل الدخول</button>
+          <button class="btn ghost" data-auth-open="signUp" type="button">إنشاء حساب</button>
+        </div>
         <div id="inboxChats"></div>
         <details class="blocked-peers" id="inboxBlocked" hidden>
           <summary>الحسابات المحظورة (<span id="inboxBlockedCount">0</span>)</summary>
           <ul id="inboxBlockedList"></ul>
         </details>
-        <p class="muted auth-hint">عند إنشاء حساب نرسل رسالة تأكيد إلى بريدك، ثم تُدخل الرمز أو تفتح الرابط الذي فيها. بالمتابعة توافق على <a href="./terms.html">الشروط</a> و<a href="./privacy.html">الخصوصية</a>.</p>
       </div>
       <div id="inboxThread" hidden>
         <div class="inbox-head">
@@ -202,12 +178,14 @@
             <div class="avatar" id="idAvatar" aria-hidden="true"></div>
             <div class="identity-actions">
               <button class="btn" id="openEditBtn" type="button" aria-controls="profileEdit">تعديل الملف الشخصي</button>
+              <button class="btn ghost" data-later-open type="button" hidden>تفاصيل إضافية</button>
               <button class="btn ghost" data-tab="إعدادات" type="button">الإعدادات</button>
-              <button class="btn ghost" id="profileLoginBtn" data-tab="رسائل" type="button" hidden>تسجيل الدخول</button>
+              <button class="btn ghost" id="profileLoginBtn" data-auth-open="signIn" type="button" hidden>تسجيل الدخول</button>
               <button class="btn ghost" data-sign-out type="button" hidden>تسجيل الخروج</button>
             </div>
           </div>
           <h2><bdi id="idName"></bdi></h2>
+          <p class="muted" id="idUsername" dir="ltr" hidden></p>
           <div id="idBio" dir="auto"></div>
           <p class="identity-status muted" id="idStatus"></p>
           <dl class="identity-stats">
@@ -255,7 +233,7 @@
         </form>
       </section>
 
-      <p class="card settings-card muted" id="accountSignedOut" hidden>تغيير كلمة السر متاح بعد <button class="link-btn" data-tab="رسائل" type="button">تسجيل الدخول</button></p>
+      <p class="card settings-card muted" id="accountSignedOut" hidden>تغيير كلمة السر متاح بعد <button class="link-btn" data-auth-open="signIn" type="button">تسجيل الدخول</button></p>
 
       <p class="settings-group">البيانات</p>
       <section class="card settings-card" aria-labelledby="backupTitle">
@@ -321,6 +299,119 @@
     <button data-tab="محفوظ" type="button">المحفوظات</button>
     <button data-tab="رسائل" type="button">الرسائل</button>
   </nav>
+
+  <!-- method=post: لو أُرسل نموذج دون JavaScript فلن تظهر كلمة السر في العنوان -->
+  <dialog class="auth-screen" id="authScreen" aria-label="VirMix">
+    <div class="auth-top">
+      <button class="link-btn" id="authBack" data-i18n="back" type="button" hidden>رجوع</button>
+      <span class="muted" id="authStep"></span>
+      <div class="lang-switch" role="group" aria-label="اللغة / Language">
+        <button data-language="ar" lang="ar" type="button" aria-pressed="true">العربية</button>
+        <button data-language="en" lang="en" type="button" aria-pressed="false">English</button>
+      </div>
+    </div>
+    <div class="auth-body">
+      <div id="authWelcome">
+        <div class="logo auth-logo" aria-hidden="true">V</div>
+        <h2 tabindex="-1">VirMix</h2>
+        <p class="muted" data-i18n="tagline">مساحتك العربية لليوميات والنقاشات والمقاطع القصيرة.</p>
+        <button class="btn" id="welcomeSignUp" data-auth-open="signUp" data-i18n="create" type="button">إنشاء حساب</button>
+        <button class="btn ghost" id="welcomeSignIn" data-auth-open="signIn" data-i18n="signIn" type="button">تسجيل الدخول</button>
+        <button class="link-btn" id="guestBtn" data-i18n="guest" type="button">المتابعة كزائر</button>
+      </div>
+
+      <form class="form-card" id="credentialsForm" method="post" novalidate hidden>
+        <h2 tabindex="-1" data-i18n="signInTitle">أهلاً بعودتك</h2>
+        <label for="authIdentifier" data-identifier-label>البريد الإلكتروني</label>
+        <input id="authIdentifier" type="text" dir="ltr" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="authError" />
+        <label for="authPassword" data-i18n="password">كلمة السر</label>
+        <div class="password-field">
+          <input id="authPassword" type="password" dir="ltr" autocomplete="current-password" aria-describedby="authError" />
+          <button class="btn sm ghost" data-reveal="authPassword" type="button" aria-pressed="false">إظهار</button>
+        </div>
+        <button class="btn" id="submitCredentials" data-i18n="signIn" type="submit">تسجيل الدخول</button>
+        <button class="link-btn" id="forgotPassword" data-i18n="forgot" type="button">نسيت كلمة السر؟</button>
+      </form>
+
+      <form class="form-card" id="signupForm" method="post" novalidate hidden>
+        <h2 tabindex="-1" data-i18n="signUpTitle">أنشئ حسابك</h2>
+        <p class="muted" data-i18n="signUpNote">الأساسيات فقط. بقية التفاصيل يمكن أن تنتظر.</p>
+        <label for="signupName" data-i18n="fullName">الاسم الكامل</label>
+        <input id="signupName" type="text" maxlength="40" dir="auto" autocomplete="name" aria-describedby="authError" />
+        <label for="signupUsername" data-i18n="username">اسم المستخدم</label>
+        <div class="at-field" dir="ltr">
+          <span aria-hidden="true">@</span>
+          <input id="signupUsername" type="text" dir="ltr" maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="usernameHint usernameStatus" />
+        </div>
+        <p class="muted field-note" id="usernameHint" data-i18n="usernameHint">من 3 إلى 20 حرفاً إنجليزياً أو رقماً أو _</p>
+        <p class="field-note" id="usernameStatus" role="status"></p>
+        <label for="signupIdentifier" data-identifier-label>البريد الإلكتروني</label>
+        <input id="signupIdentifier" type="text" dir="ltr" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="authError" />
+        <label for="signupPassword" data-i18n="password">كلمة السر</label>
+        <div class="password-field">
+          <input id="signupPassword" type="password" dir="ltr" autocomplete="new-password" aria-describedby="signupPasswordHint authError" />
+          <button class="btn sm ghost" data-reveal="signupPassword" type="button" aria-pressed="false">إظهار</button>
+        </div>
+        <p class="muted field-note" id="signupPasswordHint" data-i18n="passwordHint">8 أحرف على الأقل، ولا تستخدم كلمة سر من موقع آخر.</p>
+        <label for="signupConfirm" data-i18n="confirm">تأكيد كلمة السر</label>
+        <div class="password-field">
+          <input id="signupConfirm" type="password" dir="ltr" autocomplete="new-password" aria-describedby="authError" />
+          <button class="btn sm ghost" data-reveal="signupConfirm" type="button" aria-pressed="false">إظهار</button>
+        </div>
+        <label class="check"><input type="checkbox" id="signupConsent" /> <span><span data-i18n="consentStart">عمري 13 سنة أو أكثر، وأوافق على</span> <a href="./terms.html" target="_blank" rel="noopener" data-i18n="terms">الشروط</a> <span data-i18n="consentAnd">و</span><a href="./privacy.html" target="_blank" rel="noopener" data-i18n="privacy">سياسة الخصوصية</a></span></label>
+        <button class="btn" id="submitSignup" data-i18n="submitSignUp" type="submit">متابعة</button>
+      </form>
+
+      <form class="form-card" id="codeForm" method="post" novalidate hidden>
+        <h2 tabindex="-1" data-i18n="codeTitle">أدخل الرمز</h2>
+        <p class="muted"><span data-i18n="codeSent">أرسلنا رمزاً إلى</span> <bdi id="codeTarget"></bdi></p>
+        <label for="authCode" data-i18n="codeLabel">رمز التحقق</label>
+        <input class="code-input" id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="••••••" aria-describedby="authError codeNote" />
+        <button class="btn" id="verifyCode" data-i18n="verify" type="submit">تأكيد ودخول</button>
+        <button class="btn ghost" id="resendCode" data-i18n="resend" type="button">إعادة الإرسال</button>
+        <p class="muted" id="codeNote"></p>
+      </form>
+
+      <p class="form-error" id="authError" role="alert"></p>
+      <p class="muted" id="authStatus" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog class="modal-box" id="laterDialog" aria-labelledby="laterTitle">
+    <form class="form-card" id="laterForm" method="post" novalidate>
+      <h3 id="laterTitle">إكمال الملف لاحقاً</h3>
+      <p class="muted">كل ما هنا اختياري. تاريخ الميلاد والدولة والمحافظة لك وحدك ولا تظهر لأحد.</p>
+      <div class="avatar-picker">
+        <div class="avatar" id="laterAvatar" aria-hidden="true"></div>
+        <label class="btn sm ghost file-btn">اختر صورة
+          <input id="laterPhoto" type="file" accept="image/*" />
+        </label>
+      </div>
+      <div id="laterUsernameRow">
+        <label for="laterUsername">اسم المستخدم</label>
+        <div class="at-field" dir="ltr">
+          <span aria-hidden="true">@</span>
+          <input id="laterUsername" type="text" dir="ltr" maxlength="21" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="laterUsernameHint laterError" />
+        </div>
+        <p class="muted field-note" id="laterUsernameHint">من 3 إلى 20 حرفاً إنجليزياً أو رقماً أو _. لا يمكن تغييره بعد الحفظ.</p>
+      </div>
+      <label for="laterBio">النبذة</label>
+      <textarea id="laterBio" maxlength="120" rows="2" dir="auto"></textarea>
+      <div id="laterDetails">
+        <label for="laterBirth">تاريخ الميلاد</label>
+        <input id="laterBirth" type="date" min="1900-01-01" autocomplete="bday" />
+        <label for="laterCountry">الدولة</label>
+        <select id="laterCountry" autocomplete="country"></select>
+        <label for="laterRegion">المحافظة أو المنطقة</label>
+        <input id="laterRegion" type="text" maxlength="60" dir="auto" autocomplete="address-level1" />
+      </div>
+      <p class="form-error" id="laterError" role="alert"></p>
+      <div class="report-actions">
+        <button class="btn sm ghost" id="laterCancel" type="button">لاحقاً</button>
+        <button class="btn sm" id="laterSave" type="submit">حفظ</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog class="modal-box" id="wipeDialog" aria-labelledby="wipeDialogTitle" aria-describedby="wipeDialogText">
     <form method="dialog">
