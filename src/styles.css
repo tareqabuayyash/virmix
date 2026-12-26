@@ -210,3 +210,22 @@ body{min-height:100vh;padding-bottom:84px}
   #chipLabel{display:none}
   .profile-chip{padding:3px}
 }
+
+/* ---------- إكمال الحساب والصورة ---------- */
+.has-photo{background-size:cover;background-position:center}
+#onboardingPage{grid-column:1/-1;width:100%;max-width:480px;justify-self:center;padding:var(--s6) var(--s5)}
+#onboardingPage h2{margin:0 0 var(--s1);font-size:22px}
+#onboardingPage p{margin:0 0 var(--s4)}
+.avatar-picker{display:flex;align-items:center;gap:var(--s4);margin-bottom:var(--s4)}
+.avatar-picker .avatar{width:84px;height:84px;font-size:32px}
+.file-btn{position:relative;display:inline-block;overflow:hidden}
+/* يبقى الحقل قابلاً للتركيز من لوحة المفاتيح تحت شكل الزر */
+.form-card .file-btn input{position:absolute;inset:0;margin:0;padding:0;opacity:0;font-size:0;cursor:pointer}
+.file-btn:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.avatar-picker .file-btn,.form-card #photoRow .file-btn{margin:0}
+#onboardingSave{width:100%}
+#onboardingPage .onboarding-out{margin:var(--s4) 0 0;text-align:center}
+.link-btn[hidden]{display:none}
+.gated .side-left,.gated .side-right,.gated .bottom-nav,.gated .search,.gated .profile-chip{display:none}
+/* dir=auto بلا نص يعود إلى اليسار، فيظهر التلميح العربي في غير مكانه */
+[dir="auto"]:placeholder-shown{direction:rtl}

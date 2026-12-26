@@ -1,13 +1,15 @@
 // الاسم والنبذة: محلياً للزائر، ومن جدول profiles في Supabase للمسجّل مع نسخة محلية لكل حساب.
 // ملف الزائر وملف الحساب منفصلان، فلا يكتب أحدهما فوق الآخر على جهاز مشترك.
-import { hasText } from "./text.js";
+import { safeAvatarUrl } from "./avatar.js";
 
 const GUEST_KEY = "virmix_profile_v1";
 const accountKey = (userId) => `virmix_account_profile_v1:${userId}`;
 // قيمة profiles.display_name الابتدائية في قاعدة البيانات: تعني أن المستخدم لم يختر اسماً
 const DB_DEFAULT_NAME = "مستخدم";
-// نبذات افتراضية كانت نسخ سابقة تحفظها كأن المستخدم كتبها، فتعود بعد كل تحديث للصفحة
-const LEGACY_BIOS = ["مساحة شبابية • تفاعل حقيقي", "منصة عربية"];
+// نبذة افتراضية كانت نسخ سابقة تحفظها كأن المستخدم كتبها، فتعود بعد كل تحديث للصفحة
+const LEGACY_BIO = "مساحة شبابية • تفاعل حقيقي";
+/** ما يُحفظ عند إكمال الحساب إذا ترك المستخدم الحقل فارغاً. */
+export const ONBOARDING_DEFAULTS = { name: DB_DEFAULT_NAME, bio: "منصة عربية" };
 
 /** مطابق لقيود جدول profiles: لا محارف تحكم أو قلب اتجاه، و40 و120 حرفاً. */
 export function cleanProfile({ name, bio }) {
@@ -15,7 +17,7 @@ export function cleanProfile({ name, bio }) {
     .replace(/[\u0001-\u001F\u007F\u202A-\u202E\u2066-\u2069]+/g, " ")
     .trim()].slice(0, max).join("");
   const cleanBio = clean(bio, 120);
-  return { name: clean(name, 40), bio: LEGACY_BIOS.includes(cleanBio) ? "" : cleanBio };
+  return { name: clean(name, 40), bio: cleanBio === LEGACY_BIO ? "" : cleanBio };
 }
 
 export function createProfileStore(storage) {
@@ -33,6 +35,8 @@ export function createProfileStore(storage) {
 
   const fromRow = (row) => ({
     ...cleanProfile({ name: row.display_name === DB_DEFAULT_NAME ? "" : row.display_name, bio: row.bio }),
+    avatarUrl: safeAvatarUrl(row.avatar_url),
+    onboarded: row.onboarding_completed === true,
     updatedAt: row.updated_at,
     dirty: false
   });
@@ -41,24 +45,18 @@ export function createProfileStore(storage) {
     const row = await remote.fetch();
     const server = fromRow(row);
     const local = read(key);
-    const guest = read(GUEST_KEY);
 
-    let edits = null;
-    if (local?.dirty) edits = local;
-    // أول ربط: حساب بلا اسم أو نبذة يأخذ ما كتبه المستخدم قبل التسجيل
-    else if (!local && !server.name && !server.bio && hasText(guest?.name)) edits = guest;
-
-    if (!edits) {
+    if (!local?.dirty) {
       write(key, server);
       return "synced";
     }
     // تغيّر الملف من جهاز آخر بعد آخر مزامنة: نسخة الخادم هي الأحدث
-    const base = local ? local.updatedAt : row.updated_at;
-    const saved = base === row.updated_at ? await remote.update(cleanProfile(edits), base) : null;
+    const base = local.updatedAt;
+    const saved = base === row.updated_at ? await remote.update(cleanProfile(local), base) : null;
     if (saved) {
       const latest = read(key);
       // تعديل أحدث أثناء الرفع يبقى معلّقاً للمزامنة التالية في الطابور
-      const newer = latest?.dirty && (latest.name !== edits.name || latest.bio !== edits.bio);
+      const newer = latest?.dirty && (latest.name !== local.name || latest.bio !== local.bio);
       write(key, newer ? { ...latest, updatedAt: saved.updated_at } : fromRow(saved));
       return "synced";
     }
@@ -75,14 +73,24 @@ export function createProfileStore(storage) {
     /** null إذا لم يكتب المستخدم شيئاً بعد. */
     get() {
       const saved = read(account?.key ?? GUEST_KEY) ?? (account ? read(GUEST_KEY) : null);
-      return saved && (saved.name || saved.bio) ? { name: saved.name, bio: saved.bio } : null;
+      if (!saved || !(saved.name || saved.bio || saved.avatarUrl)) return null;
+      return { name: saved.name, bio: saved.bio, avatarUrl: safeAvatarUrl(saved.avatarUrl) };
     },
+
+    /** هل أكمل هذا الحساب بياناته؟ من آخر نسخة معروفة على هذا الجهاز، دون شبكة. */
+    isOnboarded: (userId) => read(accountKey(userId))?.onboarded === true,
+
+    /** ما كتبه المستخدم زائراً، لتعبئة شاشة إكمال الحساب. */
+    guest: () => read(GUEST_KEY) ?? { name: "", bio: "" },
+
+    /** يعتمد صفاً أعاده الخادم بعد تحديث مباشر، مثل إكمال الحساب أو تغيير الصورة. */
+    accept(userId, row) { write(accountKey(userId), fromRow(row)); },
 
     /** يحفظ محلياً فوراً. المزامنة خطوة منفصلة عبر sync. */
     save(profile) {
       const clean = cleanProfile(profile);
       if (!account) return write(GUEST_KEY, clean);
-      write(account.key, { ...clean, updatedAt: read(account.key)?.updatedAt, dirty: true });
+      write(account.key, { ...read(account.key), ...clean, dirty: true });
     },
 
     /** يعيد synced، أو conflict إذا اعتُمدت نسخة أحدث من جهاز آخر، أو null للزائر. */
@@ -96,14 +104,24 @@ export function createProfileStore(storage) {
   };
 }
 
-const COLUMNS = "display_name,bio,updated_at";
+const COLUMNS = "display_name,bio,avatar_url,onboarding_completed,updated_at";
 
 export function createProfileRemote(client, userId, timeoutMs = 8000) {
   async function run(query) {
     const { data, error } = await query.abortSignal(AbortSignal.timeout(timeoutMs)).maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
     return data;
   }
+  // المفتاح الأساسي id مطابق لـ auth.uid()، فكل استعلام يقرأ صفاً واحداً من الفهرس الأساسي
+  const updateRow = (values) => client.from("profiles").update(values).eq("id", userId);
+
+  async function patch(values) {
+    const row = await run(updateRow(values).select(COLUMNS));
+    // تحديث لم يطابق أي صف لا يعيد خطأ، فلا يُعامل كنجاح
+    if (!row) throw new Error("profile_missing");
+    return row;
+  }
+
   return {
     async fetch() {
       const row = await run(client.from("profiles").select(COLUMNS).eq("id", userId));
@@ -112,10 +130,24 @@ export function createProfileRemote(client, userId, timeoutMs = 8000) {
     },
     /** يعيد null إذا تغيّر الصف منذ baseUpdatedAt. */
     update: ({ name, bio }, baseUpdatedAt) => run(
-      client.from("profiles")
-        .update({ display_name: name || DB_DEFAULT_NAME, bio })
-        .eq("id", userId).eq("updated_at", baseUpdatedAt)
-        .select(COLUMNS)
-    )
+      updateRow({ display_name: name || DB_DEFAULT_NAME, bio }).eq("updated_at", baseUpdatedAt).select(COLUMNS)
+    ),
+    setAvatar: (avatarUrl) => patch({ avatar_url: avatarUrl }),
+    /** كل الحقول وعلامة الإكمال في تحديث واحد: إما تُحفظ معاً أو لا شيء. */
+    completeOnboarding: ({ name, bio, avatarUrl }) => patch({
+      display_name: name || ONBOARDING_DEFAULTS.name,
+      bio: bio || ONBOARDING_DEFAULTS.bio,
+      ...(avatarUrl && { avatar_url: avatarUrl }),
+      onboarding_completed: true
+    })
   };
+}
+
+/** معرّف صاحب الجلسة المحفوظة قبل تحميل supabase-js. لاختيار الشاشة الأولى فقط، لا للصلاحيات. */
+export function savedSessionUserId(storage) {
+  for (let i = 0; i < storage.length; i++) {
+    if (!/^sb-.+-auth-token$/.test(storage.key(i))) continue;
+    try { return JSON.parse(storage.getItem(storage.key(i))).user.id ?? null; } catch { return null; }
+  }
+  return null;
 }

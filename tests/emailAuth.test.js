@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { authMessage, checkNewPassword, createEmailAuth, linkError, normalizeCode } from "../src/lib/emailAuth.js";
+import { authMessage, checkNewPassword, createEmailAuth, hasPassword, linkError, normalizeCode } from "../src/lib/emailAuth.js";
 
 it.each([
   ["123456", "123456"], [" ١٢٣ ٤٥٦ ", "123456"], ["۱۲۳-۴۵۶", "123456"], ["12345678", "12345678"],
@@ -75,7 +75,9 @@ it("إنشاء الحساب: جلسة فورية أو انتظار التأكي�
   expect(await auth.signUp(" mock@example.com ", " mock pass ")).toBe(false);
   expect(await auth.signUp("other@example.com", "mock pass")).toBe(true);
   // المسافات جزء من كلمة السر، ولا تُحذف
-  expect(signUp).toHaveBeenNthCalledWith(1, { email: "mock@example.com", password: " mock pass " });
+  expect(signUp).toHaveBeenNthCalledWith(1, {
+    email: "mock@example.com", password: " mock pass ", options: { data: { password_set: true } }
+  });
 });
 
 it("كلمة السر الجديدة تُفحص قبل الإرسال، والقديمة لا يُفحص طولها عند الدخول", async () => {
@@ -91,7 +93,7 @@ it("كلمة السر الجديدة تُفحص قبل الإرسال، والق
   expect(auth.updateUser).not.toHaveBeenCalled();
   await signIn("mock@example.com", "old");
   await changePassword("كلمة سر وهمية");
-  expect(auth.updateUser).toHaveBeenCalledWith({ password: "كلمة سر وهمية" });
+  expect(auth.updateUser).toHaveBeenCalledWith({ password: "كلمة سر وهمية", data: { password_set: true } });
   expect(["1234567", "12345678", "😀".repeat(8)].map(checkNewPassword)).toEqual(["short_password", null, null]);
 });
 
@@ -135,4 +137,14 @@ it("رفض الخادم للتكرار يضبط العدّاد على مدته،
   await expect(sendCode("mock@example.com")).rejects.toMatchObject({ code: "send_failed" });
   // لم تُرسل رسالة، فلا انتظار
   expect(secondsUntilResend("mock@example.com")).toBe(0);
+});
+
+it("hasPassword: من علامة الحساب أو من طريقة الدخول الحالية", () => {
+  const session = (amr, metadata = {}) => ({
+    access_token: `x.${btoa(JSON.stringify({ amr }))}.x`, user: { user_metadata: metadata }
+  });
+  expect(hasPassword(session([{ method: "password" }]))).toBe(true);
+  expect(hasPassword(session([{ method: "otp" }]))).toBe(false);
+  expect(hasPassword(session([{ method: "otp" }], { password_set: true }))).toBe(true);
+  expect(hasPassword({ access_token: "broken", user: {} })).toBe(false);
 });

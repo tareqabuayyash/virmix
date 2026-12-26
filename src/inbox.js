@@ -1,4 +1,6 @@
 import { initAuth } from "./auth.js";
+import { removeAvatar } from "./lib/avatar.js";
+import { hasPassword } from "./lib/emailAuth.js";
 import { cleanArabicText } from "./generated/InboxRepository.js";
 import { readConfig } from "./lib/config.js";
 import { createLocalInbox, MAX_MESSAGE } from "./lib/localInbox.js";
@@ -222,7 +224,11 @@ async function connect({ url, key }, use, toast, onSession) {
     auth: client.auth,
     toast,
     getInbox: () => inbox,
-    deleteAccount: () => client.rpc("delete_my_account").abortSignal(AbortSignal.timeout(15000))
+    async deleteAccount() {
+      // حذف الحساب لا يحذف ملفات Storage. الفشل هنا لا يمنع المستخدم من حذف حسابه
+      await removeAvatar(client, userId).catch(() => {});
+      return client.rpc("delete_my_account").abortSignal(AbortSignal.timeout(15000));
+    }
   });
   client.auth.onAuthStateChange((_event, session) => {
     const nextId = session?.user.id ?? null;
@@ -243,6 +249,7 @@ async function connect({ url, key }, use, toast, onSession) {
         account: next && {
           userId: nextId,
           email: session.user.email,
+          hasPassword: hasPassword(session),
           client,
           blockedCount: async () => (await next.blocked()).length
         }

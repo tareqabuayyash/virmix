@@ -24,7 +24,7 @@
       <div class="top-actions">
         <button class="btn sm" id="loginBtn" data-tab="رسائل" type="button" hidden>دخول</button>
         <button class="profile-chip" id="profileBtn" data-tab="حسابي" type="button">
-          <span class="chip-avatar" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+          <span class="chip-avatar" id="chipPhoto" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
           <bdi id="chipLabel">حسابي</bdi>
         </button>
       </div>
@@ -51,6 +51,40 @@
         <a href="./delete-account.html">حذف الحساب</a>
       </nav>
     </aside>
+
+    <section class="card" id="onboardingPage" aria-labelledby="onboardingTitle" hidden>
+      <div id="onboardingWait">
+        <h2>لحظة من فضلك</h2>
+        <p class="muted" id="onboardingWaitText" role="status">جارٍ تجهيز حسابك…</p>
+        <button class="btn" id="onboardingRetry" type="button" hidden>إعادة المحاولة</button>
+      </div>
+      <form class="form-card" id="onboardingForm" method="post" novalidate hidden>
+        <h2 id="onboardingTitle">أكمل حسابك</h2>
+        <p class="muted">خطوة واحدة قبل البدء. يمكنك تغيير كل شيء لاحقاً.</p>
+        <div class="avatar-picker">
+          <div class="avatar" id="onboardingAvatar" aria-hidden="true"></div>
+          <label class="btn sm ghost file-btn">اختر صورة (اختياري)
+            <input id="onboardingPhoto" type="file" accept="image/*" />
+          </label>
+          <button class="link-btn" id="onboardingPhotoRemove" type="button" hidden>إزالة</button>
+        </div>
+        <label for="onboardingName">الاسم الظاهر</label>
+        <input id="onboardingName" type="text" maxlength="40" dir="auto" autocomplete="nickname" placeholder="مستخدم" />
+        <label for="onboardingBio">النبذة</label>
+        <textarea id="onboardingBio" maxlength="120" rows="2" dir="auto" placeholder="منصة عربية"></textarea>
+        <div id="onboardingPasswordRow">
+          <label for="onboardingPassword">كلمة السر</label>
+          <div class="password-field">
+            <input id="onboardingPassword" type="password" dir="ltr" autocomplete="new-password" aria-describedby="onboardingPasswordHint onboardingError" />
+            <button class="btn sm ghost" data-reveal="onboardingPassword" type="button" aria-pressed="false">إظهار</button>
+          </div>
+          <p class="muted" id="onboardingPasswordHint">8 أحرف على الأقل، لتدخل بها في المرات القادمة.</p>
+        </div>
+        <p class="form-error" id="onboardingError" role="alert"></p>
+        <button class="btn" id="onboardingSave" type="submit">حفظ ومتابعة</button>
+      </form>
+      <p class="onboarding-out"><button class="link-btn" data-sign-out type="button" hidden>تسجيل الخروج</button></p>
+    </section>
 
     <section id="feedView">
       <div class="card composer">
@@ -181,6 +215,9 @@
 
       <form class="card form-card" id="profileEdit" hidden>
         <h3>تعديل الملف الشخصي</h3>
+        <p id="photoRow" hidden><label class="btn sm ghost file-btn">تغيير الصورة
+          <input id="editPhoto" type="file" accept="image/*" />
+        </label></p>
         <label for="inName">الاسم الظاهر</label>
         <input id="inName" type="text" maxlength="40" dir="auto" autocomplete="nickname" />
         <label for="inBio">النبذة</label>
