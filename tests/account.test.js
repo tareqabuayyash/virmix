@@ -11,13 +11,18 @@ it("اسم المستخدم: تنظيف وصيغة مطابقة لقيد الق�
   expect(normalizeUsername(" @Sara_1 ")).toBe("sara_1");
   expect(["sara", "a_1", "a".repeat(20)].every(isUsername)).toBe(true);
   expect(["", "ab", "1sara", "_sara", "sa ra", "سارة", "a".repeat(21), "sara-x"].some(isUsername)).toBe(false);
-  expect(migration.match(/\^\[a-z\]\[a-z0-9_\]\{2,19\}\$/g)).toHaveLength(2);
+  expect(migration.match(/\^\[a-z\]\[a-z0-9_\]\{2,19\}\$/g)).toHaveLength(1);
 });
 
-it("قائمة الأسماء المحجوزة واحدة في القيد وفي دالة الفحص", () => {
-  const lists = [...migration.matchAll(/array\[([^\]]+)\]/g)].map(([, list]) => list.replace(/\s+/g, ""));
-  expect(lists).toHaveLength(2);
-  expect(lists[0]).toBe(lists[1]);
+it("قائمة الأسماء المحجوزة في مكان واحد، يستخدمه القيد ودالة الفحص", () => {
+  expect(migration.match(/'undefined'/g)).toHaveLength(1);
+  expect(migration.match(/private\.is_username_allowed\((username|candidate)\)/g)).toHaveLength(2);
+});
+
+it("الهجرة معاملة واحدة، تبدأ بفحص ما تعتمد عليه", () => {
+  const code = migration.replace(/--.*$/gm, "").trim();
+  expect(code).toMatch(/^begin;\s+do \$\$[\s\S]*?to_regprocedure\('private\.touch_profile\(\)'\)/);
+  expect(code.endsWith("commit;")).toBe(true);
 });
 
 it("الهجرة لا تلمس profiles أو جداول الرسائل", () => {

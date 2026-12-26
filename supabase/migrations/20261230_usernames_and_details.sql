@@ -1,23 +1,49 @@
 -- اسم المستخدم الفريد، والتفاصيل الاختيارية (تاريخ الميلاد والدولة والمحافظة).
 -- جدولان جديدان فقط: لا يغيّر profiles أو جداول الرسائل أو إعدادات المصادقة.
 -- مسودة للمراجعة: لا تُطبَّق على الإنتاج قبل موافقة المالك (AI_ENGINEER.md).
+-- معاملة واحدة: إن فشل أي سطر لا يُطبَّق شيء. تُشغَّل مرة واحدة، بعد 20261225.
 --
 -- التراجع (يحذف أسماء المستخدمين والتفاصيل):
 --   drop function public.username_available(text), public.claim_username(text);
 --   drop table public.usernames, public.account_details;
+--   drop function private.is_username_allowed(text);
+
+begin;
+
+do $$
+begin
+  if to_regprocedure('private.touch_profile()') is null then
+    raise exception 'private.touch_profile() is missing'
+      using hint = 'Apply 20261225_profiles_and_direct_conversations.sql first.';
+  end if;
+end;
+$$;
 
 -- ---------- اسم المستخدم ----------
+
+-- المكان الوحيد لصيغة الاسم وقائمة الأسماء المحجوزة. يستخدمه قيد الجدول ودالة الفحص.
+-- تعديل القائمة لاحقاً يسري على الأسماء الجديدة فقط، ولا يلغي أسماء حُجزت من قبل.
+create function private.is_username_allowed(candidate text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select candidate ~ '^[a-z][a-z0-9_]{2,19}$'
+    and candidate <> all (array[
+      'admin', 'administrator', 'virmix', 'mixcut', 'support', 'help', 'team', 'official',
+      'moderator', 'security', 'system', 'root', 'null', 'undefined'
+    ]);
+$$;
+
+revoke all on function private.is_username_allowed(text) from public, anon, authenticated;
 
 -- المفتاح الأساسي هو الاسم نفسه، فالتفرّد مضمون في القاعدة ولو تزامن طلبان.
 create table public.usernames (
   username   text primary key,
   user_id    uuid not null unique references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
-  constraint usernames_format check (username ~ '^[a-z][a-z0-9_]{2,19}$'),
-  constraint usernames_not_reserved check (username <> all (array[
-    'admin', 'administrator', 'virmix', 'mixcut', 'support', 'help', 'team', 'official',
-    'moderator', 'security', 'system', 'root', 'null', 'undefined'
-  ]))
+  constraint usernames_allowed check (private.is_username_allowed(username))
 );
 
 alter table public.usernames enable row level security;
@@ -35,11 +61,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select candidate ~ '^[a-z][a-z0-9_]{2,19}$'
-    and candidate <> all (array[
-      'admin', 'administrator', 'virmix', 'mixcut', 'support', 'help', 'team', 'official',
-      'moderator', 'security', 'system', 'root', 'null', 'undefined'
-    ])
+  select coalesce(private.is_username_allowed(candidate), false)
     and not exists (select 1 from public.usernames u where u.username = candidate);
 $$;
 
@@ -118,3 +140,5 @@ create policy "users add own details" on public.account_details
   for insert to authenticated with check (user_id = (select auth.uid()));
 create policy "users update own details" on public.account_details
   for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+commit;
