@@ -238,7 +238,15 @@ async function connect({ url, key }, use, toast, onSession) {
       if (next) screens.showSignedIn();
       else screens.showSignedOut();
       use(next ? "remote" : "signedOut", next);
-      onSession({ signedIn: Boolean(next), initial });
+      onSession({
+        initial,
+        account: next && {
+          userId: nextId,
+          email: session.user.email,
+          client,
+          blockedCount: async () => (await next.blocked()).length
+        }
+      });
     });
   });
 }

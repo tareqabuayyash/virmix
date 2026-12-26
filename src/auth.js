@@ -2,7 +2,7 @@ import { authMessage, createEmailAuth, isDeletePhrase, linkError } from "./lib/e
 
 const CODE_NOTES = {
   signup: "إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح. وإن كان للبريد حساب سابق فلن تصلك رسالة، فارجع وسجّل الدخول.",
-  recover: "إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح. بعد الدخول غيّر كلمة السر من \"حسابي\"."
+  recover: "إن وصلك رابط بدل الرمز، فافتحه من هذا المتصفح. بعد الدخول غيّر كلمة السر من \"الإعدادات\"."
 };
 
 /** يربط نماذج الدخول والخروج. تغيّر الجلسة نفسه يعالجه onAuthStateChange في inbox.js. */
@@ -15,6 +15,7 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
   /** سبب انتظار الرمز: signup أو recover. */
   let codeFor = null;
   let email = "";
+  let resendTimer;
 
   // رابط البريد الفاشل يعيد المستخدم إلى الموقع والخطأ في عنوان الصفحة
   const failedLink = linkError(location.hash);
@@ -32,6 +33,7 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     $("credentialsForm").hidden = step !== "credentials";
     $("codeForm").hidden = step !== "code";
     $("accountCard").hidden = step !== "signedIn";
+    $("accountSignedOut").hidden = step === "signedIn";
     $("deleteAccountBtn").hidden = step !== "signedIn";
     $("deleteAccountSignedOut").hidden = step === "signedIn";
     $("deleteAccountDialog").close();
@@ -62,12 +64,28 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
     $("codeTarget").textContent = email;
     $("codeNote").textContent = CODE_NOTES[reason];
     showStep("code");
+    updateResend();
     $("authCode").focus();
   }
 
-  async function submit(button, action, onError = showError) {
+  /** عدّاد زر إعادة الإرسال. يتوقف وحده عند الصفر أو مغادرة الخطوة. */
+  function updateResend() {
+    clearTimeout(resendTimer);
+    const button = $("resendCode");
+    if (button.getAttribute("aria-busy") === "true") return;
+    const seconds = emailAuth.secondsUntilResend(email);
+    button.disabled = seconds > 0;
+    button.textContent = seconds > 0 ? `إعادة الإرسال (${seconds})` : "إعادة الإرسال";
+    if (seconds > 0 && !$("codeForm").hidden) resendTimer = setTimeout(updateResend, 1000);
+  }
+
+  /** يعطّل الزر ويعرض حالة العمل حتى ينتهي الطلب، فلا يتكرر بضغطات متتالية. */
+  async function submit(button, action, onError = showError, busyText = "لحظة…") {
     if (button.disabled) return;
+    const label = button.textContent;
     button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = busyText;
     onError(null);
     try {
       await action();
@@ -75,6 +93,10 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
       onError(error);
     } finally {
       button.disabled = false;
+      button.removeAttribute("aria-busy");
+      // قد يكون الإجراء نفسه غيّر النص، مثل تبديل النموذج
+      if (button.textContent === busyText) button.textContent = label;
+      updateResend();
     }
   }
 
@@ -95,19 +117,22 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
         if (error.code === "email_not_confirmed") askForCode("signup");
         throw error;
       }
-    });
+    }, showError, mode === "signUp" ? "جارٍ إنشاء الحساب…" : "جارٍ الدخول…");
   });
 
   $("forgotPassword").addEventListener("click", () => {
     submit($("forgotPassword"), async () => {
       await emailAuth.sendCode($("authEmail").value);
       askForCode("recover");
-    });
+    }, showError, "جارٍ الإرسال…");
   });
 
   $("codeForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    submit($("verifyCode"), () => emailAuth.verifyCode(email, $("authCode").value));
+    submit($("verifyCode"), () => emailAuth.verifyCode(email, $("authCode").value, codeFor), (error) => {
+      showError(error);
+      if (error) $("authCode").select();
+    }, "جارٍ التحقق…");
   });
 
   $("resendCode").addEventListener("click", () => {
@@ -117,7 +142,7 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
       $("authCode").value = "";
       $("authCode").focus();
       toast("أرسلنا رسالة جديدة. الرمز السابق لم يعد صالحاً");
-    });
+    }, showError, "جارٍ الإرسال…");
   });
 
   $("changeEmail").addEventListener("click", () => showStep("credentials"));
@@ -180,7 +205,7 @@ export function initAuth({ auth, toast, getInbox, deleteAccount }) {
   return {
     showSignedIn() {
       showStep("signedIn");
-      if (codeFor === "recover") toast("تم الدخول. غيّر كلمة السر من \"حسابي\"");
+      if (codeFor === "recover") toast("تم الدخول. غيّر كلمة السر من \"الإعدادات\"");
       codeFor = null;
     },
     showSignedOut() {

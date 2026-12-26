@@ -35,24 +35,14 @@
 
   <main class="layout">
     <aside class="card side-left">
-      <div class="profile-head">
-        <div class="avatar" id="avaLetter">م</div>
-        <div>
-          <div id="pName" style="font-weight:800">مستخدم</div>
-          <div class="muted" id="pBio">منصة عربية</div>
-        </div>
-      </div>
-      <div class="stats">
-        <div class="stat"><strong id="stPosts">0</strong><span>منشور</span></div>
-        <div class="stat"><strong id="stLikes">0</strong><span>إعجاب</span></div>
-        <div class="stat"><strong id="stSaved">0</strong><span>محفوظ</span></div>
-      </div>
-      <nav class="nav-list" id="sideNav">
+      <nav class="nav-list" id="sideNav" aria-label="التنقل">
         <button class="nav-btn active" data-tab="الكل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>الرئيسية</button>
         <button class="nav-btn" data-tab="ريلز" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg>MixCut</button>
         <button class="nav-btn" data-tab="نقاش" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M19 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v3l-4-3h-3"/></svg>النقاشات</button>
         <button class="nav-btn" data-tab="محفوظ" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>المحفوظات</button>
         <button class="nav-btn" data-tab="رسائل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>الرسائل</button>
+        <button class="nav-btn" data-tab="حسابي" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</button>
+        <button class="nav-btn" data-tab="إعدادات" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>الإعدادات</button>
       </nav>
       <button class="btn sm ghost" id="adminPreviewBtn" type="button" aria-controls="launchCard" aria-expanded="false" hidden>معاينة المشرف</button>
       <nav class="legal-links" aria-label="روابط قانونية">
@@ -104,8 +94,7 @@
       <div id="inboxList">
         <div class="inbox-head">
           <strong>الرسائل</strong>
-          <button class="btn sm ghost" data-sign-out type="button" hidden>تسجيل الخروج</button>
-        </div>
+          </div>
         <p class="muted" id="inboxNote"></p>
         <!-- method=post: لو أُرسل النموذج دون JavaScript فلن تظهر كلمة السر في العنوان -->
         <form class="composer" id="credentialsForm" method="post" novalidate hidden>
@@ -130,9 +119,11 @@
           <label for="authCode">الرمز المرسل إلى <bdi id="codeTarget"></bdi></label>
           <input id="authCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="20" aria-describedby="authError" />
           <p class="muted" id="codeNote"></p>
-          <button class="btn" id="verifyCode" type="submit">تأكيد</button>
-          <button class="btn ghost" id="resendCode" type="button">إعادة الإرسال</button>
-          <button class="btn ghost" id="changeEmail" type="button">رجوع</button>
+          <div class="settings-row">
+            <button class="btn" id="verifyCode" type="submit">تأكيد</button>
+            <button class="btn ghost" id="resendCode" type="button">إعادة الإرسال</button>
+            <button class="btn ghost" id="changeEmail" type="button">رجوع</button>
+          </div>
         </form>
         <p class="form-error" id="authError" role="alert"></p>
         <div id="inboxChats"></div>
@@ -170,8 +161,9 @@
             <div class="avatar" id="idAvatar" aria-hidden="true"></div>
             <div class="identity-actions">
               <button class="btn" id="openEditBtn" type="button" aria-controls="profileEdit">تعديل الملف الشخصي</button>
-              <button class="btn ghost" data-tab="محفوظ" type="button">المحفوظات</button>
+              <button class="btn ghost" data-tab="إعدادات" type="button">الإعدادات</button>
               <button class="btn ghost" id="profileLoginBtn" data-tab="رسائل" type="button" hidden>تسجيل الدخول</button>
+              <button class="btn ghost" data-sign-out type="button" hidden>تسجيل الخروج</button>
             </div>
           </div>
           <h2><bdi id="idName"></bdi></h2>
@@ -183,6 +175,7 @@
             <div><dt>بلاغ</dt><dd id="idReports">0</dd></div>
             <div><dt>محظور</dt><dd id="idBlocked">0</dd></div>
           </dl>
+          <p class="muted identity-note">المنشورات والمحفوظات والبلاغات على هذا الجهاز. المحظور يشمل حسابات الرسائل بعد الدخول.</p>
         </div>
       </article>
 
@@ -198,10 +191,15 @@
         </div>
       </form>
 
+    </section>
+
+    <section id="settingsPage" aria-labelledby="settingsTitle" hidden>
+      <h2 id="settingsTitle">الإعدادات</h2>
+
+      <p class="settings-group">الحساب</p>
       <section class="card settings-card" id="accountCard" aria-labelledby="accountTitle" hidden>
-        <h3 id="accountTitle">الحساب</h3>
-        <p class="muted">تسجيل الخروج ينهي الجلسة على هذا الجهاز فقط. تبقى منشوراتك وملفك الشخصي، وتُمسح نسخة الرسائل المحفوظة هنا وتعود عند دخولك.</p>
-        <button class="btn ghost" data-sign-out type="button" hidden>تسجيل الخروج</button>
+        <h3 id="accountTitle">كلمة السر</h3>
+        <p class="muted">الحساب: <bdi id="accountEmail"></bdi></p>
         <form class="form-card" id="passwordForm" method="post" novalidate>
           <label for="newPassword">كلمة سر جديدة</label>
           <div class="password-field">
@@ -213,6 +211,9 @@
         </form>
       </section>
 
+      <p class="card settings-card muted" id="accountSignedOut" hidden>تغيير كلمة السر متاح بعد <button class="link-btn" data-tab="رسائل" type="button">تسجيل الدخول</button></p>
+
+      <p class="settings-group">البيانات</p>
       <section class="card settings-card" aria-labelledby="backupTitle">
         <h3 id="backupTitle">النسخ الاحتياطي</h3>
         <p class="muted">ملف واحد فيه منشوراتك وملفك الشخصي، تحفظه أو تنقله إلى جهاز آخر.</p>
@@ -230,7 +231,7 @@
       </section>
 
       <section class="card settings-card" aria-labelledby="legalTitle">
-        <h3 id="legalTitle">الخصوصية والحساب</h3>
+        <h3 id="legalTitle">الخصوصية والشروط</h3>
         <nav class="settings-links" aria-labelledby="legalTitle">
           <a href="./privacy.html">سياسة الخصوصية</a>
           <a href="./terms.html">شروط الاستخدام</a>
@@ -238,6 +239,7 @@
         </nav>
       </section>
 
+      <p class="settings-group">إجراءات لا يمكن التراجع عنها</p>
       <section class="card settings-card" aria-labelledby="deleteAccountTitle">
         <h3 id="deleteAccountTitle">حذف الحساب</h3>
         <p class="muted">يحذف حسابك ورسائلك من خادم VirMix نهائياً. منشوراتك على هذا الجهاز لا تتأثر، ولها القسم التالي.</p>

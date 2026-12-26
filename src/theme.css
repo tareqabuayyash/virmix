@@ -1,0 +1,52 @@
+/* هوية VirMix: كل الألوان والخطوط والمسافات من هنا. styles.css لا يحوي قيماً لونية ثابتة إلا للحالات الخاصة. */
+@import "@fontsource-variable/cairo";
+
+:root{
+  color-scheme:light;
+
+  /* الهوية */
+  --brand:#831843;
+  --acc:#a81c56;
+  --acc-hover:#8a1648;
+  --tint:#fbeaf1;
+
+  /* الأسطح */
+  --bg:#f7f4f5;
+  --card:#fff;
+  --field:#fbf9fa;
+  --edge:#eee6ea;
+  --line:#dfd4da;
+
+  /* النص */
+  --txt:#2a1d23;
+  --mut:#6d5b64;
+
+  /* الحالات */
+  --bad:#b42318;
+  --bad-line:#eec9c5;
+  --ok:#18794e;
+  --warn-bg:#fdf6e7;
+  --warn-line:#ecdcb4;
+
+  /* الخط */
+  --font:"Cairo Variable",Cairo,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;
+
+  /* المسافات */
+  --s1:4px;
+  --s2:8px;
+  --s3:12px;
+  --s4:16px;
+  --s5:20px;
+  --s6:28px;
+
+  --radius:14px;
+  --radius-sm:10px;
+  --depth:0 1px 2px rgba(74,16,44,.06),0 4px 14px -8px rgba(74,16,44,.12);
+}
+
+body,button,input,textarea,select{font-family:var(--font)}
+
+/* أرقام ثابتة العرض: العدّادات والأوقات لا تهتز عند تغيّرها */
+.num,dd,time,.identity-stats,.inbox-msg .muted,#charCount,#inboxCount,#resendCode,.act-btn,#inboxBlockedCount{
+  font-variant-numeric:tabular-nums;
+}

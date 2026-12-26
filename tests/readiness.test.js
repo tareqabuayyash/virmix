@@ -35,7 +35,7 @@ describe("PWA", () => {
   });
 
   it("لون شريط المتصفح مطابق للشريط العلوي في كل الصفحات", () => {
-    const brand = /--brand:(#\w+)/.exec(read("src/styles.css"))[1];
+    const brand = /--brand:(#\w+)/.exec(read("src/theme.css"))[1];
     expect(manifest.theme_color).toBe(brand);
     for (const page of ["index.html", "public/privacy.html", "public/terms.html", "public/delete-account.html", "public/offline.html"]) {
       expect(read(page)).toContain(`<meta name="theme-color" content="${brand}" />`);
@@ -77,7 +77,7 @@ it("التبويب الواحد له تسمية واحدة في الفلاتر �
   const { الكل: home, ...side } = labels('id="sideNav"', "</nav>");
   expect(home).toBe("الرئيسية");
   expect(chips).toEqual({ الكل: "الكل", منشور: "المنشورات", ريلز: "MixCut", نقاش: "النقاشات", محفوظ: "المحفوظات" });
-  expect({ ...chips, ...bottom, ...side }).toEqual({ ...chips, رسائل: "الرسائل" });
+  expect({ ...chips, ...bottom, ...side }).toEqual({ ...chips, رسائل: "الرسائل", حسابي: "حسابي", إعدادات: "الإعدادات" });
 });
 
 it("كل الروابط الداخلية تشير إلى صفحات موجودة", () => {
