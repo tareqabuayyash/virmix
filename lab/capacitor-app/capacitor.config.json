@@ -1,0 +1,8 @@
+{
+  "appId": "com.virmix.lab",
+  "appName": "VirMix Lab",
+  "webDir": "../../dist",
+  "android": {
+    "path": "android"
+  }
+}

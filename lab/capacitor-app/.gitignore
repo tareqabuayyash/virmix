@@ -1,0 +1,13 @@
+node_modules/
+
+# مشروع أندرويد يُولَّد محلياً بالأمر npm run android:add
+/android/
+
+# مفاتيح التوقيع وملفات البناء لا تُرفع أبداً
+*.keystore
+*.jks
+*.apk
+*.aab
+local.properties
+.env
+.env.*

@@ -1,0 +1,21 @@
+{
+  "name": "virmix-lab-android",
+  "version": "0.0.0",
+  "private": true,
+  "description": "VirMix Lab (com.virmix.lab): isolated Capacitor test shell. Not production.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "web": "npm --prefix ../.. run build",
+    "android:add": "cap add android",
+    "android:sync": "npm run web && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}
