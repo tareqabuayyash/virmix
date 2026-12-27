@@ -35,6 +35,9 @@ export function createApi(client) {
     get: async (id) => (await rpc("mixcut_get", { p_id: id }))[0] ?? null,
     mine: () => rpc("mixcut_mine"),
     setLike: (id, liked) => rpc("mixcut_set_like", { p_mixcut_id: id, p_liked: liked }),
+    // آمنتان للتكرار: قاعدة البيانات تتجاهل البلاغ والحظر المكررين
+    report: (id, reason) => rpc("report_mixcut", { p_mixcut_id: id, p_reason: reason }),
+    block: (id) => rpc("block_mixcut_creator", { p_mixcut_id: id }),
     uploadIntent: (body) => call(() => client.functions.invoke("mixcut/upload-intent", { body, timeout: TIMEOUT_MS * 2 }))
   };
 }

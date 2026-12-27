@@ -8,10 +8,12 @@
 | الملف | الدور |
 |---|---|
 | `supabase/migrations/20261226_mixcut_schema.sql` | الجداول والفهارس وRLS والدوال |
+| `supabase/migrations/20261228_mixcut_safety.sql` و`20270101_mixcut_moderation.sql` | الإبلاغ والحظر وحالة `removed` |
 | `supabase/functions/mixcut/mixcut_sign_and_webhook.ts` | توقيع الرفع واستقبال Webhook |
 | `supabase/functions/mixcut/index.ts` | تشغيل الدالة وقراءة الأسرار |
 | `mixcut.html` | الصفحة، وداخل `<main>` المقتطف القابل للنقل |
 | `src/mixcut/mixcut.js` و`mixcut.css` | المشغّل والرفع والتنسيق |
+| `src/mixcut/moderation.js` | نافذتا الإبلاغ والحظر |
 | `src/mixcut/core.js` و`api.js` و`upload.js` | المنطق والنداءات والرفع |
 | `src/mixcut/providers.js` | روابط التشغيل. **لتبديل المزوّد أو إضافة CDN عدّل هذا الملف** والدالة الخلفية |
 
@@ -23,7 +25,7 @@
 
 ## التشغيل (المالك، على staging أولاً)
 1. **Bunny:** أنشئ Video Library، وفعّل **MP4 Fallback** ‏قبل أول رفع، ودقات 240 و360 و480 و720. الملفات المرفوعة قبل تفعيله لا تعمل.
-2. **قاعدة البيانات:** راجع ملف الهجرة وشغّله.
+2. **قاعدة البيانات:** راجع هجرات MixCut الثلاث وشغّلها بالترتيب: `20261226` ثم `20261228` (بعد `20261227`) ثم `20270101`. **لا تفعّل الواجهة دون الثلاث.**
 3. **أسرار Edge Functions** في لوحة Supabase (لا في المستودع ولا في GitHub):
 
 | السر | القيمة |
@@ -58,10 +60,30 @@ const stop = initMixCut({ client, root, cdnHost: "vz-xxxx.b-cdn.net" });
 ## حدود معروفة
 - **حجم الملف ونسبته** يُفحصان في المتصفح، ولا يفرضهما توقيع Bunny. المدة وحدها يعاد فحصها على الخادم.
 - **`views_count`** يبقى صفراً. عدّ المشاهدات يحتاج تجميعاً، لا `UPDATE` لكل مشاهدة.
-- **الإشراف:** دوال الإبلاغ والحظر جاهزة في `20261228_mixcut_safety.sql`، وأزرارها في صفحة MixCut غير منفّذة بعد. **مطلوبة قبل فتح النشر للعامة.**
+- **الإشراف بعد النشر لا قبله:** المقطع يظهر للعامة فور انتهاء المعالجة. البلاغ يخفيه عن صاحب البلاغ وحده، وإزالته للجميع قرار يدوي (القسم التالي).
+- **المقطع المُزال** يبقى ملفه في Bunny. احذفه هناك إن كان مخالفاً، فمن يملك رابطه يستطيع فتحه.
 - **`processing` العالق:** رفع لم يكتمل يبقى كذلك، ويحتاج تنظيفاً دورياً للسجل وللفيديو في Bunny.
 - **حذف الحساب** يحذف السجلات، ويسجّل الملفات في `private.media_deletion_queue`. حذفها من Bunny يدوي حتى تُبنى مهمة دورية له.
 - **روابط الفيديو عامة** لمن يعرفها. تقييدها يحتاج Token Authentication على الـ Pull Zone.
+
+## مراجعة البلاغات
+من SQL Editor. البلاغات المفتوحة، الأقدم أولاً:
+
+```sql
+select target_id, reason, snapshot, created_at from public.reports
+where target_type = 'mixcut' and status = 'open' order by created_at;
+```
+
+لإزالة المقطع عن الجميع وإغلاق بلاغاته:
+
+```sql
+begin;
+update public.mixcuts set status = 'removed' where id = 'MIXCUT_ID';
+update public.reports set status = 'actioned' where target_type = 'mixcut' and target_id = 'MIXCUT_ID';
+commit;
+```
+
+صاحب المقطع يرى "أزاله فريق VirMix" في "مقاطعي".
 
 ## الاختناقات عند الملايين
 1. **الباندويث:** الكلفة الأكبر. مقطع 25 ثانية بنحو 2.5 ميغابت/ث يقارب 8 ميغابايت، فمليون مشاهدة نحو 8 تيرابايت. الحل: دقة أقل حسب الشبكة، ومناطق توزيع Bunny القريبة من الجمهور، وتنبيهات كلفة.

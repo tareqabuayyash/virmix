@@ -1,5 +1,6 @@
 import { createApi } from "./api.js";
 import { checkFile, checkVideo, createFeed, createLike, LIMITS, sharedId, shareUrl, windowState } from "./core.js";
+import { setupModeration } from "./moderation.js";
 import { playback } from "./providers.js";
 import { createUpload, readVideo } from "./upload.js";
 
@@ -11,14 +12,16 @@ const MESSAGES = {
   unreadable: "تعذّرت قراءة الفيديو. جرّب ملفاً آخر",
   not_authenticated: "سجّل الدخول أولاً",
   session_expired: "انتهت جلستك. سجّل الدخول من جديد",
-  rate_limited: "وصلت إلى حد الرفع. حاول لاحقاً",
+  rate_limited: "وصلت إلى الحد المسموح. حاول لاحقاً",
   upload_already_finished: "اكتمل رفع هذا المقطع سابقاً",
-  mixcut_not_found: "هذا المقطع لم يعد متاحاً"
+  mixcut_not_found: "هذا المقطع لم يعد متاحاً",
+  own_content: "لا يمكنك الإبلاغ عن مقطعك",
+  invalid_user: "لا يمكنك حظر نفسك"
 };
 const messageOf = (error) => MESSAGES[error.code ?? error]
   ?? (navigator.onLine ? "حدث خطأ. حاول مرة أخرى" : "لا يوجد اتصال بالإنترنت");
 
-const STATUS = { processing: "قيد المعالجة", ready: "منشور", failed: "تعذّر نشره" };
+const STATUS = { processing: "قيد المعالجة", ready: "منشور", failed: "تعذّر نشره", removed: "أزاله فريق VirMix" };
 
 /** @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string }} options */
 export function initMixCut({ client, root, cdnHost }) {
@@ -40,12 +43,16 @@ export function initMixCut({ client, root, cdnHost }) {
 
 function setupFeed({ $, api, cdnHost, toast }) {
   const list = $("feed");
-  const feed = createFeed(api.feed);
+  let feed = createFeed(api.feed);
   const cards = [];
   let active = -1;
   let muted = true;
   // من يطلب تقليل الحركة يشغّل بنفسه
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const moderation = setupModeration({ $, api, toast, messageOf, onHidden: hide, onBlocked: restart });
+  // الصوت لا يستمر خلف نافذة الإبلاغ أو الحظر
+  for (const name of ["reportDialog", "blockDialog"]) $(name).addEventListener("close", resume);
 
   const observer = new IntersectionObserver((entries) => {
     for (const entry of entries) if (entry.isIntersecting) activate(Number(entry.target.dataset.index));
@@ -85,7 +92,7 @@ function setupFeed({ $, api, cdnHost, toast }) {
     const urls = playback(item, cdnHost);
     const el = $("card").content.firstElementChild.cloneNode(true);
     const part = (name) => el.querySelector(`[data-part="${name}"]`);
-    const card = { video: null, setState };
+    const card = { id: item.id, el, video: null, setState };
     el.dataset.index = index;
     part("caption").textContent = item.caption;
 
@@ -153,16 +160,54 @@ function setupFeed({ $, api, cdnHost, toast }) {
         if (error.name !== "AbortError") prompt("انسخ رابط المقطع:", url);
       }
     });
-    return { card, el };
+    for (const action of ["report", "block"]) {
+      part(action).addEventListener("click", async () => {
+        card.video?.pause();
+        await moderation[action](item);
+        if (!$(`${action}Dialog`).open) resume();
+      });
+    }
+    return card;
   }
 
   function append(items) {
     for (const item of items) {
-      const { card, el } = createCard(item, cards.length);
+      const card = createCard(item, cards.length);
       cards.push(card);
-      list.append(el);
-      observer.observe(el);
+      list.append(card.el);
+      observer.observe(card.el);
     }
+  }
+
+  function drop(card) {
+    card.setState("far");
+    observer.unobserve(card.el);
+    card.el.remove();
+  }
+
+  /** يزيل مقطعاً واحداً. المراقب يفعّل المقطع الذي يحل محله. */
+  function hide(id) {
+    const index = cards.findIndex(card => card.id === id);
+    if (index < 0) return;
+    drop(cards[index]);
+    cards.splice(index, 1);
+    cards.forEach((card, i) => { card.el.dataset.index = i; });
+    active = -1;
+    loadMore();
+  }
+
+  /** بعد الحظر: التغذية لا تكشف صاحب المقطع، فتُجلب من جديد دون مقاطعه. */
+  function restart() {
+    cards.forEach(drop);
+    cards.length = 0;
+    active = -1;
+    feed = createFeed(api.feed);
+    loadMore();
+  }
+
+  function resume() {
+    const video = cards[active]?.video;
+    if (video && !paused && !document.hidden) play(video);
   }
 
   function showNotice(text, canRetry = false) {
@@ -172,10 +217,15 @@ function setupFeed({ $, api, cdnHost, toast }) {
   }
 
   async function loadMore() {
+    const current = feed;
     try {
-      append(await feed.next());
+      const items = await current.next();
+      // أُعيد التحميل بعد حظر أثناء الانتظار: صفحة التغذية القديمة تُهمل
+      if (current !== feed) return;
+      append(items);
       showNotice(cards.length || !feed.done ? null : "لا توجد مقاطع بعد. كن أول من ينشر");
     } catch (error) {
+      if (current !== feed) return;
       if (cards.length) toast(messageOf(error));
       else showNotice(messageOf(error), true);
     }
@@ -192,10 +242,8 @@ function setupFeed({ $, api, cdnHost, toast }) {
   }
 
   const onVisibility = () => {
-    const video = cards[active]?.video;
-    if (!video) return;
-    if (document.hidden) video.pause();
-    else if (!paused) play(video);
+    if (document.hidden) cards[active]?.video?.pause();
+    else if (!$("reportDialog").open && !$("blockDialog").open) resume();
   };
   const onOnline = () => { if (!feed.done && active >= cards.length - 3) loadMore(); };
 

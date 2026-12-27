@@ -36,6 +36,8 @@
         <div class="mixcut-actions">
           <button data-part="like" type="button" aria-label="إعجاب" aria-pressed="false"><span aria-hidden="true">♥</span><span data-part="count">0</span></button>
           <button data-part="share" type="button" aria-label="مشاركة"><span aria-hidden="true">↗</span></button>
+          <button data-part="report" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg><span>إبلاغ</span></button>
+          <button data-part="block" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M6.4 6.4l11.2 11.2"/></svg><span>حظر</span></button>
         </div>
       </article>
     </template>
@@ -58,6 +60,33 @@
       </form>
       <h3 data-mixcut="mineTitle" hidden>مقاطعي</h3>
       <ul data-mixcut="mine"></ul>
+    </dialog>
+
+    <dialog class="mixcut-dialog" data-mixcut="reportDialog" aria-label="الإبلاغ عن المقطع">
+      <form data-mixcut="reportForm">
+        <h2>الإبلاغ عن المقطع</h2>
+        <p>يصل البلاغ إلى فريق VirMix للمراجعة، ويختفي المقطع عندك. لا نُعلم صاحبه.</p>
+        <fieldset>
+          <legend>ما المشكلة؟</legend>
+          <div data-mixcut="reasons"></div>
+        </fieldset>
+        <label class="mixcut-check"><input type="checkbox" name="block" /> <span>حظر صاحب المقطع أيضاً. تختفي مقاطعه، ولا يستطيع أي منكما مراسلة الآخر</span></label>
+        <p class="mixcut-alert" data-mixcut="reportError" role="alert"></p>
+        <div class="mixcut-row">
+          <button class="mixcut-btn primary" data-mixcut="sendReport" type="submit">إرسال البلاغ</button>
+          <button class="mixcut-btn" data-mixcut="cancelReport" type="button">إلغاء</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="mixcut-dialog" data-mixcut="blockDialog" aria-label="حظر صاحب المقطع">
+      <h2>حظر صاحب هذا المقطع؟</h2>
+      <p>ستختفي كل مقاطعه عندك، ولن يستطيع أي منكما مراسلة الآخر. لا نُعلمه بذلك. يمكنك إلغاء الحظر من "الرسائل" في VirMix.</p>
+      <p class="mixcut-alert" data-mixcut="blockError" role="alert"></p>
+      <div class="mixcut-row">
+        <button class="mixcut-btn primary" data-mixcut="confirmBlock" type="button">حظر</button>
+        <button class="mixcut-btn" data-mixcut="cancelBlock" type="button" autofocus>إلغاء</button>
+      </div>
     </dialog>
 
     <p class="mixcut-toast" data-mixcut="toast" role="status"></p>

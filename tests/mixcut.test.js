@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
+import { createApi } from "../src/mixcut/api.js";
 import { readMixcutConfig } from "../src/lib/config.js";
 import {
   backoffMs, checkFile, checkVideo, createFeed, createLike, mixcutError, sharedId, shareUrl, windowState, withRetry
@@ -103,4 +105,35 @@ it("إعداد MixCut مستقل عن إيقاف الرسائل", () => {
   expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "" })).toBeNull();
   expect(readMixcutConfig(undefined)).toBeNull();
   expect(() => readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "https://x.net/a" })).toThrow("host name");
+});
+
+it("الإبلاغ والحظر يستدعيان دالتي قاعدة البيانات، ورمز الخطأ يصل إلى الواجهة", async () => {
+  const rpc = vi.fn(() => ({ abortSignal: async () => ({ data: null, error: null, status: 204 }) }));
+  const api = createApi({ rpc });
+  await api.report("m1", "spam");
+  await api.block("m1");
+  expect(rpc.mock.calls).toEqual([
+    ["report_mixcut", { p_mixcut_id: "m1", p_reason: "spam" }],
+    ["block_mixcut_creator", { p_mixcut_id: "m1" }]
+  ]);
+  rpc.mockReturnValue({ abortSignal: async () => ({ error: { message: "own_content" }, status: 400 }) });
+  await expect(api.report("m1", "spam")).rejects.toMatchObject({ code: "own_content", status: 400 });
+});
+
+it("هجرة الإشراف: معاملة واحدة، لا تمس غير MixCut، والعرض العام لا يعرض إلا ready", () => {
+  const code = readFileSync("supabase/migrations/20270101_mixcut_moderation.sql", "utf8").replace(/--.*$/gm, "").trim();
+  expect(code.startsWith("begin;") && code.endsWith("commit;")).toBe(true);
+  expect(code).not.toMatch(/public\.(messages|conversations|profiles|user_blocks)|storage\.|block_user/);
+  expect(code.match(/(insert into|update|delete from|alter table) public\.\w+/g)
+    .every(target => /public\.(mixcuts|webhook_events)$/.test(target))).toBe(true);
+  const schema = readFileSync("supabase/migrations/20261226_mixcut_schema.sql", "utf8");
+  expect(schema).toContain("using (status = 'ready')");
+  expect(schema).toContain("where m.status = 'ready'");
+});
+
+it("كل عنصر تطلبه نافذتا الإبلاغ والحظر موجود في الصفحة", () => {
+  const html = readFileSync("mixcut.html", "utf8");
+  const code = readFileSync("src/mixcut/moderation.js", "utf8") + readFileSync("src/mixcut/mixcut.js", "utf8");
+  for (const [, name] of code.matchAll(/\$\("(\w+)"\)/g)) expect(html).toContain(`data-mixcut="${name}"`);
+  for (const part of ["report", "block"]) expect(html).toContain(`data-part="${part}"`);
 });
