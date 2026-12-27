@@ -1,5 +1,5 @@
 import { initAuth } from "./auth.js";
-import { removeAvatar } from "./lib/avatar.js";
+import { removeAvatar, removeCover } from "./lib/avatar.js";
 import { hasPassword } from "./lib/emailAuth.js";
 import { cleanArabicText } from "./generated/InboxRepository.js";
 import { readConfig } from "./lib/config.js";
@@ -227,7 +227,7 @@ async function connect({ url, key }, use, toast, onSession) {
     getInbox: () => inbox,
     async deleteAccount() {
       // حذف الحساب لا يحذف ملفات Storage. الفشل هنا لا يمنع المستخدم من حذف حسابه
-      await removeAvatar(client, userId).catch(() => {});
+      await Promise.all([removeAvatar, removeCover].map(remove => remove(client, userId).catch(() => {})));
       return client.rpc("delete_my_account").abortSignal(AbortSignal.timeout(15000));
     }
   });

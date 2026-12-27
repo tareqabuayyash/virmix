@@ -1,5 +1,6 @@
 // الصورة الشخصية والغلاف: تُقصّ الصورة وتُصغَّر في المتصفح، فيُحذف معها موقع التصوير وبقية بيانات الملف.
 const BUCKET = "avatars";
+const COVER_BUCKET = "covers";
 const SIZE = 256;
 /** لحقول اختيار الملف. الآيفون يحوّل HEIC إلى JPEG تلقائياً عند هذه القائمة. */
 export const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
@@ -7,6 +8,7 @@ const MAX_INPUT_BYTES = 15 * 1024 * 1024;
 
 const avatarError = (code) => Object.assign(new Error(code), { code });
 const pathOf = (userId) => `${userId}/avatar.jpg`;
+const coverPathOf = (userId) => `${userId}/cover.jpg`;
 
 export function checkAvatarFile(file) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return "avatar_type";
@@ -48,20 +50,29 @@ export const prepareAvatar = (file) => prepare(file, SIZE, SIZE);
 export const prepareCover = (file) => prepare(file, 1200, 400);
 
 /** يرفع الصورة ويعيد رابطها. ?v يكسر الكاش لأن المسار ثابت لكل حساب. */
-export async function uploadAvatar(client, userId, blob, now = Date.now) {
-  const files = client.storage.from(BUCKET);
-  const { error } = await files.upload(pathOf(userId), blob, { contentType: "image/jpeg", upsert: true });
-  if (error) throw avatarError("avatar_upload");
-  return `${files.getPublicUrl(pathOf(userId)).data.publicUrl}?v=${now()}`;
+async function upload(client, bucket, path, blob, code, now) {
+  const files = client.storage.from(bucket);
+  const { error } = await files.upload(path, blob, { contentType: "image/jpeg", upsert: true });
+  // السبب الأصلي يبقى للسجل، والمستخدم يرى رسالة واحدة واضحة
+  if (error) throw Object.assign(avatarError(code), { cause: error });
+  return `${files.getPublicUrl(path).data.publicUrl}?v=${now()}`;
 }
 
+export const uploadAvatar = (client, userId, blob, now = Date.now) =>
+  upload(client, BUCKET, pathOf(userId), blob, "avatar_upload", now);
+export const uploadCover = (client, userId, blob, now = Date.now) =>
+  upload(client, COVER_BUCKET, coverPathOf(userId), blob, "cover_upload", now);
+
 export const removeAvatar = (client, userId) => client.storage.from(BUCKET).remove([pathOf(userId)]);
+export const removeCover = (client, userId) => client.storage.from(COVER_BUCKET).remove([coverPathOf(userId)]);
 
 /** لا يُعرض إلا رابط https من مجلد الصور في Supabase، فلا يصبح الحقل وسيلة لتتبّع أو تحميل خارجي. */
-export function safeAvatarUrl(value) {
+function safeUrl(value, bucket) {
   try {
     const url = new URL(value);
     const local = url.hostname === "localhost";
-    return (url.protocol === "https:" || local) && url.pathname.includes(`/storage/v1/object/public/${BUCKET}/`) ? url.href : null;
+    return (url.protocol === "https:" || local) && url.pathname.includes(`/storage/v1/object/public/${bucket}/`) ? url.href : null;
   } catch { return null; }
 }
+export const safeAvatarUrl = (value) => safeUrl(value, BUCKET);
+export const safeCoverUrl = (value) => safeUrl(value, COVER_BUCKET);

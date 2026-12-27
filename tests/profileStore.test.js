@@ -149,7 +149,7 @@ describe("createProfileRemote", () => {
     await remote.fetch();
     expect(calls.map(([method]) => method)).toEqual(["from", "select", "eq", "abortSignal", "maybeSingle"]);
     expect(calls).toContainEqual(["eq", "id", "u1"]);
-    expect(calls).toContainEqual(["select", "display_name,bio,avatar_url,onboarding_completed,updated_at"]);
+    expect(calls).toContainEqual(["select", "display_name,bio,avatar_url,onboarding_completed,updated_at,cover_url"]);
   });
 
   it("التعديل مشروط بصاحب الصف وبآخر نسخة، ولا يرسل حقولاً أخرى", async () => {
@@ -175,6 +175,55 @@ describe("createProfileRemote", () => {
   });
 });
 
+describe("cover_url في المزامنة", () => {
+  const COVER = "https://example.supabase.co/storage/v1/object/public/covers/u1/cover.jpg?v=1";
+
+  it("يبقى بعد المزامنة وتعديل الاسم، ولا يظهر للزائر أو لحساب آخر", async () => {
+    const remote = fakeRemote("ليان");
+    const withCover = (row) => row && { ...row, cover_url: COVER };
+    const server = { fetch: async () => withCover(await remote.fetch()), update: async (...args) => withCover(await remote.update(...args)) };
+    const store = createProfileStore(memoryStorage());
+    store.setAccount("u1", server);
+    await store.sync();
+    store.save({ name: "ليان ٢", bio: "" });
+    expect(store.get().coverUrl).toBe(COVER);
+    await store.sync();
+    expect(store.get()).toMatchObject({ name: "ليان ٢", coverUrl: COVER });
+    expect([store.coverUrl("u2"), store.coverUrl(null)]).toEqual([null, null]);
+    store.setAccount(null);
+    expect(store.get()?.coverUrl ?? null).toBeNull();
+  });
+
+  it("صف بلا العمود لا يمحو المعروف، وnull من الخادم يمحوه", () => {
+    const store = createProfileStore(memoryStorage());
+    const row = fakeRemote("ليان").row();
+    store.accept("u1", { ...row, cover_url: COVER });
+    store.accept("u1", row);
+    expect(store.coverUrl("u1")).toBe(COVER);
+    store.accept("u1", { ...row, cover_url: null });
+    expect(store.coverUrl("u1")).toBeNull();
+  });
+
+  it("قبل الهجرة: يُعاد الطلب دون العمود مرة واحدة، فلا تتعطل المزامنة", async () => {
+    const selects = [];
+    const query = (columns) => ({
+      eq: () => query(columns), abortSignal: () => query(columns),
+      maybeSingle: async () => columns.includes("cover_url") ? { error: { code: "42703", message: "x" } } : { data: { ok: true } }
+    });
+    const remote = createProfileRemote({ from: () => ({ select: (columns) => { selects.push(columns); return query(columns); } }) }, "u1");
+    expect(await remote.fetch()).toEqual({ ok: true });
+    await remote.fetch();
+    expect(selects.map(columns => columns.includes("cover_url"))).toEqual([true, false, false]);
+  });
+
+  it("الهجرة لا تمس avatars أو الرسائل، وتمنح عمود الغلاف وحده", () => {
+    const code = readFileSync("supabase/migrations/20261231_profile_cover.sql", "utf8").replace(/--.*$/gm, "");
+    expect(code).not.toMatch(/'avatars'|avatar_url|public\.(messages|conversation)|drop (table|column)/);
+    expect(code.match(/grant [^;]+;/g)).toEqual(["grant update (cover_url) on public.profiles to authenticated;"]);
+    expect(code.match(/auth\.uid\(\)/g)).toHaveLength(5);
+  });
+});
+
 it("لا استعلام في profiles بعمود user_id، في الواجهة أو الهجرات", () => {
   const files = ["src/app.js", "src/onboarding.js", "src/inbox.js", "src/lib/profileStore.js", "src/lib/avatar.js"];
   for (const file of files) {
@@ -182,7 +231,7 @@ it("لا استعلام في profiles بعمود user_id، في الواجهة �
     for (const statement of statements) expect(statement).not.toContain("user_id");
   }
   expect(readFileSync("src/lib/profileStore.js", "utf8")).not.toContain("user_id");
-  for (const file of ["20261225_profiles_and_direct_conversations.sql", "20261229_profiles_onboarding.sql"]) {
+  for (const file of ["20261225_profiles_and_direct_conversations.sql", "20261229_profiles_onboarding.sql", "20261231_profile_cover.sql"]) {
     const statements = readFileSync(`supabase/migrations/${file}`, "utf8").match(/^.*public\.profiles[^;]*;/gm);
     for (const statement of statements) expect(statement).not.toContain("user_id");
   }

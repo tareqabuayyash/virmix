@@ -4,7 +4,7 @@ import { paintAvatar, paintCover, profileMessage } from "./onboarding.js";
 const SAVE_TIMEOUT_MS = 30000;
 const TEXT = {
   avatar: { title: "الصورة الشخصية", note: "تُقص مربعة من الوسط، وتظهر دائرية. يستطيع فتحها من يملك رابطها.", saved: "تغيّرت صورتك", removed: "أُزيلت صورتك" },
-  cover: { title: "صورة الغلاف", note: "يُحفظ الغلاف على هذا الجهاز فقط، ولا يظهر على أجهزتك الأخرى بعد.", saved: "تغيّر الغلاف", removed: "أُزيل الغلاف" }
+  cover: { title: "صورة الغلاف", note: "يُحفظ في حسابك ويظهر على كل أجهزتك. يستطيع فتحه من يملك رابطه.", guestNote: "أنت غير مسجّل، فيُحفظ الغلاف على هذا الجهاز فقط ولا يُنقل إلى حسابك.", saved: "تغيّر الغلاف", removed: "أُزيل الغلاف" }
 };
 
 /**
@@ -20,6 +20,7 @@ export function initProfilePhotos({ actions, toast }) {
   let blob = null;
   let preview = null;
   let busy = false;
+  let signedIn = false;
   // قراءة ملف قديم انتهت بعد اختيار غيره أو إغلاق النافذة تُهمل
   let turn = 0;
 
@@ -49,7 +50,7 @@ export function initProfilePhotos({ actions, toast }) {
     showError(null);
     setPreview(null);
     $("photoTitle").textContent = TEXT[kind].title;
-    $("photoNote").textContent = TEXT[kind].note;
+    $("photoNote").textContent = (!signedIn && TEXT[kind].guestNote) || TEXT[kind].note;
     $("photoPreview").className = kind === "cover" ? "cover photo-preview" : "avatar photo-preview";
     if (!dialog.open) dialog.showModal();
     setBusy(true, "جارٍ التجهيز…");
@@ -91,7 +92,7 @@ export function initProfilePhotos({ actions, toast }) {
       dialog.close();
       toast(TEXT[current].saved);
     } catch (error) {
-      console.error("photo:", error.code ?? error.message);
+      console.error("photo:", error.code ?? error.message, error.cause?.status ?? "", error.cause?.code ?? error.cause?.message ?? "");
       if (mine !== turn) return;
       setBusy(false);
       showError(error);
@@ -126,6 +127,7 @@ export function initProfilePhotos({ actions, toast }) {
     close: () => dialog.close(),
     /** يضبط تسمية الزرين وأيقونتيهما: إضافة أو تعديل. */
     render({ avatar, cover, canEditAvatar }) {
+      signedIn = canEditAvatar;
       for (const [name, exists, label] of [["avatar", avatar, "الصورة الشخصية"], ["cover", cover, "صورة الغلاف"]]) {
         const button = document.querySelector(`.photo-btn[data-photo-pick="${name}"]`);
         button.classList.toggle("editing", Boolean(exists));
