@@ -1,6 +1,6 @@
 // الاسم والنبذة: محلياً للزائر، ومن جدول profiles في Supabase للمسجّل مع نسخة محلية لكل حساب.
 // ملف الزائر وملف الحساب منفصلان، فلا يكتب أحدهما فوق الآخر على جهاز مشترك.
-import { safeAvatarUrl } from "./avatar.js";
+import { safeAvatarUrl, safeCoverUrl } from "./avatar.js";
 
 const GUEST_KEY = "virmix_profile_v1";
 const accountKey = (userId) => `virmix_account_profile_v1:${userId}`;
@@ -33,9 +33,11 @@ export function createProfileStore(storage) {
   }
   const write = (key, data) => storage.setItem(key, JSON.stringify(data));
 
-  const fromRow = (row) => ({
+  /** previous: النسخة المحلية السابقة. صف بلا cover_url (قبل هجرة 20261231) لا يمحو الغلاف المعروف. */
+  const fromRow = (row, previous) => ({
     ...cleanProfile({ name: row.display_name === DB_DEFAULT_NAME ? "" : row.display_name, bio: row.bio }),
     avatarUrl: safeAvatarUrl(row.avatar_url),
+    coverUrl: safeCoverUrl("cover_url" in row ? row.cover_url : previous?.coverUrl),
     onboarded: row.onboarding_completed === true,
     updatedAt: row.updated_at,
     dirty: false
@@ -43,8 +45,8 @@ export function createProfileStore(storage) {
 
   async function runSync({ remote, key }) {
     const row = await remote.fetch();
-    const server = fromRow(row);
     const local = read(key);
+    const server = fromRow(row, local);
 
     if (!local?.dirty) {
       write(key, server);
@@ -57,10 +59,10 @@ export function createProfileStore(storage) {
       const latest = read(key);
       // تعديل أحدث أثناء الرفع يبقى معلّقاً للمزامنة التالية في الطابور
       const newer = latest?.dirty && (latest.name !== local.name || latest.bio !== local.bio);
-      write(key, newer ? { ...latest, updatedAt: saved.updated_at } : fromRow(saved));
+      write(key, newer ? { ...latest, updatedAt: saved.updated_at } : fromRow(saved, latest));
       return "synced";
     }
-    write(key, fromRow(await remote.fetch()));
+    write(key, fromRow(await remote.fetch(), local));
     return "conflict";
   }
 
@@ -73,9 +75,15 @@ export function createProfileStore(storage) {
     /** null إذا لم يكتب المستخدم شيئاً بعد. */
     get() {
       const saved = read(account?.key ?? GUEST_KEY) ?? (account ? read(GUEST_KEY) : null);
-      if (!saved || !(saved.name || saved.bio || saved.avatarUrl)) return null;
-      return { name: saved.name, bio: saved.bio, avatarUrl: safeAvatarUrl(saved.avatarUrl) };
+      if (!saved || !(saved.name || saved.bio || saved.avatarUrl || saved.coverUrl)) return null;
+      return {
+        name: saved.name, bio: saved.bio,
+        avatarUrl: safeAvatarUrl(saved.avatarUrl), coverUrl: safeCoverUrl(saved.coverUrl)
+      };
     },
+
+    /** رابط غلاف حساب محدد من آخر نسخة معروفة. لا يعود إلى ملف الزائر أبداً. */
+    coverUrl: (userId) => userId ? safeCoverUrl(read(accountKey(userId))?.coverUrl) : null,
 
     /** هل أكمل هذا الحساب بياناته؟ من آخر نسخة معروفة على هذا الجهاز، دون شبكة. */
     isOnboarded: (userId) => read(accountKey(userId))?.onboarded === true,
@@ -84,7 +92,7 @@ export function createProfileStore(storage) {
     guest: () => read(GUEST_KEY) ?? { name: "", bio: "" },
 
     /** يعتمد صفاً أعاده الخادم بعد تحديث مباشر، مثل إكمال الحساب أو تغيير الصورة. */
-    accept(userId, row) { write(accountKey(userId), fromRow(row)); },
+    accept(userId, row) { write(accountKey(userId), fromRow(row, read(accountKey(userId)))); },
 
     /** يحفظ محلياً فوراً. المزامنة خطوة منفصلة عبر sync. */
     save(profile) {
@@ -105,10 +113,18 @@ export function createProfileStore(storage) {
 }
 
 const COLUMNS = "display_name,bio,avatar_url,onboarding_completed,updated_at";
+const UNDEFINED_COLUMN = "42703";
 
 export function createProfileRemote(client, userId, timeoutMs = 8000) {
-  async function run(query) {
-    const { data, error } = await query.abortSignal(AbortSignal.timeout(timeoutMs)).maybeSingle();
+  let columns = `${COLUMNS},cover_url`;
+
+  /** build يستلم قائمة الأعمدة. قبل تطبيق هجرة الغلاف يُعاد الطلب دونه، فلا تتعطل مزامنة الملف كله. */
+  async function run(build) {
+    const { data, error } = await build(columns).abortSignal(AbortSignal.timeout(timeoutMs)).maybeSingle();
+    if (error?.code === UNDEFINED_COLUMN && columns !== COLUMNS) {
+      columns = COLUMNS;
+      return run(build);
+    }
     if (error) throw Object.assign(new Error(error.message), { code: error.code });
     return data;
   }
@@ -116,7 +132,7 @@ export function createProfileRemote(client, userId, timeoutMs = 8000) {
   const updateRow = (values) => client.from("profiles").update(values).eq("id", userId);
 
   async function patch(values) {
-    const row = await run(updateRow(values).select(COLUMNS));
+    const row = await run(list => updateRow(values).select(list));
     // تحديث لم يطابق أي صف لا يعيد خطأ، فلا يُعامل كنجاح
     if (!row) throw new Error("profile_missing");
     return row;
@@ -124,15 +140,16 @@ export function createProfileRemote(client, userId, timeoutMs = 8000) {
 
   return {
     async fetch() {
-      const row = await run(client.from("profiles").select(COLUMNS).eq("id", userId));
+      const row = await run(list => client.from("profiles").select(list).eq("id", userId));
       if (!row) throw new Error("profile_missing");
       return row;
     },
     /** يعيد null إذا تغيّر الصف منذ baseUpdatedAt. */
     update: ({ name, bio }, baseUpdatedAt) => run(
-      updateRow({ display_name: name || DB_DEFAULT_NAME, bio }).eq("updated_at", baseUpdatedAt).select(COLUMNS)
+      list => updateRow({ display_name: name || DB_DEFAULT_NAME, bio }).eq("updated_at", baseUpdatedAt).select(list)
     ),
     setAvatar: (avatarUrl) => patch({ avatar_url: avatarUrl }),
+    setCover: (coverUrl) => patch({ cover_url: coverUrl }),
     /** كل الحقول وعلامة الإكمال في تحديث واحد: إما تُحفظ معاً أو لا شيء. */
     completeOnboarding: ({ name, bio, avatarUrl }) => patch({
       display_name: name || ONBOARDING_DEFAULTS.name,

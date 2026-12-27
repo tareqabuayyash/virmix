@@ -3,7 +3,7 @@ import { initProfileLater } from "./profileLater.js";
 import { createAccountRemote } from "./lib/account.js";
 import { initProfilePhotos } from "./profilePhotos.js";
 import { createCoverStore } from "./lib/coverStore.js";
-import { removeAvatar, uploadAvatar } from "./lib/avatar.js";
+import { removeAvatar, removeCover, uploadAvatar, uploadCover } from "./lib/avatar.js";
 import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
 import { normalizePosts } from "./lib/posts.js";
@@ -255,7 +255,8 @@ function renderProfilePage() {
   const posts = loadPosts();
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   paintAvatar(document.getElementById("idAvatar"), saved?.avatarUrl, initial ?? defaultProfile.name[0]);
-  const cover = covers.get(account?.userId);
+  const owner = coverOwner();
+  const cover = covers.get(owner, profileStore.coverUrl(owner));
   paintCover(document.getElementById("idCover"), cover);
   photos.render({ avatar: saved?.avatarUrl, cover, canEditAvatar: Boolean(account) });
   set("idName", loadProfile().name);
@@ -359,34 +360,61 @@ const onboarding = initOnboarding({
   }
 });
 
-/** يعدّل الصورة على الخادم ثم يحدّث النسخة المحلية عبر المزامنة، كي لا يضيع تعديل اسم أو نبذة لم يُرفع بعد. */
-async function changeAvatar(work) {
+/**
+ * يعدّل صورة على الخادم. work يعيد الصف المحفوظ من profiles.
+ * المزامنة أولاً ترفع أي تعديل معلّق للاسم أو النبذة، وإلا غيّر حفظ الصورة updated_at فضاع التعديل كأنه تعارض.
+ */
+async function changePhoto(work) {
   const current = account;
-  if (!current) return;
-  await work(current);
-  if (current === account) await syncProfile();
+  if (!current) throw Object.assign(new Error("session_loading"), { code: "session_loading" });
+  if (await syncProfile() === "pending") throw new Error("not_synced");
+  if (current !== account) throw new Error("account_changed");
+  const row = await work(current);
+  profileStore.accept(current.userId, row);
+  if (current === account) renderFeed();
 }
+
+/** صاحب الغلاف المعروض: الحساب، أو صاحب الجلسة المحفوظة قبل اكتمال تحميلها، أو null للزائر. */
+const coverOwner = () => account?.userId ?? (readConfig(import.meta.env) ? savedSessionUserId(localStorage) : null);
 
 const photos = initProfilePhotos({
   toast,
   actions: {
     avatar: {
-      save: (blob) => changeAvatar(async ({ client, userId, remote }) =>
+      save: (blob) => changePhoto(async ({ client, userId, remote }) =>
         remote.setAvatar(await uploadAvatar(client, userId, blob))),
-      remove: () => changeAvatar(async ({ client, userId, remote }) => {
-        await remote.setAvatar(null);
+      remove: () => changePhoto(async ({ client, userId, remote }) => {
+        const row = await remote.setAvatar(null);
         // الرابط أُزيل من الملف. بقاء ملف بلا رابط يُستبدل عند الرفع التالي
         await removeAvatar(client, userId).catch(() => {});
+        return row;
       })
     },
     cover: {
       async save(blob) {
-        await covers.save(account?.userId, blob);
-        renderProfilePage();
+        if (coverOwner() === null) {
+          await covers.saveGuest(blob);
+          return renderProfilePage();
+        }
+        await changePhoto(async ({ client, userId, remote }) => {
+          const row = await remote.setCover(await uploadCover(client, userId, blob));
+          await covers.cache(userId, row.cover_url, blob);
+          return row;
+        });
       },
       async remove() {
-        covers.remove(account?.userId);
-        renderProfilePage();
+        const owner = coverOwner();
+        // غلاف زائر، أو غلاف قديم محفوظ على الجهاز ولم يُرفع
+        if (owner === null || (account && !profileStore.coverUrl(owner))) {
+          covers.remove(owner);
+          return renderProfilePage();
+        }
+        await changePhoto(async ({ client, userId, remote }) => {
+          const row = await remote.setCover(null);
+          covers.remove(userId);
+          await removeCover(client, userId).catch(() => {});
+          return row;
+        });
       }
     }
   }

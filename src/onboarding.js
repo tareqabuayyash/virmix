@@ -1,4 +1,4 @@
-import { prepareAvatar, safeAvatarUrl, uploadAvatar } from "./lib/avatar.js";
+import { prepareAvatar, safeAvatarUrl, safeCoverUrl, uploadAvatar } from "./lib/avatar.js";
 import { authMessage, createEmailAuth } from "./lib/emailAuth.js";
 import { cleanProfile } from "./lib/profileStore.js";
 
@@ -7,6 +7,8 @@ const ERRORS = {
   avatar_size: "حجم الصورة يجب ألا يتجاوز 15 ميغابايت",
   avatar_unreadable: "تعذّرت قراءة الصورة. جرّب صورة أخرى",
   avatar_upload: "تعذّر رفع الصورة. حاول مرة أخرى، أو أزلها وتابع دونها",
+  cover_upload: "تعذّر رفع الغلاف. حاول مرة أخرى",
+  session_loading: "حسابك ما زال قيد التحميل. انتظر لحظة ثم حاول مرة أخرى",
   cover_storage: "مساحة التخزين على هذا الجهاز ممتلئة، فلم يُحفظ الغلاف",
   photo_timeout: "تأخر الحفظ. تحقق من اتصالك ثم حاول مرة أخرى"
 };
@@ -20,10 +22,10 @@ export function paintPhoto(element, url) {
   return Boolean(safe);
 }
 
-/** الغلاف من نسخة الجهاز أو من المعاينة. دونه يظهر التدرّج العنابي. */
+/** الغلاف من الحساب أو نسخة الجهاز أو المعاينة. دونه، أو إن تعذّر تحميله، يظهر التدرّج العنابي. */
 export function paintCover(element, url) {
-  const safe = /^(blob:|data:image\/jpeg;base64,)/.test(url ?? "") ? url : null;
-  element.style.backgroundImage = safe ? `url("${safe}")` : "";
+  const safe = /^(blob:|data:image\/jpeg;base64,)/.test(url ?? "") ? url : safeCoverUrl(url);
+  element.style.backgroundImage = safe ? `url("${safe}"), var(--brand-fade)` : "";
   element.classList.toggle("has-photo", Boolean(safe));
 }
 
