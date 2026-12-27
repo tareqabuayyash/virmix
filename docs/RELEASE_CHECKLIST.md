@@ -32,7 +32,7 @@ from public.reports where status = 'open' order by created_at;
 
 - [ ] حدّد مدة الاحتفاظ بالبلاغات بعد إغلاقها، واكتبها في سياسة الخصوصية. لا يوجد حذف تلقائي لها.
 - [ ] المنشورات محلية، فالإبلاغ والحظر عليها على الجهاز فقط. عند نقلها إلى الخادم أضفها إلى جدول `reports`.
-- [ ] أزرار الإبلاغ والحظر داخل صفحة MixCut غير منفّذة بعد، والدالتان `report_mixcut` و`block_mixcut_creator` جاهزتان لها. مطلوبة قبل تفعيل MixCut.
+- [ ] قبل تفعيل MixCut: طبّق `20270101_mixcut_moderation.sql`، وجرّب الإبلاغ والحظر والإزالة بحسابين تجريبيين ([MIXCUT.md](MIXCUT.md)).
 
 ## البريد الحي
 خطوات Custom SMTP وقالب الرمز وSite URL في [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
