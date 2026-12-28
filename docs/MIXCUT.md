@@ -32,7 +32,7 @@
 node scripts/deploy-mixcut.mjs PROJECT_REF
 ```
 
-يسجّل السكربت رابط الـ Webhook، ويحفظ الأسرار، ويطبّق `20270102_mixcut_cloudflare.sql`، وينشر الدالة. ثم اضبط `MIXCUT_CDN_HOST` في GitHub ← Settings ← Secrets and variables ← Actions ← Variables على `customer-<CODE>.cloudflarestream.com`، وادمج الفرع. هذه القيمة عامة.
+يسجّل السكربت رابط الـ Webhook، ويحفظ الأسرار، ويطبّق `20270102_mixcut_cloudflare.sql`، وينشر الدالة ويفحص أنها تعمل وتقبل الموقع. ثم اضبط `MIXCUT_CDN_HOST` في GitHub ← Settings ← Secrets and variables ← Actions ← Variables على `customer-<CODE>.cloudflarestream.com`، وادمج الفرع. هذه القيمة عامة.
 
 | السر في Supabase | المصدر |
 |---|---|

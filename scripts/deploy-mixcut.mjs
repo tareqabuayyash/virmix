@@ -41,14 +41,15 @@ async function cloudflare(account, token, path, init = {}) {
   return { status: response.status, result: (await response.json().catch(() => null))?.result };
 }
 
-console.log("1/5 فحص الدخول إلى Supabase");
+console.log("1/6 فحص الدخول إلى Supabase");
 if (!supabase(["secrets", "list", target], "ignore")) fail('شغّل "npx supabase login" أولاً، وتأكد من معرّف المشروع.');
 
 const account = process.env.CLOUDFLARE_ACCOUNT_ID ?? await ask("Cloudflare Account ID: ");
 if (!/^[0-9a-f]{32}$/.test(account)) fail("Account ID مكوّن من 32 خانة. تجده في لوحة Cloudflare.");
 const token = process.env.CLOUDFLARE_STREAM_TOKEN ?? await ask("Cloudflare API token (Stream: Edit، لن يظهر أثناء الكتابة): ", true);
+if (!/^[\w-]+$/.test(token)) fail("الرمز فارغ أو فيه رموز غير متوقعة. انسخه من جديد.");
 
-console.log("2/5 Cloudflare: فحص الرمز وتسجيل الـ Webhook");
+console.log("2/6 Cloudflare: فحص الرمز وتسجيل الـ Webhook");
 const videos = await cloudflare(account, token, "");
 if (videos.status !== 200) fail(`Cloudflare رفض الرمز (${videos.status}). يلزم اشتراك Stream وصلاحية Stream: Edit.`);
 const notificationUrl = `https://${ref}.supabase.co/functions/v1/mixcut/webhook`;
@@ -58,27 +59,47 @@ if (current && current !== notificationUrl) fail(`في الحساب Webhook آخ
 const hook = await cloudflare(account, token, "/webhook", { method: "PUT", body: JSON.stringify({ notificationUrl }) });
 if (!hook.result?.secret) fail(`تعذّر تسجيل الـ Webhook (${hook.status}).`);
 
-console.log("3/5 حفظ الأسرار في Supabase");
+console.log("3/6 حفظ الأسرار في Supabase");
 const folder = mkdtempSync(join(tmpdir(), "mixcut-"));
 let saved = false;
 try {
   const file = join(folder, "secrets.env");
   writeFileSync(file, `CLOUDFLARE_ACCOUNT_ID=${account}\nCLOUDFLARE_STREAM_TOKEN=${token}\nCLOUDFLARE_WEBHOOK_SECRET=${hook.result.secret}\n`, { mode: 0o600 });
-  saved = supabase(["secrets", "set", "--env-file", process.platform === "win32" ? `"${file}"` : file, target]);
+  saved = supabase(["secrets", "set", "--env-file", process.platform === "win32" ? `"${file}"` : file, "--yes", target]);
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }
 if (!saved) fail("لم تُحفظ الأسرار.");
 
-console.log("4/5 تطبيق الهجرة");
+console.log("4/6 تطبيق الهجرة");
 if (!supabase(["db", "query", "--file", MIGRATION, "--yes", target])) {
   fail("لم تُطبَّق الهجرة. إن ظهر mixcuts is missing فطبّق هجرات MixCut السابقة أولاً (docs/MIXCUT.md).");
 }
 
-console.log("5/5 نشر الدالة");
-if (!supabase(["functions", "deploy", "mixcut", "--use-api", target])) fail("لم تُنشر الدالة.");
+console.log("5/6 نشر الدالة");
+if (!supabase(["functions", "deploy", "mixcut", "--use-api", "--yes", target])) fail("لم تُنشر الدالة.");
 
-const host = videos.result?.map(video => URL.parse(video.playback?.hls ?? "")?.host).find(Boolean);
+console.log("6/6 فحص الدالة المنشورة");
+const base = `https://${ref}.supabase.co/functions/v1/mixcut`;
+// إشعار بلا توقيع: 401 invalid_signature يعني أن الدالة الجديدة تعمل، والأسرار وصلتها، وVerify JWT مغلق
+async function isLive() {
+  const response = await fetch(`${base}/webhook`, { method: "POST", body: "{}" }).catch(() => null);
+  return (await response?.json().catch(() => null))?.error === "invalid_signature";
+}
+let live = await isLive();
+for (let i = 0; !live && i < 5; i++) {
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  live = await isLive();
+}
+if (!live) fail("نُشرت الدالة لكنها لا ترد كما يجب. راجع سجلها في لوحة Supabase ← Edge Functions ← mixcut.");
+for (const origin of ["https://virmix.app", "http://virmix.app"]) {
+  const response = await fetch(`${base}/upload-intent`, { method: "OPTIONS", headers: { origin } });
+  if (response.headers.get("access-control-allow-origin") !== origin) {
+    console.warn(`⚠ الرفع مرفوض من ${origin}. احذف السر MIXCUT_ALLOWED_ORIGINS من Supabase ليعمل الافتراضي.`);
+  }
+}
+
+const host = videos.result?.map(video => /^https:\/\/([^/]+)/.exec(video.playback?.hls ?? "")?.[1]).find(Boolean);
 console.log(`\n✓ الخادم جاهز. بقي في GitHub ← Settings ← Secrets and variables ← Actions ← Variables:
   MIXCUT_CDN_HOST = ${host ?? "customer-<CODE>.cloudflarestream.com (من صفحة Stream في لوحة Cloudflare)"}
 ثم ادمج الفرع، فيُنشر الموقع تلقائياً.`);
