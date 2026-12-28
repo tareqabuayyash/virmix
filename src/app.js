@@ -254,15 +254,15 @@ const postMenu = createPostMenu({
               ...(mutedUntil ? [mute("off", "إلغاء الكتم")] : [])
             ],
             // لا توجد إشعارات في VirMix بعد، فلا نوهم المستخدم بأن شيئاً كُتم الآن
-            note: "لا يرسل VirMix إشعارات بعد. يُحفظ اختيارك على هذا الجهاز لحين إطلاقها."
+            note: "لا إشعارات في VirMix بعد. يُحفظ اختيارك هنا لحين إطلاقها."
           }
         },
         { act: "hide", label: "إخفاء المنشور" }
       ],
       [
-        { act: "report", label: "إبلاغ", danger: true },
-        ...(canBlock(post) ? [{ act: "block", label: "حظر صاحب المنشور", danger: true }] : []),
-        ...(isOwn(post) ? [{ act: "del", label: "حذف", danger: true }] : [])
+        { act: "report", label: "إبلاغ عن المنشور", danger: true },
+        ...(canBlock(post) ? [{ act: "block", label: "حظر صاحب المنشور" }] : []),
+        ...(isOwn(post) ? [{ act: "del", label: "حذف المنشور" }] : [])
       ]
     ];
   }
