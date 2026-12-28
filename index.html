@@ -105,8 +105,12 @@
         </div>
         <textarea id="postText" maxlength="600" placeholder="شارك فكرة، MixCut، أو افتح نقاشاً..."></textarea>
         <details class="media-add" id="mediaAdd">
-          <summary title="إضافة وسائط (رابط صورة أو فيديو — اختياري)"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3 2 4-4 4 4"/></svg>إضافة وسائط (رابط صورة أو فيديو — اختياري)</summary>
-          <input id="postMedia" type="url" dir="ltr" aria-label="رابط صورة أو فيديو" placeholder="https://" />
+          <summary title="إضافة وسائط: رفع فيديو أو رابط"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3 2 4-4 4 4"/></svg>إضافة وسائط: رفع فيديو أو رابط</summary>
+          <div class="media-options">
+            <a class="media-upload" id="mediaUpload" href="./mixcut.html"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 11 6-3v8l-6-3z"/></svg><span>رفع فيديو من الهاتف (MixCut)<small id="mediaUploadNote">تكمل من زر "نشر مقطع" في MixCut</small></span></a>
+            <label for="postMedia">إضافة رابط (صورة أو فيديو)</label>
+            <input id="postMedia" type="url" dir="ltr" placeholder="https://" />
+          </div>
         </details>
         <select id="postType" aria-label="نوع المنشور">
           <option value="منشور">منشور</option>

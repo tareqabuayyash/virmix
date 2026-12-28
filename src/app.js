@@ -675,7 +675,16 @@ if (readConfig(import.meta.env)) {
 }
 renderFeed();
 
-document.getElementById("mixcutLink").hidden = !readMixcutConfig(import.meta.env);
+const mixcutReady = Boolean(readMixcutConfig(import.meta.env));
+document.getElementById("mixcutLink").hidden = !mixcutReady;
+if (!mixcutReady) {
+  // رابط بلا href لا يُضغط ولا يُركَّز، فلا يصل المستخدم إلى صفحة رفع لا تعمل
+  const upload = document.getElementById("mediaUpload");
+  upload.removeAttribute("href");
+  upload.setAttribute("role", "link");
+  upload.setAttribute("aria-disabled", "true");
+  document.getElementById("mediaUploadNote").textContent = "رفع الفيديو غير مفعّل حالياً";
+}
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
 /** next: بيانات الحساب المسجّل، أو null. */
