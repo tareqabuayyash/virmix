@@ -3,10 +3,10 @@ import { expect, it, vi } from "vitest";
 import { createApi } from "../src/mixcut/api.js";
 import { readMixcutConfig } from "../src/lib/config.js";
 import {
-  backoffMs, checkFile, checkVideo, createFeed, createLike, mixcutError, sharedId, shareUrl, windowState, withRetry
+  backoffMs, checkFile, checkVideo, createFeed, createLike, createPoller, mixcutError, pendingClips, sharedId, shareUrl, windowState, withRetry
 } from "../src/mixcut/core.js";
 import { uploadMessage } from "../src/mixcut/mixcut.js";
-import { playback } from "../src/mixcut/providers.js";
+import { playback } from "../src/mixcut/stream.js";
 import { createUpload, newKey } from "../src/mixcut/upload.js";
 
 const noSleep = { sleep: async () => {} };
@@ -15,7 +15,9 @@ it.each([
   [{ name: "a.mp4", type: "video/mp4", size: 10 }, null],
   [{ name: "a.WEBM", type: "", size: 10 }, null],
   [{ name: "a.webm", type: "video/webm;codecs=vp9", size: 10 }, null],
-  [{ name: "a.mov", type: "video/quicktime", size: 10 }, "invalid_type"],
+  [{ name: "a.mov", type: "video/quicktime", size: 10 }, null],
+  [{ name: "a.MOV", type: "", size: 10 }, null],
+  [{ name: "a.avi", type: "video/x-msvideo", size: 10 }, "invalid_type"],
   [{ name: "a.mp4", type: "video/mp4", size: 0 }, "invalid_size"],
   [{ name: "a.mp4", type: "video/mp4", size: 101 * 1024 * 1024 }, "invalid_size"]
 ])("checkFile: %j", (file, expected) => expect(checkFile(file)).toBe(expected));
@@ -92,20 +94,27 @@ it("روابط المشاركة والتشغيل", () => {
   expect(url).toBe(`https://example.com/virmix/mixcut.html?v=${id}`);
   expect(sharedId(new URL(url).search)).toBe(id);
   expect(sharedId("?v=<script>")).toBeNull();
-  expect(playback({ provider: "bunny", video_ref: "abc-1", rendition: 720 }, "cdn.example.com").src)
-    .toBe("https://cdn.example.com/abc-1/play_720p.mp4");
-  expect(playback({ provider: "constructor", video_ref: "a" }, "cdn.example.com")).toBeNull();
-  expect(playback({ provider: "bunny", video_ref: "../x", rendition: 720 }, "cdn.example.com")).toBeNull();
+  const clip = { provider: "cloudflare", video_ref: "0123456789abcdef0123456789abcdef" };
+  expect(playback(clip, "customer-x1.cloudflarestream.com")).toEqual({
+    src: "https://customer-x1.cloudflarestream.com/0123456789abcdef0123456789abcdef/manifest/video.m3u8",
+    poster: "https://customer-x1.cloudflarestream.com/0123456789abcdef0123456789abcdef/thumbnails/thumbnail.jpg?height=640"
+  });
+  for (const change of [{ provider: "bunny" }, { video_ref: "../x" }, { video_ref: null }]) {
+    expect(playback({ ...clip, ...change }, "cdn.example.com")).toBeNull();
+  }
 });
 
 it("إعداد MixCut مستقل عن إيقاف الرسائل", () => {
   const env = {
     SUPABASE_URL: "https://example.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_mock",
-    ENABLE_MESSAGING_PULL: "false", MIXCUT_CDN_HOST: "mock.b-cdn.net"
+    ENABLE_MESSAGING_PULL: "false", MIXCUT_CDN_HOST: "customer-mock1.cloudflarestream.com"
   };
-  expect(readMixcutConfig(env).cdnHost).toBe("mock.b-cdn.net");
+  expect(readMixcutConfig(env).cdnHost).toBe("customer-mock1.cloudflarestream.com");
   expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "" })).toBeNull();
   expect(readMixcutConfig(undefined)).toBeNull();
+  expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "https://customer-mock1.cloudflarestream.com/" }).cdnHost).toBe("customer-mock1.cloudflarestream.com");
+  // قيمة المصدر السابق لا توقف نشر الموقع
+  expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "vz-mock.b-cdn.net" })).toBeNull();
   expect(() => readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "https://x.net/a" })).toThrow("host name");
 });
 
@@ -163,4 +172,52 @@ it("رسالة فشل الرفع تصف السبب", () => {
     .map(([code, status]) => uploadMessage(mixcutError(code, status), true));
   expect(new Set(texts).size).toBe(texts.length);
   expect(uploadMessage(mixcutError("x"), false)).toContain("لا يوجد اتصال");
+});
+
+it("ينتظر المقطع قيد المعالجة وحده، ولا ينتظر رفعاً عالقاً إلى الأبد", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  const item = (status, minutesAgo) => ({ status, created_at: new Date(now - minutesAgo * 60000).toISOString() });
+  const statuses = (items) => pendingClips(items, now).map(({ status }) => status);
+  expect(statuses([item("ready", 1), item("processing", 2)])).toEqual(["processing"]);
+  expect(statuses([item("ready", 1), item("failed", 1), item("removed", 1)])).toEqual([]);
+  expect(statuses([item("processing", 31)])).toEqual([]);
+});
+
+it("التحديث الدوري كل 5 ثوانٍ، ويتوقف وحده أو بالطلب، دون طلبات متداخلة", async () => {
+  vi.useFakeTimers();
+  try {
+    const task = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    createPoller(task).start();
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(task).toHaveBeenCalledTimes(0);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(task).toHaveBeenCalledTimes(2);
+
+    // إيقاف أثناء طلب معلّق لا يعيد الجدولة
+    let finish;
+    const slow = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+    const poller = createPoller(slow);
+    poller.start();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(slow).toHaveBeenCalledTimes(1);
+    poller.stop();
+    finish(true);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(slow).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("هجرة Cloudflare: معاملة واحدة، لا تمس السياسات أو صفوف المقاطع", () => {
+  const code = readFileSync("supabase/migrations/20270102_mixcut_cloudflare.sql", "utf8").replace(/--.*$/gm, "").trim();
+  expect(code.startsWith("begin;") && code.endsWith("commit;")).toBe(true);
+  expect(code).not.toMatch(/policy|row level security|delete from|drop table|drop column|public\.(messages|profiles)/);
+  expect(code.match(/update public\.mixcuts[^;]+;/g)).toEqual(["update public.mixcuts set video_ref = p_video_ref, provider = 'cloudflare' where id = p_id;"]);
+});
+
+it("لا أثر لمصدر فيديو آخر في الواجهة أو الدالة", () => {
+  for (const file of ["src/mixcut/mixcut.js", "src/mixcut/upload.js", "src/mixcut/stream.js", "src/mixcut/api.js", "supabase/functions/mixcut/index.ts", "supabase/functions/mixcut/mixcut_sign_and_webhook.ts"]) {
+    expect(readFileSync(file, "utf8")).not.toMatch(/bunny|b-cdn|mux/i);
+  }
 });

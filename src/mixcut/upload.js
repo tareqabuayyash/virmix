@@ -48,22 +48,21 @@ export function newKey(source = crypto) {
  */
 export function createUpload({ file, durationSec, caption, api, onProgress }) {
   let idempotencyKey = null;
-  let resumeUrl = null;
+  let intent = null;
 
+  /** يعيد معرّف المقطع. بعد انقطاع يكمل الرابط نفسه، ولا يطلب رابطاً جديداً إلا إن لم يبق صالحاً. */
   async function attempt() {
     // داخل الوعد لا عند الإنشاء: أي فشل في التهيئة يصل إلى catch لدى المستدعي، فلا تتجمّد النافذة
     idempotencyKey ??= newKey();
-    const intent = await api.uploadIntent({
+    intent ??= await api.uploadIntent({
       idempotencyKey, caption, durationSec, sizeBytes: file.size, type: fileType(file)
     });
     const { Upload } = await import("tus-js-client");
     await new Promise((resolve, reject) => {
       const upload = new Upload(file, {
         ...intent.upload,
-        uploadUrl: resumeUrl,
         storeFingerprintForResuming: false,
         retryDelays: [0, 1000, 3000, 8000, 15000],
-        onUploadUrlAvailable: () => { resumeUrl = upload.url; },
         onProgress: (sent, total) => onProgress(total ? sent / total : 0),
         onSuccess: resolve,
         onError: (error) => reject(mixcutError("upload_failed", error.originalResponse?.getStatus() ?? 0))
@@ -78,8 +77,9 @@ export function createUpload({ file, durationSec, caption, api, onProgress }) {
       try {
         return await attempt();
       } catch (error) {
-        // 400 أو 401 من نقطة الرفع: انتهى التوقيع. توقيع جديد للفيديو نفسه، مرة واحدة
-        if (error.code !== "upload_failed" || ![400, 401].includes(error.status)) throw error;
+        // 4xx من نقطة الرفع: انتهى الرابط أو لم يعد مقبولاً. رابط جديد للمقطع نفسه، مرة واحدة
+        if (error.code !== "upload_failed" || error.status < 400 || error.status >= 500) throw error;
+        intent = null;
         return attempt();
       }
     }

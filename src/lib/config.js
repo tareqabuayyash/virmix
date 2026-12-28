@@ -8,9 +8,12 @@ export function readConfig(env) {
 
 /** MixCut مستقل عن الرسائل. حذف MIXCUT_CDN_HOST يوقفه وحده. */
 export function readMixcutConfig(env) {
-  const cdnHost = env?.MIXCUT_CDN_HOST?.trim();
+  // تُنسخ القيمة من لوحة Cloudflare أحياناً كرابط كامل
+  const cdnHost = env?.MIXCUT_CDN_HOST?.trim().replace(/^https:\/\//, "").replace(/\/$/, "");
   if (!cdnHost || cdnHost.startsWith("replace_with_")) return null;
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(cdnHost)) throw new Error("MIXCUT_CDN_HOST must be a host name only");
+  // نطاق مصدر سابق لا يوقف نشر الموقع، بل يبقي MixCut مغلقاً حتى يُصحَّح
+  if (!/^customer-[a-z0-9]+\.cloudflarestream\.com$/i.test(cdnHost)) return null;
   const supabase = readSupabase(env);
   return supabase && { ...supabase, cdnHost };
 }

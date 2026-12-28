@@ -1,11 +1,13 @@
 import { createApi } from "./api.js";
-import { checkFile, checkVideo, createFeed, createLike, LIMITS, sharedId, shareUrl, windowState } from "./core.js";
+import {
+  checkFile, checkVideo, createFeed, createLike, createPoller, LIMITS, pendingClips, sharedId, shareUrl, windowState
+} from "./core.js";
 import { setupModeration } from "./moderation.js";
-import { playback } from "./providers.js";
+import { attach, playback } from "./stream.js";
 import { createUpload, readVideo } from "./upload.js";
 
 const MESSAGES = {
-  invalid_type: "الصيغ المقبولة: MP4 أو WebM",
+  invalid_type: "الصيغ المقبولة: MP4 أو MOV أو WebM",
   invalid_size: "حجم الملف يجب ألا يتجاوز 100 ميغابايت",
   invalid_duration: `مدة المقطع يجب أن تكون بين ${LIMITS.minSec} و${LIMITS.maxSec} ثانية`,
   invalid_ratio: "المقطع يجب أن يكون عمودياً بنسبة 9:16",
@@ -14,6 +16,7 @@ const MESSAGES = {
   session_expired: "انتهت جلستك. سجّل الدخول من جديد",
   rate_limited: "وصلت إلى الحد المسموح. حاول لاحقاً",
   upload_already_finished: "اكتمل رفع هذا المقطع سابقاً",
+  not_configured: "رفع الفيديو لم يكتمل إعداده على الخادم بعد. حاول لاحقاً",
   mixcut_not_found: "هذا المقطع لم يعد متاحاً",
   own_content: "لا يمكنك الإبلاغ عن مقطعك",
   invalid_user: "لا يمكنك حظر نفسك"
@@ -59,8 +62,8 @@ export function initMixCut({ client, root, cdnHost }) {
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const stopPlayer = setupFeed({ $, api, cdnHost, toast });
-  setupUpload({ $, api, toast });
+  const player = setupFeed({ $, api, cdnHost, toast });
+  const stopPolling = setupUpload({ $, api, toast, onPublished: player.showNew });
 
   let toastTimer;
   function toast(text) {
@@ -68,7 +71,10 @@ export function initMixCut({ client, root, cdnHost }) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 3500);
   }
-  return stopPlayer;
+  return () => {
+    player.stop();
+    stopPolling();
+  };
 }
 
 // ---------- التصفح والتشغيل ----------
@@ -124,17 +130,21 @@ function setupFeed({ $, api, cdnHost, toast }) {
     const urls = playback(item, cdnHost);
     const el = $("card").content.firstElementChild.cloneNode(true);
     const part = (name) => el.querySelector(`[data-part="${name}"]`);
-    const card = { id: item.id, el, video: null, setState };
+    const card = { id: item.id, el, video: null, stream: null, setState };
     el.dataset.index = index;
     part("caption").textContent = item.caption;
 
     function setState(state) {
-      if (state === "far" || !urls) return unload();
+      if (state === "far") return unload();
       if (!card.video) mount();
       if (state === "near") return card.video.pause();
-      if (!card.video.src) card.video.src = urls.src;
       part("error").hidden = true;
-      if (!paused && !document.hidden) play(card.video);
+      const { video } = card;
+      card.stream ??= attach(video, urls.src, () => { part("error").hidden = false; });
+      // قد يتجاوزه المستخدم قبل أن يجهز البث
+      card.stream.ready.then(() => {
+        if (cards[active] === card && card.video === video && !paused && !document.hidden) play(video);
+      }, () => {});
     }
 
     function mount() {
@@ -150,6 +160,8 @@ function setupFeed({ $, api, cdnHost, toast }) {
     // إزالة العنصر وحدها لا تحرّر الذاكرة والاتصال، فيُفرَّغ المصدر أولاً
     function unload() {
       if (!card.video) return;
+      card.stream?.stop();
+      card.stream = null;
       card.video.pause();
       card.video.removeAttribute("src");
       card.video.load();
@@ -157,7 +169,6 @@ function setupFeed({ $, api, cdnHost, toast }) {
       card.video = null;
     }
 
-    if (!urls) part("error").hidden = false;
     part("tap").addEventListener("click", () => {
       if (!card.video) return;
       paused = !card.video.paused;
@@ -203,7 +214,8 @@ function setupFeed({ $, api, cdnHost, toast }) {
   }
 
   function append(items) {
-    for (const item of items) {
+    // مقطع من مصدر سابق لا رابط تشغيل له، فلا تظهر بطاقة معطّلة
+    for (const item of items.filter(each => playback(each, cdnHost))) {
       const card = createCard(item, cards.length);
       cards.push(card);
       list.append(card.el);
@@ -237,6 +249,13 @@ function setupFeed({ $, api, cdnHost, toast }) {
     loadMore();
   }
 
+  /** مقطع المستخدم صار جاهزاً. لا يُقاطَع من تجاوز أول القائمة. */
+  function showNew() {
+    if (active > 0) return toast("مقطعك جاهز. تجده أول القائمة عند تحديث الصفحة");
+    restart();
+    toast("نُشر مقطعك");
+  }
+
   function resume() {
     const video = cards[active]?.video;
     if (video && !paused && !document.hidden) play(video);
@@ -255,6 +274,8 @@ function setupFeed({ $, api, cdnHost, toast }) {
       // أُعيد التحميل بعد حظر أثناء الانتظار: صفحة التغذية القديمة تُهمل
       if (current !== feed) return;
       append(items);
+      // صفحة كلها مقاطع قديمة لا تُعرض: ننتقل إلى التالية
+      if (!cards.length && !feed.done) return loadMore();
       showNotice(cards.length || !feed.done ? null : "لا توجد مقاطع بعد. كن أول من ينشر");
     } catch (error) {
       if (current !== feed) return;
@@ -286,17 +307,20 @@ function setupFeed({ $, api, cdnHost, toast }) {
   setMuted(true);
   start();
 
-  return () => {
-    observer.disconnect();
-    document.removeEventListener("visibilitychange", onVisibility);
-    removeEventListener("online", onOnline);
-    cards.forEach(card => card.setState("far"));
+  return {
+    showNew,
+    stop() {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      removeEventListener("online", onOnline);
+      cards.forEach(card => card.setState("far"));
+    }
   };
 }
 
 // ---------- الرفع ----------
 
-function setupUpload({ $, api, toast }) {
+function setupUpload({ $, api, toast, onPublished }) {
   const dialog = $("dialog");
   const input = $("file");
   const submit = $("submit");
@@ -315,8 +339,49 @@ function setupUpload({ $, api, toast }) {
     $("progress").hidden = true;
   }
 
+  /** حالة كل مقطع في آخر تحديث، لمعرفة ما صار جاهزاً. */
+  let mine = new Map();
+  let pending = [];
+  let checkedOld = false;
+
+  /** يعيد true ما دام بينها مقطع قيد المعالجة. */
   async function showMine() {
-    const items = await api.mine().catch(() => []);
+    const items = await api.mine().catch(() => null);
+    // انقطاع عابر: تبقى القائمة كما هي ويستمر الانتظار
+    if (!items) return pending.length > 0;
+    pending = pendingClips(items);
+    const published = items.some(({ id, status }) => status === "ready" && mine.get(id) === "processing");
+    const unchanged = items.length === mine.size && items.every(({ id, status }) => mine.get(id) === status);
+    mine = new Map(items.map(({ id, status }) => [id, status]));
+    if (published) onPublished();
+    if (!unchanged) renderMine(items);
+    return pending.length > 0;
+  }
+
+  const poller = createPoller(async () => {
+    // يكمل ما فات الـ Webhook. فشله لا يهم: القائمة تُقرأ بعده على أي حال
+    await Promise.allSettled(pending.map(({ id }) => api.checkStatus(id)));
+    return showMine();
+  });
+  async function refreshMine() {
+    // المقطع الذي أُغلقت صفحته أثناء المعالجة ولم يصل إشعاره يُفحص مرة عند العودة، مهما كان قديماً
+    if (!checkedOld) {
+      checkedOld = true;
+      const items = await api.mine().catch(() => []);
+      await Promise.allSettled(items.filter(({ status }) => status === "processing").map(({ id }) => api.checkStatus(id)));
+    }
+    if (await showMine() && !document.hidden) poller.start();
+    else poller.stop();
+  }
+  // الصفحة المخفية لا تسأل الخادم، وتُحدَّث فور العودة إليها
+  const onVisibility = () => {
+    if (document.hidden) poller.stop();
+    else if (pending.length) refreshMine();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  addEventListener("pagehide", poller.stop);
+
+  function renderMine(items) {
     $("mine").replaceChildren(...items.map(({ caption, status }) => {
       const row = document.createElement("li");
       const name = document.createElement("bdi");
@@ -331,7 +396,7 @@ function setupUpload({ $, api, toast }) {
     if (!await api.isSignedIn()) return toast(MESSAGES.not_authenticated);
     say("");
     dialog.showModal();
-    showMine();
+    refreshMine();
   });
   $("close").addEventListener("click", () => dialog.close());
   // Esc أثناء الرفع لا يخفي التقدّم
@@ -376,8 +441,8 @@ function setupUpload({ $, api, toast }) {
       });
       await upload.start();
       reset();
-      say("اكتمل الرفع. يظهر المقطع بعد المعالجة، ويمكنك إغلاق الصفحة");
-      showMine();
+      say("اكتمل الرفع. تتحدث الحالة أدناه تلقائياً حتى يُنشر المقطع، ويمكنك إغلاق الصفحة");
+      refreshMine();
     } catch (error) {
       console.error("mixcut upload:", error.code ?? error.message, error.status ?? "");
       say(uploadMessage(error));
@@ -389,4 +454,16 @@ function setupUpload({ $, api, toast }) {
       removeEventListener("beforeunload", warnBeforeLeaving);
     }
   });
+
+  // من "رفع فيديو من الهاتف" في الشاشة الرئيسية: تفتح النافذة مباشرة، مرة واحدة
+  if (location.hash === "#upload") {
+    history.replaceState(null, "", location.pathname + location.search);
+    $("open").click();
+  }
+
+  return () => {
+    poller.stop();
+    document.removeEventListener("visibilitychange", onVisibility);
+    removeEventListener("pagehide", poller.stop);
+  };
 }

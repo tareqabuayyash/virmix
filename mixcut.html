@@ -45,8 +45,8 @@
     <dialog class="mixcut-dialog" data-mixcut="dialog" aria-label="نشر مقطع">
       <form data-mixcut="form">
         <h2>نشر مقطع</h2>
-        <label>فيديو عمودي 9:16، من 15 إلى 30 ثانية، MP4 أو WebM
-          <input data-mixcut="file" type="file" accept="video/mp4,video/webm" />
+        <label>فيديو عمودي 9:16، من 15 إلى 30 ثانية، MP4 أو MOV أو WebM
+          <input data-mixcut="file" type="file" accept="video/mp4,video/quicktime,video/webm,.mov" />
         </label>
         <label>الوصف
           <textarea data-mixcut="captionInput" maxlength="300" rows="3" dir="auto"></textarea>
@@ -59,7 +59,7 @@
         </div>
       </form>
       <h3 data-mixcut="mineTitle" hidden>مقاطعي</h3>
-      <ul data-mixcut="mine"></ul>
+      <ul data-mixcut="mine" aria-live="polite"></ul>
     </dialog>
 
     <dialog class="mixcut-dialog" data-mixcut="reportDialog" aria-label="الإبلاغ عن المقطع">

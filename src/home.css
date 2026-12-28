@@ -62,6 +62,7 @@
 #feedView .media-add input{width:100%;height:44px;margin:0;border-radius:12px}
 #feedView .media-options{display:grid;gap:6px}
 #feedView .media-options label{margin-top:4px;color:var(--txt);font-weight:600}
+#feedView a.btn{text-decoration:none}
 #feedView .media-upload{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:1px solid var(--brand);border-radius:12px;background:var(--tint);color:var(--brand);font-size:14px;font-weight:700;line-height:1.5;text-decoration:none;transition:background .15s}
 #feedView .media-upload:hover{background:var(--card)}
 #feedView .media-upload small{display:block;color:var(--mut);font-size:12px;font-weight:500}

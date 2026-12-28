@@ -1,6 +1,6 @@
 // نقطة تشغيل Edge Function. كل المفاتيح من أسرار Supabase ولا يصل أي منها إلى المتصفح.
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
-import { createHandler, HttpError } from "./mixcut_sign_and_webhook.ts";
+import { createHandler, HttpError, readConfig } from "./mixcut_sign_and_webhook.ts";
 
 const env = (name: string) => {
   const value = Deno.env.get(name);
@@ -24,12 +24,7 @@ async function rpc(name: string, args: Record<string, unknown>) {
 }
 
 Deno.serve(createHandler({
-  config: {
-    libraryId: env("BUNNY_LIBRARY_ID"),
-    apiKey: env("BUNNY_API_KEY"),
-    webhookSecret: env("BUNNY_READ_ONLY_API_KEY"),
-    allowedOrigins: env("MIXCUT_ALLOWED_ORIGINS").split(",").map((origin) => origin.trim())
-  },
+  config: readConfig((name) => Deno.env.get(name)),
   async getUserId(token) {
     const { data, error } = await admin.auth.getUser(token);
     return error ? null : data.user.id;
@@ -38,10 +33,18 @@ Deno.serve(createHandler({
     reserveUpload: (userId, key, caption, durationSec) => rpc("mixcut_reserve_upload", {
       p_user_id: userId, p_idempotency_key: key, p_caption: caption, p_duration_sec: durationSec
     }),
-    attachVideo: (id, videoRef) => rpc("mixcut_attach_video", { p_id: id, p_video_ref: videoRef }),
+    setVideo: (id, videoRef) => rpc("mixcut_set_video", { p_id: id, p_video_ref: videoRef }),
+    async findProcessing(userId, id) {
+      const { data, error } = await admin.from("mixcuts").select("video_ref")
+        .eq("id", id).eq("user_id", userId).eq("status", "processing")
+        .abortSignal(AbortSignal.timeout(8000)).maybeSingle();
+      if (!error) return data?.video_ref ?? null;
+      console.error("mixcut: database findProcessing", error.code);
+      throw new HttpError(503, "database_error");
+    },
     applyWebhook: (event) => rpc("mixcut_apply_webhook", {
-      p_event_id: event.eventId, p_provider: "bunny", p_video_ref: event.videoRef, p_status: event.status,
-      p_duration_sec: event.durationSec ?? null, p_rendition: event.rendition ?? null
+      p_event_id: event.eventId, p_provider: "cloudflare", p_video_ref: event.videoRef, p_status: event.status,
+      p_duration_sec: event.durationSec ?? null
     })
   },
   fetch
