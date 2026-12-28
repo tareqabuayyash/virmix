@@ -31,15 +31,28 @@ export function readVideo(file) {
   });
 }
 
+/** crypto.randomUUID غير متاحة عند فتح الموقع عبر http://، وgetRandomValues متاحة دائماً. */
+export function newKey(source = crypto) {
+  if (typeof source.randomUUID === "function") return source.randomUUID();
+  const bytes = source.getRandomValues(new Uint8Array(16));
+  // بتّات الإصدار 4 كما يتحقق منها الخادم والقاعدة
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+}
+
 /**
  * رفع واحد يمكن إعادة محاولته. المفتاح ثابت طوال حياته، فإعادة المحاولة تكمل الفيديو نفسه
  * من حيث توقف ولا تنشئ سجلاً ثانياً.
  */
 export function createUpload({ file, durationSec, caption, api, onProgress }) {
-  const idempotencyKey = crypto.randomUUID();
+  let idempotencyKey = null;
   let resumeUrl = null;
 
   async function attempt() {
+    // داخل الوعد لا عند الإنشاء: أي فشل في التهيئة يصل إلى catch لدى المستدعي، فلا تتجمّد النافذة
+    idempotencyKey ??= newKey();
     const intent = await api.uploadIntent({
       idempotencyKey, caption, durationSec, sizeBytes: file.size, type: fileType(file)
     });

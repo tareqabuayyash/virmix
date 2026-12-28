@@ -5,7 +5,9 @@ import { readMixcutConfig } from "../src/lib/config.js";
 import {
   backoffMs, checkFile, checkVideo, createFeed, createLike, mixcutError, sharedId, shareUrl, windowState, withRetry
 } from "../src/mixcut/core.js";
+import { uploadMessage } from "../src/mixcut/mixcut.js";
 import { playback } from "../src/mixcut/providers.js";
+import { createUpload, newKey } from "../src/mixcut/upload.js";
 
 const noSleep = { sleep: async () => {} };
 
@@ -136,4 +138,29 @@ it("كل عنصر تطلبه نافذتا الإبلاغ والحظر موجود
   const code = readFileSync("src/mixcut/moderation.js", "utf8") + readFileSync("src/mixcut/mixcut.js", "utf8");
   for (const [, name] of code.matchAll(/\$\("(\w+)"\)/g)) expect(html).toContain(`data-mixcut="${name}"`);
   for (const part of ["report", "block"]) expect(html).toContain(`data-part="${part}"`);
+});
+
+it("مفتاح الرفع صالح دون crypto.randomUUID، كما في موقع مفتوح عبر http", () => {
+  const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const insecure = { getRandomValues: (bytes) => crypto.getRandomValues(bytes) };
+  const keys = Array.from({ length: 50 }, () => newKey(insecure));
+  for (const key of [...keys, newKey()]) expect(key).toMatch(V4);
+  expect(new Set(keys).size).toBe(50);
+});
+
+it("فشل بدء الرفع يصل كخطأ وعد، وإعادة المحاولة تستخدم المفتاح نفسه", async () => {
+  const uploadIntent = vi.fn(async () => { throw mixcutError("internal", 503); });
+  const upload = createUpload({ file: { name: "a.mp4", type: "video/mp4", size: 5 }, durationSec: 20, caption: "", api: { uploadIntent } });
+  await expect(upload.start()).rejects.toMatchObject({ status: 503 });
+  await expect(upload.start()).rejects.toMatchObject({ status: 503 });
+  const keys = uploadIntent.mock.calls.map(([body]) => body.idempotencyKey);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[0]).toBe(keys[1]);
+});
+
+it("رسالة فشل الرفع تصف السبب", () => {
+  const texts = [["upload_failed", 0], ["x", 404], ["x", 503], ["x", 0], ["x", 400], ["rate_limited", 429]]
+    .map(([code, status]) => uploadMessage(mixcutError(code, status), true));
+  expect(new Set(texts).size).toBe(texts.length);
+  expect(uploadMessage(mixcutError("x"), false)).toContain("لا يوجد اتصال");
 });

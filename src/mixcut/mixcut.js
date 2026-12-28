@@ -21,10 +21,42 @@ const MESSAGES = {
 const messageOf = (error) => MESSAGES[error.code ?? error]
   ?? (navigator.onLine ? "حدث خطأ. حاول مرة أخرى" : "لا يوجد اتصال بالإنترنت");
 
+/** رسالة محددة لفشل الرفع، بدل "حدث خطأ" العامة. */
+export function uploadMessage(error, online = navigator.onLine) {
+  if (MESSAGES[error.code]) return MESSAGES[error.code];
+  if (!online) return "لا يوجد اتصال بالإنترنت. عُد إلى الشبكة ثم اضغط إعادة المحاولة";
+  if (error.code === "upload_failed") return "انقطع رفع الفيديو. اضغط إعادة المحاولة لإكماله";
+  if (error.status === 404) return "خدمة رفع الفيديو غير متاحة بعد";
+  if (error.status >= 500) return "خدمة رفع الفيديو متوقفة مؤقتاً. حاول بعد قليل";
+  if (!error.status) return "تعذّر الوصول إلى خدمة رفع الفيديو. حاول بعد قليل";
+  return "تعذّر رفع الفيديو. حاول مرة أخرى";
+}
+
+const UNAVAILABLE = "مقاطع MixCut غير مفعّلة على الموقع حالياً، فلا يمكن مشاهدة الفيديو أو رفعه الآن";
+
+/** دون MIXCUT_CDN_HOST: يبقى زر النشر ظاهراً ويشرح السبب، بدل اختفائه أو عدم استجابته. */
+export function showUnavailable(root) {
+  const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
+  console.warn("MixCut is off: MIXCUT_CDN_HOST or the Supabase settings were empty when the site was built.");
+  $("sound").hidden = true;
+  $("notice").hidden = false;
+  $("noticeText").textContent = UNAVAILABLE;
+  let timer;
+  $("open").addEventListener("click", () => {
+    $("toast").textContent = "رفع الفيديو غير مفعّل حالياً";
+    clearTimeout(timer);
+    timer = setTimeout(() => { $("toast").textContent = ""; }, 3500);
+  });
+}
+
 const STATUS = { processing: "قيد المعالجة", ready: "منشور", failed: "تعذّر نشره", removed: "أزاله فريق VirMix" };
 
 /** @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string }} options */
 export function initMixCut({ client, root, cdnHost }) {
+  if (!cdnHost) {
+    showUnavailable(root);
+    return () => {};
+  }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
   const stopPlayer = setupFeed({ $, api, cdnHost, toast });
@@ -337,17 +369,18 @@ function setupUpload({ $, api, toast }) {
     $("progress").hidden = false;
     addEventListener("beforeunload", warnBeforeLeaving);
     say("جارٍ الرفع… أبقِ الصفحة مفتوحة");
-    upload ??= createUpload({
-      ...selected, caption: $("captionInput").value.trim(), api,
-      onProgress: (ratio) => { $("progress").value = ratio; }
-    });
     try {
+      upload ??= createUpload({
+        ...selected, caption: $("captionInput").value.trim(), api,
+        onProgress: (ratio) => { $("progress").value = ratio; }
+      });
       await upload.start();
       reset();
       say("اكتمل الرفع. يظهر المقطع بعد المعالجة، ويمكنك إغلاق الصفحة");
       showMine();
     } catch (error) {
-      say(messageOf(error));
+      console.error("mixcut upload:", error.code ?? error.message, error.status ?? "");
+      say(uploadMessage(error));
       submit.disabled = false;
       submit.textContent = "إعادة المحاولة";
     } finally {
