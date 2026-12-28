@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
-import { createHandler, HttpError, type Database } from "../supabase/functions/mixcut/mixcut_sign_and_webhook";
+import { createHandler, HttpError, parseOrigins, readConfig, type Database } from "../supabase/functions/mixcut/mixcut_sign_and_webhook";
 
 // قيم وهمية للاختبار فقط
 const config = { libraryId: "133", apiKey: "mock-api", webhookSecret: "mock-read-only", allowedOrigins: ["https://virmix.app"] };
@@ -17,6 +17,7 @@ beforeEach(() => {
   db = {
     reserveUpload: vi.fn(async () => ({ id: "mixcut-1", video_ref: null })),
     attachVideo: vi.fn(async (_id: string, ref: string) => ref),
+    findProcessing: vi.fn(async (user: string) => (user === "user-1" ? GUID : null)),
     applyWebhook: vi.fn(async () => "applied")
   };
   provider = vi.fn(async (_url: string, init: RequestInit) => Response.json(init.method === "POST"
@@ -67,7 +68,7 @@ it("الطلب المتزامن الخاسر يستخدم الفيديو الف�
 });
 
 it.each([
-  ["مدة", { durationSec: 40 }], ["صيغة", { type: "video/quicktime" }], ["حجم", { sizeBytes: 1e9 }],
+  ["مدة", { durationSec: 40 }], ["صيغة", { type: "video/x-msvideo" }], ["حجم", { sizeBytes: 1e9 }],
   ["مفتاح", { idempotencyKey: "x" }], ["وصف", { caption: "أ".repeat(301) }]
 ])("يرفض %s خاطئة قبل أي أثر", async (_label, change) => {
   expect((await askIntent({ ...intent, ...change })).status).toBe(400);
@@ -149,4 +150,51 @@ it("CORS للنطاقات المسموحة فقط", async () => {
   const options = (origin: string) => handler(new Request("https://x/mixcut/upload-intent", { method: "OPTIONS", headers: { origin } }));
   expect((await options("https://virmix.app")).headers.get("access-control-allow-origin")).toBe("https://virmix.app");
   expect((await options("https://evil.example")).headers.get("access-control-allow-origin")).toBeNull();
+});
+
+const askStatus = (mixcutId: unknown = KEY, token = "good") =>
+  post("status", JSON.stringify({ mixcutId }), { authorization: `Bearer ${token}`, origin: "https://virmix.app" });
+const encoded = { status: 4, length: 20, hasMP4Fallback: true, availableResolutions: "360p,720p" };
+
+it("فحص الحالة ينشر المقطع دون Webhook، وبالفحوص نفسها", async () => {
+  provider.mockResolvedValueOnce(Response.json({ ...encoded, status: 3 }));
+  expect(await (await askStatus()).json()).toEqual({ result: "processing" });
+  expect(db.applyWebhook).not.toHaveBeenCalled();
+
+  provider.mockResolvedValueOnce(Response.json(encoded));
+  const response = await askStatus();
+  expect(response.headers.get("access-control-allow-origin")).toBe("https://virmix.app");
+  expect(db.applyWebhook).toHaveBeenLastCalledWith({ eventId: `check:${GUID}`, videoRef: GUID, status: "ready", durationSec: 20, rendition: 720 });
+
+  for (const change of [{ length: 300 }, { status: 5 }]) {
+    provider.mockResolvedValueOnce(Response.json({ ...encoded, ...change }));
+    await askStatus();
+    expect(db.applyWebhook).toHaveBeenLastCalledWith(expect.objectContaining({ status: "failed" }));
+  }
+  provider.mockResolvedValueOnce(Response.json({ ...encoded, hasMP4Fallback: false }));
+  expect((await askStatus()).status).toBe(503);
+});
+
+it("فحص الحالة لصاحب المقطع وحده، ولمقطع قيد المعالجة", async () => {
+  expect((await askStatus(KEY, "bad")).status).toBe(401);
+  expect((await askStatus("x")).status).toBe(400);
+  expect(db.findProcessing).not.toHaveBeenCalled();
+  db.findProcessing.mockResolvedValue(null);
+  expect(await (await askStatus()).json()).toEqual({ result: "ignored" });
+  expect(db.findProcessing).toHaveBeenCalledWith("user-1", KEY);
+  expect(provider).not.toHaveBeenCalled();
+});
+
+it("النطاقات تُطبَّع كما يرسلها المتصفح، وغير الصالح يُهمل", () => {
+  expect(parseOrigins('"https://virmix.app/", http://VIRMIX.app ,x')).toEqual(["https://virmix.app", "http://virmix.app"]);
+});
+
+it("سر ناقص: رد واضح مع CORS بدل دالة لا تعمل، ولا يُعاد اسمه للمتصفح", async () => {
+  const missing = readConfig((name) => ({ BUNNY_LIBRARY_ID: "133", BUNNY_API_KEY: "k" })[name]);
+  expect(missing.missing).toEqual(["BUNNY_READ_ONLY_API_KEY"]);
+  expect(missing.allowedOrigins).toEqual(["https://virmix.app", "http://virmix.app"]);
+  const broken = createHandler({ config: missing, db: db as unknown as Database, fetch, getUserId: async () => "user-1" });
+  const response = await broken(new Request("https://x/mixcut/upload-intent", { method: "POST", body: "{}", headers: { origin: "https://virmix.app" } }));
+  expect([response.status, response.headers.get("access-control-allow-origin")]).toEqual([503, "https://virmix.app"]);
+  expect(await response.json()).toEqual({ error: "not_configured" });
 });

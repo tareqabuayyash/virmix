@@ -33,6 +33,8 @@ let account = null;
 /** بوابة إكمال الحساب مغلقة ما دامت true: لا تظهر الخلاصة ولا أي صفحة أخرى. */
 let gated = false;
 
+const mixcutReady = Boolean(readMixcutConfig(import.meta.env));
+
 const loadPosts = () => {
   try {
     const raw = localStorage.getItem(DB_KEY);
@@ -105,12 +107,19 @@ function renderFeed() {
     return tabOk && qOk;
   });
 
+  // تبويب MixCut يعرض منشورات هذا الجهاز، والمقاطع المرفوعة لها صفحتها
+  const clips = mixcutReady && activeTab === "ريلز" ? `
+    <div class="card later-card">
+      <div><strong>مقاطع MixCut</strong><p class="muted">شاهد مقاطع المجتمع أو انشر مقطعك</p></div>
+      <a class="btn sm" href="./mixcut.html">فتح المقاطع</a>
+    </div>` : "";
+
   if (!list.length) {
-    feed.innerHTML = `<div class="card muted" style="text-align:center;padding:28px">لا توجد عناصر مطابقة حالياً.</div>`;
+    feed.innerHTML = clips + `<div class="card muted" style="text-align:center;padding:28px">لا توجد عناصر مطابقة حالياً.</div>`;
     return;
   }
 
-  feed.innerHTML = list.map(p => {
+  feed.innerHTML = clips + list.map(p => {
     const commentsHtml = (p.comments || []).map(c =>
       `<div class="c-item"><strong>${esc(c.author)}:</strong> ${esc(c.text)}</div>`
     ).join("");
@@ -675,8 +684,6 @@ if (readConfig(import.meta.env)) {
 }
 renderFeed();
 
-const mixcutReady = Boolean(readMixcutConfig(import.meta.env));
-document.getElementById("mixcutLink").hidden = !mixcutReady;
 if (!mixcutReady) {
   // رابط بلا href لا يُضغط ولا يُركَّز، فلا يصل المستخدم إلى صفحة رفع لا تعمل
   const upload = document.getElementById("mediaUpload");

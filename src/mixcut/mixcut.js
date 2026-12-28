@@ -1,13 +1,13 @@
 import { createApi } from "./api.js";
 import {
-  checkFile, checkVideo, createFeed, createLike, createPoller, isPending, LIMITS, sharedId, shareUrl, windowState
+  checkFile, checkVideo, createFeed, createLike, createPoller, LIMITS, pendingClips, sharedId, shareUrl, windowState
 } from "./core.js";
 import { setupModeration } from "./moderation.js";
 import { playback } from "./providers.js";
 import { createUpload, readVideo } from "./upload.js";
 
 const MESSAGES = {
-  invalid_type: "الصيغ المقبولة: MP4 أو WebM",
+  invalid_type: "الصيغ المقبولة: MP4 أو MOV أو WebM",
   invalid_size: "حجم الملف يجب ألا يتجاوز 100 ميغابايت",
   invalid_duration: `مدة المقطع يجب أن تكون بين ${LIMITS.minSec} و${LIMITS.maxSec} ثانية`,
   invalid_ratio: "المقطع يجب أن يكون عمودياً بنسبة 9:16",
@@ -16,6 +16,7 @@ const MESSAGES = {
   session_expired: "انتهت جلستك. سجّل الدخول من جديد",
   rate_limited: "وصلت إلى الحد المسموح. حاول لاحقاً",
   upload_already_finished: "اكتمل رفع هذا المقطع سابقاً",
+  not_configured: "رفع الفيديو لم يكتمل إعداده على الخادم بعد. حاول لاحقاً",
   mixcut_not_found: "هذا المقطع لم يعد متاحاً",
   own_content: "لا يمكنك الإبلاغ عن مقطعك",
   invalid_user: "لا يمكنك حظر نفسك"
@@ -332,23 +333,27 @@ function setupUpload({ $, api, toast, onPublished }) {
 
   /** حالة كل مقطع في آخر تحديث، لمعرفة ما صار جاهزاً. */
   let mine = new Map();
-  let pending = false;
+  let pending = [];
 
   /** يعيد true ما دام بينها مقطع قيد المعالجة. */
   async function showMine() {
     const items = await api.mine().catch(() => null);
     // انقطاع عابر: تبقى القائمة كما هي ويستمر الانتظار
-    if (!items) return pending;
-    pending = isPending(items);
+    if (!items) return pending.length > 0;
+    pending = pendingClips(items);
     const published = items.some(({ id, status }) => status === "ready" && mine.get(id) === "processing");
     const unchanged = items.length === mine.size && items.every(({ id, status }) => mine.get(id) === status);
     mine = new Map(items.map(({ id, status }) => [id, status]));
     if (published) onPublished();
     if (!unchanged) renderMine(items);
-    return pending;
+    return pending.length > 0;
   }
 
-  const poller = createPoller(showMine);
+  const poller = createPoller(async () => {
+    // يكمل ما فات الـ Webhook. فشله لا يهم: القائمة تُقرأ بعده على أي حال
+    await Promise.allSettled(pending.map(({ id }) => api.checkStatus(id)));
+    return showMine();
+  });
   async function refreshMine() {
     if (await showMine() && !document.hidden) poller.start();
     else poller.stop();
@@ -356,7 +361,7 @@ function setupUpload({ $, api, toast, onPublished }) {
   // الصفحة المخفية لا تسأل الخادم، وتُحدَّث فور العودة إليها
   const onVisibility = () => {
     if (document.hidden) poller.stop();
-    else if (pending) refreshMine();
+    else if (pending.length) refreshMine();
   };
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", poller.stop);
@@ -434,6 +439,12 @@ function setupUpload({ $, api, toast, onPublished }) {
       removeEventListener("beforeunload", warnBeforeLeaving);
     }
   });
+
+  // من "رفع فيديو من الهاتف" في الشاشة الرئيسية: تفتح النافذة مباشرة، مرة واحدة
+  if (location.hash === "#upload") {
+    history.replaceState(null, "", location.pathname + location.search);
+    $("open").click();
+  }
 
   return () => {
     poller.stop();

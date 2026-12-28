@@ -1,4 +1,4 @@
-// الطبقة الخلفية لـ MixCut: توقيع الرفع واستقبال Webhook. فيديو مسجَّل فقط، لا بث مباشر.
+// الطبقة الخلفية لـ MixCut: توقيع الرفع، واستقبال Webhook، وفحص حالة مقطع يطلبه صاحبه. فيديو مسجَّل فقط، لا بث مباشر.
 // كل الاعتماديات تُحقن من index.ts، فلا مفاتيح هنا ويمكن اختبار الملف دون شبكة.
 
 const TUS_ENDPOINT = "https://video.bunnycdn.com/tusupload";
@@ -9,7 +9,9 @@ const MAX_BODY_BYTES = 8 * 1024;
 export const LIMITS = { minSec: 15, maxSec: 30, maxBytes: 100 * 1024 * 1024, maxHeight: 720, caption: 300 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const TYPES = ["video/mp4", "video/webm"];
+const TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+// ليست بديلاً عن الدخول: كل طلب من المتصفح يحمل رمز جلسة. http مشمول لأن النطاق ما زال يُفتح به
+const DEFAULT_ORIGINS = "https://virmix.app,http://virmix.app";
 
 export type Config = {
   libraryId: string;
@@ -18,13 +20,41 @@ export type Config = {
   /** Read-Only API key للمكتبة نفسها: يوقّع به Bunny الـ Webhooks. */
   webhookSecret: string;
   allowedOrigins: string[];
+  /** أسماء الأسرار الناقصة، لا قيمها. */
+  missing?: string[];
 };
+
+/** "https://virmix.app/" أو القيمة بين علامتي اقتباس تصبح https://virmix.app، كما يرسلها المتصفح. */
+export function parseOrigins(text: string): string[] {
+  return text.split(",").flatMap((item) => {
+    try { return [new URL(item.replace(/["'\s]/g, "")).origin]; } catch { return []; }
+  });
+}
+
+/** السر الناقص لا يوقف الدالة عند الإقلاع: ردّها دون ترويسات CORS يظهر في المتصفح كخطأ CORS مضلل. */
+export function readConfig(env: (name: string) => string | undefined): Config {
+  const missing: string[] = [];
+  const need = (name: string) => {
+    const value = env(name)?.trim();
+    if (!value) missing.push(name);
+    return value ?? "";
+  };
+  return {
+    libraryId: need("BUNNY_LIBRARY_ID"),
+    apiKey: need("BUNNY_API_KEY"),
+    webhookSecret: need("BUNNY_READ_ONLY_API_KEY"),
+    allowedOrigins: parseOrigins(env("MIXCUT_ALLOWED_ORIGINS")?.trim() || DEFAULT_ORIGINS),
+    missing
+  };
+}
 
 export type Upload = { id: string; video_ref: string | null };
 
 export interface Database {
   reserveUpload(userId: string, key: string, caption: string, durationSec: number): Promise<Upload>;
   attachVideo(id: string, videoRef: string): Promise<string>;
+  /** مرجع الفيديو إن كان المقطع لهذا المستخدم وما زال قيد المعالجة، وإلا null. */
+  findProcessing(userId: string, id: string): Promise<string | null>;
   applyWebhook(event: {
     eventId: string; videoRef: string; status: "ready" | "failed" | "deleted";
     durationSec?: number; rendition?: number;
@@ -54,8 +84,13 @@ export function createHandler(deps: Dependencies) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     try {
       if (request.method !== "POST") throw new HttpError(405, "method_not_allowed");
+      if (deps.config.missing?.length) {
+        console.error("mixcut: missing secrets", deps.config.missing.join(", "));
+        throw new HttpError(503, "not_configured");
+      }
       const route = new URL(request.url).pathname.split("/").pop();
       if (route === "upload-intent") return json(await uploadIntent(request, deps), 200, cors);
+      if (route === "status") return json(await checkStatus(request, deps), 200, cors);
       if (route === "webhook") return json(await webhook(request, deps), 200, {});
       throw new HttpError(404, "not_found");
     } catch (error) {
@@ -67,13 +102,17 @@ export function createHandler(deps: Dependencies) {
   };
 }
 
-// ---------- توقيع الرفع ----------
-
-async function uploadIntent(request: Request, deps: Dependencies) {
+async function requireUser(request: Request, deps: Dependencies): Promise<string> {
   const token = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
   const userId = token ? await deps.getUserId(token) : null;
   if (!userId) throw new HttpError(401, "not_authenticated");
+  return userId;
+}
 
+// ---------- توقيع الرفع ----------
+
+async function uploadIntent(request: Request, deps: Dependencies) {
+  const userId = await requireUser(request, deps);
   const input = parseObject(await readBody(request));
   const { idempotencyKey, caption = "", durationSec, sizeBytes, type } = input;
   if (typeof idempotencyKey !== "string" || !UUID.test(idempotencyKey)) throw new HttpError(400, "invalid_idempotency_key");
@@ -127,8 +166,8 @@ const RESOLUTION_FINISHED = 4;
 const FAILED = 5;
 const UPLOAD_FAILED = 8;
 const DELETED = 32;
-/** حقل status في بيانات الفيديو، وترقيمه يختلف عن ترقيم الإشعارات. ملفات MP4 لا تُطلب قبله. */
-const VIDEO_ENCODED = 4;
+/** قيم status في بيانات الفيديو، وترقيمها يختلف عن ترقيم الإشعارات. ملفات MP4 لا تُطلب قبل ENCODED. */
+const VIDEO = { ENCODED: 4, ERROR: 5 };
 
 async function webhook(request: Request, deps: Dependencies) {
   const raw = await readBody(request);
@@ -141,23 +180,45 @@ async function webhook(request: Request, deps: Dependencies) {
   if (typeof videoRef !== "string" || !UUID.test(videoRef)) throw new HttpError(400, "invalid_video");
 
   const eventId = `bunny:${typeof event.EventId === "string" ? event.EventId : `${videoRef}:${status}`}`;
-  const apply = async (change: Omit<Parameters<Database["applyWebhook"]>[0], "eventId" | "videoRef">) =>
-    ({ result: await deps.db.applyWebhook({ eventId, videoRef, ...change }) });
+  const apply = async (outcome: "failed" | "deleted") =>
+    ({ result: await deps.db.applyWebhook({ eventId, videoRef, status: outcome }) });
 
-  if (status === FAILED || status === UPLOAD_FAILED) return apply({ status: "failed" });
-  if (status === DELETED) return apply({ status: "deleted" });
+  if (status === FAILED || status === UPLOAD_FAILED) return apply("failed");
+  if (status === DELETED) return apply("deleted");
   if (status !== FINISHED && status !== RESOLUTION_FINISHED) return { result: "ignored" };
 
   const video = await bunny(deps, "GET", `/videos/${videoRef}`);
-  // اكتمال دقة واحدة لا يكفي وحده: يُقبل إن انتهى ترميز الفيديو كله، وإلا يُنتظر الإشعار التالي.
-  // التوقيع والمدة والدقة تُفحص للإشعارين معاً، وأول ما يصل منهما ينشر المقطع
-  if (status === RESOLUTION_FINISHED && (video.status !== VIDEO_ENCODED || !bestRendition(video))) return { result: "ignored" };
+  // اكتمال دقة واحدة لا يكفي وحده: يُقبل إن انتهى ترميز الفيديو كله، وإلا يُنتظر الإشعار التالي
+  if (status === RESOLUTION_FINISHED && (video.status !== VIDEO.ENCODED || !bestRendition(video))) return { result: "ignored" };
+  return finish(video, videoRef, eventId, deps);
+}
+
+// ---------- فحص الحالة بطلب صاحب المقطع ----------
+// احتياط للـ Webhook: إشعار لم يصل أو رُفض لا يترك المقطع معلّقاً ما دامت صفحة صاحبه مفتوحة.
+// الجاهزية يقررها Bunny والفحوص نفسها، لا ما يرسله المتصفح.
+
+async function checkStatus(request: Request, deps: Dependencies) {
+  const userId = await requireUser(request, deps);
+  const { mixcutId } = parseObject(await readBody(request));
+  if (typeof mixcutId !== "string" || !UUID.test(mixcutId)) throw new HttpError(400, "invalid_mixcut");
+
+  const videoRef = await deps.db.findProcessing(userId, mixcutId);
+  if (!videoRef) return { result: "ignored" };
+  const video = await bunny(deps, "GET", `/videos/${videoRef}`);
+  const eventId = `check:${videoRef}`;
+  if (video.status === VIDEO.ERROR) return { result: await deps.db.applyWebhook({ eventId, videoRef, status: "failed" }) };
+  if (video.status !== VIDEO.ENCODED) return { result: "processing" };
+  return finish(video, videoRef, eventId, deps);
+}
+
+/** الحكم النهائي على فيديو اكتمل ترميزه: جاهز، أو مرفوض المدة. مشترك بين الـ Webhook وفحص الحالة. */
+async function finish(video: Record<string, unknown>, videoRef: string, eventId: string, deps: Dependencies) {
   const durationSec = Math.round(Number(video.length));
   // المدة التي أرسلها المتصفح لا يُوثق بها. ثانية سماح لتقريب المزوّد
   if (!(durationSec >= LIMITS.minSec - 1 && durationSec <= LIMITS.maxSec + 1)) {
-    const outcome = await apply({ status: "failed" });
-    if (outcome.result === "applied") await bunny(deps, "DELETE", `/videos/${videoRef}`).catch(() => {});
-    return outcome;
+    const result = await deps.db.applyWebhook({ eventId, videoRef, status: "failed" });
+    if (result === "applied") await bunny(deps, "DELETE", `/videos/${videoRef}`).catch(() => {});
+    return { result };
   }
   const rendition = bestRendition(video);
   if (!rendition) {
@@ -165,7 +226,7 @@ async function webhook(request: Request, deps: Dependencies) {
     console.error("mixcut: no MP4 rendition. Enable MP4 Fallback in the Bunny library.");
     throw new HttpError(503, "mp4_fallback_disabled");
   }
-  return apply({ status: "ready", durationSec, rendition });
+  return { result: await deps.db.applyWebhook({ eventId, videoRef, status: "ready", durationSec, rendition }) };
 }
 
 function bestRendition(video: Record<string, unknown>): number | null {

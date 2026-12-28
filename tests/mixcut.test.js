@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { createApi } from "../src/mixcut/api.js";
 import { readMixcutConfig } from "../src/lib/config.js";
 import {
-  backoffMs, checkFile, checkVideo, createFeed, createLike, createPoller, isPending, mixcutError, sharedId, shareUrl, windowState, withRetry
+  backoffMs, checkFile, checkVideo, createFeed, createLike, createPoller, mixcutError, pendingClips, sharedId, shareUrl, windowState, withRetry
 } from "../src/mixcut/core.js";
 import { uploadMessage } from "../src/mixcut/mixcut.js";
 import { playback } from "../src/mixcut/providers.js";
@@ -15,7 +15,9 @@ it.each([
   [{ name: "a.mp4", type: "video/mp4", size: 10 }, null],
   [{ name: "a.WEBM", type: "", size: 10 }, null],
   [{ name: "a.webm", type: "video/webm;codecs=vp9", size: 10 }, null],
-  [{ name: "a.mov", type: "video/quicktime", size: 10 }, "invalid_type"],
+  [{ name: "a.mov", type: "video/quicktime", size: 10 }, null],
+  [{ name: "a.MOV", type: "", size: 10 }, null],
+  [{ name: "a.avi", type: "video/x-msvideo", size: 10 }, "invalid_type"],
   [{ name: "a.mp4", type: "video/mp4", size: 0 }, "invalid_size"],
   [{ name: "a.mp4", type: "video/mp4", size: 101 * 1024 * 1024 }, "invalid_size"]
 ])("checkFile: %j", (file, expected) => expect(checkFile(file)).toBe(expected));
@@ -168,10 +170,10 @@ it("رسالة فشل الرفع تصف السبب", () => {
 it("ينتظر المقطع قيد المعالجة وحده، ولا ينتظر رفعاً عالقاً إلى الأبد", () => {
   const now = Date.parse("2026-12-28T12:00:00Z");
   const item = (status, minutesAgo) => ({ status, created_at: new Date(now - minutesAgo * 60000).toISOString() });
-  expect(isPending([item("ready", 1), item("processing", 2)], now)).toBe(true);
-  expect(isPending([item("ready", 1), item("failed", 1), item("removed", 1)], now)).toBe(false);
-  expect(isPending([item("processing", 31)], now)).toBe(false);
-  expect(isPending([], now)).toBe(false);
+  const statuses = (items) => pendingClips(items, now).map(({ status }) => status);
+  expect(statuses([item("ready", 1), item("processing", 2)])).toEqual(["processing"]);
+  expect(statuses([item("ready", 1), item("failed", 1), item("removed", 1)])).toEqual([]);
+  expect(statuses([item("processing", 31)])).toEqual([]);
 });
 
 it("التحديث الدوري كل 5 ثوانٍ، ويتوقف وحده أو بالطلب، دون طلبات متداخلة", async () => {

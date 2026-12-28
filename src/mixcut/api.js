@@ -38,6 +38,8 @@ export function createApi(client) {
     // آمنتان للتكرار: قاعدة البيانات تتجاهل البلاغ والحظر المكررين
     report: (id, reason) => rpc("report_mixcut", { p_mixcut_id: id, p_reason: reason }),
     block: (id) => rpc("block_mixcut_creator", { p_mixcut_id: id }),
+    /** يسأل الدالة عن مقطع قيد المعالجة. دون إعادة محاولة أو تجديد جلسة، فالتحديث الدوري يعيدها. */
+    checkStatus: (id) => once(() => client.functions.invoke("mixcut/status", { body: { mixcutId: id }, timeout: TIMEOUT_MS })),
     uploadIntent: (body) => call(() => client.functions.invoke("mixcut/upload-intent", { body, timeout: TIMEOUT_MS * 2 }))
   };
 }

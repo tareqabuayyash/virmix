@@ -1,13 +1,14 @@
 // منطق MixCut المستقل عن الصفحة والشبكة.
 export const LIMITS = { minSec: 15, maxSec: 30, maxBytes: 100 * 1024 * 1024, caption: 300 };
-const TYPES = ["video/mp4", "video/webm"];
+// MOV هو تنسيق كاميرا الآيفون
+const TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 
 export const mixcutError = (code, status = 0) => Object.assign(new Error(code), { code, status });
 
 /** بعض المتصفحات تترك النوع فارغاً، فيُستنتج من الامتداد. */
 export function fileType(file) {
   if (file.type) return file.type.split(";")[0];
-  return { mp4: "video/mp4", webm: "video/webm" }[file.name.split(".").pop().toLowerCase()] ?? "";
+  return { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" }[file.name.split(".").pop().toLowerCase()] ?? "";
 }
 
 export function checkFile(file) {
@@ -112,9 +113,9 @@ export function createLike({ liked, count }, send, onChange) {
 // رفع عالق منذ أكثر من ذلك لن يكتمل بالانتظار، فلا يستمر السؤال عنه
 const POLL_WINDOW_MS = 30 * 60 * 1000;
 
-/** هل بين المقاطع ما يستحق انتظار اكتماله؟ */
-export const isPending = (items, now = Date.now()) =>
-  items.some(({ status, created_at: at }) => status === "processing" && now - Date.parse(at) < POLL_WINDOW_MS);
+/** المقاطع التي تستحق انتظار اكتمالها. */
+export const pendingClips = (items, now = Date.now()) =>
+  items.filter(({ status, created_at: at }) => status === "processing" && now - Date.parse(at) < POLL_WINDOW_MS);
 
 /** يكرر task ما دامت تعيد true. الطلب التالي يبدأ بعد انتهاء السابق، فلا تتراكم الطلبات على شبكة بطيئة. */
 export function createPoller(task, delayMs = 5000) {
