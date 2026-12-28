@@ -54,12 +54,20 @@
 #feedView .composer textarea::placeholder{color:var(--mut);opacity:1;font-size:14px;white-space:nowrap}
 /* أيقونة فقط: النص يبقى لقارئ الشاشة، ويظهر تلميحاً عند الوقوف */
 #feedView .media-add{position:relative;margin:0;border:0}
-#feedView .media-add summary{justify-content:center;width:44px;height:44px;padding:0;border-radius:12px;font-size:0;transition:background .15s}
+#feedView .media-add summary{justify-content:center;gap:0;width:44px;height:44px;padding:0;border-radius:12px;font-size:0;transition:background .15s}
 #feedView .media-add summary:hover,#feedView .media-add[open] summary{background:var(--tint)}
 #feedView .media-add .nav-icon{width:24px;height:24px;color:var(--brand)}
 #feedView .media-add[open]{grid-column:1/-1;padding:0 52px 0 0}
 #feedView .media-add[open] summary{position:absolute;inset-inline-start:0;top:0}
 #feedView .media-add input{width:100%;height:44px;margin:0;border-radius:12px}
+#feedView .media-options{display:grid;gap:6px}
+#feedView .media-options label{margin-top:4px;color:var(--txt);font-weight:600}
+#feedView .media-upload{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:1px solid var(--brand);border-radius:12px;background:var(--tint);color:var(--brand);font-size:14px;font-weight:700;line-height:1.5;text-decoration:none;transition:background .15s}
+#feedView .media-upload:hover{background:var(--card)}
+#feedView .media-upload small{display:block;color:var(--mut);font-size:12px;font-weight:500}
+#feedView .media-upload .nav-icon{flex:none}
+#feedView .media-upload[aria-disabled="true"]{border-color:var(--line);background:var(--bg);color:var(--mut);cursor:not-allowed}
+#feedView .media-upload[aria-disabled="true"] .nav-icon{color:var(--mut)}
 #feedView .composer select{width:auto;min-width:104px;height:40px;margin:0;padding:0 12px;border-color:var(--edge);border-radius:var(--radius-pill);background:var(--card);font-size:13.5px;font-weight:600;cursor:pointer}
 #feedView .composer-foot{display:contents}
 #feedView .composer-foot .muted{display:none;grid-column:1/-1;order:1;font-size:12.5px}
