@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { createApi } from "../src/mixcut/api.js";
 import { readMixcutConfig } from "../src/lib/config.js";
 import {
-  backoffMs, checkFile, checkVideo, createFeed, createLike, mixcutError, sharedId, shareUrl, windowState, withRetry
+  backoffMs, checkFile, checkVideo, createFeed, createLike, createPoller, isPending, mixcutError, sharedId, shareUrl, windowState, withRetry
 } from "../src/mixcut/core.js";
 import { uploadMessage } from "../src/mixcut/mixcut.js";
 import { playback } from "../src/mixcut/providers.js";
@@ -163,4 +163,39 @@ it("رسالة فشل الرفع تصف السبب", () => {
     .map(([code, status]) => uploadMessage(mixcutError(code, status), true));
   expect(new Set(texts).size).toBe(texts.length);
   expect(uploadMessage(mixcutError("x"), false)).toContain("لا يوجد اتصال");
+});
+
+it("ينتظر المقطع قيد المعالجة وحده، ولا ينتظر رفعاً عالقاً إلى الأبد", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z");
+  const item = (status, minutesAgo) => ({ status, created_at: new Date(now - minutesAgo * 60000).toISOString() });
+  expect(isPending([item("ready", 1), item("processing", 2)], now)).toBe(true);
+  expect(isPending([item("ready", 1), item("failed", 1), item("removed", 1)], now)).toBe(false);
+  expect(isPending([item("processing", 31)], now)).toBe(false);
+  expect(isPending([], now)).toBe(false);
+});
+
+it("التحديث الدوري كل 5 ثوانٍ، ويتوقف وحده أو بالطلب، دون طلبات متداخلة", async () => {
+  vi.useFakeTimers();
+  try {
+    const task = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    createPoller(task).start();
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(task).toHaveBeenCalledTimes(0);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(task).toHaveBeenCalledTimes(2);
+
+    // إيقاف أثناء طلب معلّق لا يعيد الجدولة
+    let finish;
+    const slow = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+    const poller = createPoller(slow);
+    poller.start();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(slow).toHaveBeenCalledTimes(1);
+    poller.stop();
+    finish(true);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(slow).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });

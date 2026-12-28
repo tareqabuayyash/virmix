@@ -1,5 +1,7 @@
 import { createApi } from "./api.js";
-import { checkFile, checkVideo, createFeed, createLike, LIMITS, sharedId, shareUrl, windowState } from "./core.js";
+import {
+  checkFile, checkVideo, createFeed, createLike, createPoller, isPending, LIMITS, sharedId, shareUrl, windowState
+} from "./core.js";
 import { setupModeration } from "./moderation.js";
 import { playback } from "./providers.js";
 import { createUpload, readVideo } from "./upload.js";
@@ -59,8 +61,8 @@ export function initMixCut({ client, root, cdnHost }) {
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const stopPlayer = setupFeed({ $, api, cdnHost, toast });
-  setupUpload({ $, api, toast });
+  const player = setupFeed({ $, api, cdnHost, toast });
+  const stopPolling = setupUpload({ $, api, toast, onPublished: player.showNew });
 
   let toastTimer;
   function toast(text) {
@@ -68,7 +70,10 @@ export function initMixCut({ client, root, cdnHost }) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 3500);
   }
-  return stopPlayer;
+  return () => {
+    player.stop();
+    stopPolling();
+  };
 }
 
 // ---------- التصفح والتشغيل ----------
@@ -237,6 +242,13 @@ function setupFeed({ $, api, cdnHost, toast }) {
     loadMore();
   }
 
+  /** مقطع المستخدم صار جاهزاً. لا يُقاطَع من تجاوز أول القائمة. */
+  function showNew() {
+    if (active > 0) return toast("مقطعك جاهز. تجده أول القائمة عند تحديث الصفحة");
+    restart();
+    toast("نُشر مقطعك");
+  }
+
   function resume() {
     const video = cards[active]?.video;
     if (video && !paused && !document.hidden) play(video);
@@ -286,17 +298,20 @@ function setupFeed({ $, api, cdnHost, toast }) {
   setMuted(true);
   start();
 
-  return () => {
-    observer.disconnect();
-    document.removeEventListener("visibilitychange", onVisibility);
-    removeEventListener("online", onOnline);
-    cards.forEach(card => card.setState("far"));
+  return {
+    showNew,
+    stop() {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      removeEventListener("online", onOnline);
+      cards.forEach(card => card.setState("far"));
+    }
   };
 }
 
 // ---------- الرفع ----------
 
-function setupUpload({ $, api, toast }) {
+function setupUpload({ $, api, toast, onPublished }) {
   const dialog = $("dialog");
   const input = $("file");
   const submit = $("submit");
@@ -315,8 +330,38 @@ function setupUpload({ $, api, toast }) {
     $("progress").hidden = true;
   }
 
+  /** حالة كل مقطع في آخر تحديث، لمعرفة ما صار جاهزاً. */
+  let mine = new Map();
+  let pending = false;
+
+  /** يعيد true ما دام بينها مقطع قيد المعالجة. */
   async function showMine() {
-    const items = await api.mine().catch(() => []);
+    const items = await api.mine().catch(() => null);
+    // انقطاع عابر: تبقى القائمة كما هي ويستمر الانتظار
+    if (!items) return pending;
+    pending = isPending(items);
+    const published = items.some(({ id, status }) => status === "ready" && mine.get(id) === "processing");
+    const unchanged = items.length === mine.size && items.every(({ id, status }) => mine.get(id) === status);
+    mine = new Map(items.map(({ id, status }) => [id, status]));
+    if (published) onPublished();
+    if (!unchanged) renderMine(items);
+    return pending;
+  }
+
+  const poller = createPoller(showMine);
+  async function refreshMine() {
+    if (await showMine() && !document.hidden) poller.start();
+    else poller.stop();
+  }
+  // الصفحة المخفية لا تسأل الخادم، وتُحدَّث فور العودة إليها
+  const onVisibility = () => {
+    if (document.hidden) poller.stop();
+    else if (pending) refreshMine();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  addEventListener("pagehide", poller.stop);
+
+  function renderMine(items) {
     $("mine").replaceChildren(...items.map(({ caption, status }) => {
       const row = document.createElement("li");
       const name = document.createElement("bdi");
@@ -331,7 +376,7 @@ function setupUpload({ $, api, toast }) {
     if (!await api.isSignedIn()) return toast(MESSAGES.not_authenticated);
     say("");
     dialog.showModal();
-    showMine();
+    refreshMine();
   });
   $("close").addEventListener("click", () => dialog.close());
   // Esc أثناء الرفع لا يخفي التقدّم
@@ -376,8 +421,8 @@ function setupUpload({ $, api, toast }) {
       });
       await upload.start();
       reset();
-      say("اكتمل الرفع. يظهر المقطع بعد المعالجة، ويمكنك إغلاق الصفحة");
-      showMine();
+      say("اكتمل الرفع. تتحدث الحالة أدناه تلقائياً حتى يُنشر المقطع، ويمكنك إغلاق الصفحة");
+      refreshMine();
     } catch (error) {
       console.error("mixcut upload:", error.code ?? error.message, error.status ?? "");
       say(uploadMessage(error));
@@ -389,4 +434,10 @@ function setupUpload({ $, api, toast }) {
       removeEventListener("beforeunload", warnBeforeLeaving);
     }
   });
+
+  return () => {
+    poller.stop();
+    document.removeEventListener("visibilitychange", onVisibility);
+    removeEventListener("pagehide", poller.stop);
+  };
 }

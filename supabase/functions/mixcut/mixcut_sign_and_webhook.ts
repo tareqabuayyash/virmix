@@ -101,7 +101,8 @@ async function uploadIntent(request: Request, deps: Dependencies) {
         AuthorizationExpire: String(expires),
         LibraryId: libraryId,
         VideoId: videoRef,
-        EnabledResolutions: "240p,360p,480p,720p"
+        // كل دقة مهمة ترميز مستقلة، والمشغل يعرض واحدة فقط: 720، أو 360 لفيديو أصلي أصغر
+        EnabledResolutions: "360p,720p"
       },
       metadata: { filetype: type, title: upload.id }
     }
@@ -122,9 +123,12 @@ async function createVideo(mixcutId: string, deps: Dependencies): Promise<string
 // رد 2xx يؤكد الاستلام. 5xx يجعل Bunny يعيد المحاولة نحو أربع ساعات. 4xx الأخرى لا تُعاد.
 
 const FINISHED = 3;
+const RESOLUTION_FINISHED = 4;
 const FAILED = 5;
 const UPLOAD_FAILED = 8;
 const DELETED = 32;
+/** حقل status في بيانات الفيديو، وترقيمه يختلف عن ترقيم الإشعارات. ملفات MP4 لا تُطلب قبله. */
+const VIDEO_ENCODED = 4;
 
 async function webhook(request: Request, deps: Dependencies) {
   const raw = await readBody(request);
@@ -142,9 +146,12 @@ async function webhook(request: Request, deps: Dependencies) {
 
   if (status === FAILED || status === UPLOAD_FAILED) return apply({ status: "failed" });
   if (status === DELETED) return apply({ status: "deleted" });
-  if (status !== FINISHED) return { result: "ignored" };
+  if (status !== FINISHED && status !== RESOLUTION_FINISHED) return { result: "ignored" };
 
   const video = await bunny(deps, "GET", `/videos/${videoRef}`);
+  // اكتمال دقة واحدة لا يكفي وحده: يُقبل إن انتهى ترميز الفيديو كله، وإلا يُنتظر الإشعار التالي.
+  // التوقيع والمدة والدقة تُفحص للإشعارين معاً، وأول ما يصل منهما ينشر المقطع
+  if (status === RESOLUTION_FINISHED && (video.status !== VIDEO_ENCODED || !bestRendition(video))) return { result: "ignored" };
   const durationSec = Math.round(Number(video.length));
   // المدة التي أرسلها المتصفح لا يُوثق بها. ثانية سماح لتقريب المزوّد
   if (!(durationSec >= LIMITS.minSec - 1 && durationSec <= LIMITS.maxSec + 1)) {

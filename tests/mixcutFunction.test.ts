@@ -105,6 +105,31 @@ it("يتجاهل الحالات الوسيطة وأي حدث لا يخص فيد�
   expect(db.applyWebhook).not.toHaveBeenCalled();
 });
 
+it("إشعار اكتمال دقة ينشر المقطع فقط إذا انتهى الترميز كله، وبالفحوص نفسها", async () => {
+  const video = { status: 4, length: 20, hasMP4Fallback: true, availableResolutions: "360p,720p" };
+  // ما زال يُرمَّز، أو لا MP4 بعد: يُنتظر الإشعار التالي دون خطأ
+  for (const change of [{ status: 3 }, { hasMP4Fallback: false }]) {
+    provider.mockResolvedValueOnce(Response.json({ ...video, ...change }));
+    const response = await sendWebhook({ Status: 4 });
+    expect([response.status, await response.json()]).toEqual([200, { result: "ignored" }]);
+  }
+  expect(db.applyWebhook).not.toHaveBeenCalled();
+  expect((await sendWebhook({ Status: 4 }, "wrong")).status).toBe(401);
+
+  provider.mockResolvedValueOnce(Response.json(video));
+  await sendWebhook({ Status: 4 });
+  expect(db.applyWebhook).toHaveBeenLastCalledWith(expect.objectContaining({ status: "ready", rendition: 720 }));
+
+  provider.mockResolvedValueOnce(Response.json({ ...video, length: 300 }));
+  await sendWebhook({ Status: 4 });
+  expect(db.applyWebhook).toHaveBeenLastCalledWith(expect.objectContaining({ status: "failed" }));
+});
+
+it("يطلب من Bunny دقتين فقط، إحداهما الأعلى المعروضة", async () => {
+  const { upload } = await (await askIntent()).json();
+  expect(upload.headers.EnabledResolutions).toBe("360p,720p");
+});
+
 it("مدة فعلية مخالفة: يفشل المقطع ويُحذف من المزوّد", async () => {
   provider.mockImplementation(async () => Response.json({ length: 300, hasMP4Fallback: true, availableResolutions: "720p" }));
   await sendWebhook();

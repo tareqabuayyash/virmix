@@ -109,6 +109,39 @@ export function createLike({ liked, count }, send, onChange) {
   };
 }
 
+// رفع عالق منذ أكثر من ذلك لن يكتمل بالانتظار، فلا يستمر السؤال عنه
+const POLL_WINDOW_MS = 30 * 60 * 1000;
+
+/** هل بين المقاطع ما يستحق انتظار اكتماله؟ */
+export const isPending = (items, now = Date.now()) =>
+  items.some(({ status, created_at: at }) => status === "processing" && now - Date.parse(at) < POLL_WINDOW_MS);
+
+/** يكرر task ما دامت تعيد true. الطلب التالي يبدأ بعد انتهاء السابق، فلا تتراكم الطلبات على شبكة بطيئة. */
+export function createPoller(task, delayMs = 5000) {
+  let timer = null;
+  let turn = 0;
+
+  function stop() {
+    turn++;
+    clearTimeout(timer);
+    timer = null;
+  }
+  function schedule() {
+    const mine = turn;
+    timer = setTimeout(async () => {
+      const again = await task();
+      if (mine === turn) again ? schedule() : stop();
+    }, delayMs);
+  }
+  return {
+    stop,
+    start() {
+      stop();
+      schedule();
+    }
+  };
+}
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function shareUrl(id, base) {
