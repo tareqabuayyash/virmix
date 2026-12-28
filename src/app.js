@@ -11,6 +11,8 @@ import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
 import { ACCOUNT_STATUS, profileBadge } from "./lib/profile.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
+import { createPostMenu } from "./postMenu.js";
+import { createPostPrefs } from "./lib/postPrefs.js";
 import { parseMedia } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
@@ -21,6 +23,7 @@ const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات"];
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
 const moderation = createModeration(localStorage);
+const postPrefs = createPostPrefs(localStorage);
 const profileStore = createProfileStore(localStorage);
 const covers = createCoverStore(localStorage);
 /** مفتاح من ACCOUNT_STATUS. */
@@ -93,7 +96,7 @@ function renderFeed() {
   const feed = document.getElementById("feed");
   const q = queryText.trim().toLowerCase();
 
-  const list = moderation.filter(loadPosts()).filter(p => {
+  const list = postPrefs.filter(moderation.filter(loadPosts())).filter(p => {
     const tabOk =
       activeTab === "الكل" ? true :
       activeTab === "محفوظ" ? !!p.saved :
@@ -122,7 +125,7 @@ function renderFeed() {
               <div class="muted">${esc(typeLabel(p.type))} • ${esc(p.time)}</div>
             </div>
           </div>
-          <button class="act-btn" data-act="del" title="حذف">حذف</button>
+          <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
         </div>
         <div class="post-body">${esc(p.text)}</div>
         ${parseMedia(p.media)}
@@ -130,8 +133,6 @@ function renderFeed() {
           <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
           <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
           <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
-          <button class="act-btn" data-act="report">إبلاغ</button>
-          ${canBlock(p) ? `<button class="act-btn" data-act="block">حظر</button>` : ""}
         </div>
         <div class="comments" data-comments>
           ${commentsHtml}
@@ -182,37 +183,88 @@ document.getElementById("publishBtn").addEventListener("click", () => {
 
 document.getElementById("feed").addEventListener("click", (e) => {
   const card = e.target.closest(".post");
-  if (!card) return;
-  const id = card.dataset.id;
-  const actBtn = e.target.closest("[data-act]");
-  const posts = loadPosts();
-  const idx = posts.findIndex(p => p.id === id);
-  if (idx === -1) return;
+  const button = e.target.closest("[data-act]");
+  if (!card || !button) return;
+  const { act } = button.dataset;
+  if (act === "menu") postMenu.open(button, card.dataset.id);
+  else if (act === "commentToggle") card.querySelector("[data-comments]").classList.toggle("open");
+  else postAction({ act, postId: card.dataset.id });
+});
 
-  if (actBtn) {
-    const act = actBtn.dataset.act;
-    if (act === "like") {
-      posts[idx].liked = !posts[idx].liked;
-      posts[idx].likes = Math.max(0, (posts[idx].likes || 0) + (posts[idx].liked ? 1 : -1));
-      savePosts(posts);
-      renderFeed();
-    } else if (act === "save") {
-      posts[idx].saved = !posts[idx].saved;
-      savePosts(posts);
-      renderFeed();
-      toast(posts[idx].saved ? "تم الحفظ" : "تمت الإزالة من المحفوظات");
-    } else if (act === "commentToggle") {
-      card.querySelector("[data-comments]").classList.toggle("open");
-    } else if (act === "del") {
-      posts.splice(idx, 1);
-      savePosts(posts);
-      renderFeed();
-      toast("تم حذف المنشور");
-    } else if (act === "report") {
-      reportPost(posts[idx]);
-    } else if (act === "block") {
-      blockAuthor(posts[idx]);
-    }
+/** إجراءات المنشور من أزرار البطاقة ومن قائمة ⋯. */
+function postAction({ act, option, postId }) {
+  const posts = loadPosts();
+  const idx = posts.findIndex(p => p.id === postId);
+  if (idx === -1) return;
+  if (act === "like") {
+    posts[idx].liked = !posts[idx].liked;
+    posts[idx].likes = Math.max(0, (posts[idx].likes || 0) + (posts[idx].liked ? 1 : -1));
+    savePosts(posts);
+    renderFeed();
+  } else if (act === "save") {
+    posts[idx].saved = !posts[idx].saved;
+    savePosts(posts);
+    renderFeed();
+    toast(posts[idx].saved ? "تم الحفظ" : "تمت الإزالة من المحفوظات");
+  } else if (act === "hide") {
+    postPrefs.hide(postId);
+    renderFeed();
+    toast('أُخفي المنشور. التراجع من "الإعدادات"');
+  } else if (act === "mute") {
+    if (option === "off") postPrefs.unmute(postId);
+    else postPrefs.mute(postId, option);
+    toast(option === "off" ? "أُلغي الكتم" : "حُفظ اختيارك");
+  } else if (act === "del" && isOwn(posts[idx])) {
+    posts.splice(idx, 1);
+    savePosts(posts);
+    renderFeed();
+    toast("تم حذف المنشور");
+  } else if (act === "report") {
+    reportPost(posts[idx]);
+  } else if (act === "block") {
+    blockAuthor(posts[idx]);
+  }
+}
+
+/** المنشورات بلا معرّف صاحب، فيُعرف صاحبها باسمه: الحالي، أو اسمه زائراً، أو الاسم الافتراضي قبل اختيار اسم. */
+const isOwn = (post) => [loadProfile().name, profileStore.guest().name, defaultProfile.name]
+  .some(name => name && isSameName(post.author, name));
+
+function muteHint(until) {
+  if (!until) return "";
+  if (until === "always") return "مكتوم دائماً";
+  return `مكتوم حتى ${new Date(until).toLocaleString("ar", { weekday: "long", hour: "2-digit", minute: "2-digit" })}`;
+}
+
+const postMenu = createPostMenu({
+  onSelect: postAction,
+  getGroups(postId) {
+    const post = loadPosts().find(p => p.id === postId);
+    if (!post) return [];
+    const mutedUntil = postPrefs.mutedUntil(postId);
+    const mute = (option, label) => ({ act: "mute", option, label });
+    return [
+      [
+        { act: "save", label: post.saved ? "إزالة من المحفوظات" : "حفظ المنشور" },
+        {
+          act: "mute", label: "كتم الإشعارات", hint: muteHint(mutedUntil),
+          submenu: {
+            items: [
+              mute("hour", "ساعة واحدة"), mute("day", "يوم واحد"), mute("always", "دائماً"),
+              ...(mutedUntil ? [mute("off", "إلغاء الكتم")] : [])
+            ],
+            // لا توجد إشعارات في VirMix بعد، فلا نوهم المستخدم بأن شيئاً كُتم الآن
+            note: "لا يرسل VirMix إشعارات بعد. يُحفظ اختيارك على هذا الجهاز لحين إطلاقها."
+          }
+        },
+        { act: "hide", label: "إخفاء المنشور" }
+      ],
+      [
+        { act: "report", label: "إبلاغ", danger: true },
+        ...(canBlock(post) ? [{ act: "block", label: "حظر صاحب المنشور", danger: true }] : []),
+        ...(isOwn(post) ? [{ act: "del", label: "حذف", danger: true }] : [])
+      ]
+    ];
   }
 });
 
@@ -542,7 +594,9 @@ function reportPost(post) {
 function renderModeration() {
   const blocked = moderation.blocked();
   const reports = moderation.reportCount();
-  document.getElementById("moderationBlock").hidden = !blocked.length && !reports;
+  const hidden = postPrefs.hiddenCount();
+  document.getElementById("moderationBlock").hidden = !blocked.length && !reports && !hidden;
+  document.getElementById("showHiddenBtn").hidden = !hidden;
   document.getElementById("showReportedBtn").hidden = !reports;
   document.getElementById("blockedList").innerHTML = blocked.map(name =>
     `<li><bdi>${esc(name)}</bdi> <button class="btn sm ghost" data-unblock="${esc(name)}" type="button">إلغاء الحظر</button></li>`
@@ -558,6 +612,11 @@ document.getElementById("blockedList").addEventListener("click", (e) => {
 
 document.getElementById("showReportedBtn").addEventListener("click", () => {
   moderation.clearReports();
+  renderFeed();
+});
+
+document.getElementById("showHiddenBtn").addEventListener("click", () => {
+  postPrefs.showHidden();
   renderFeed();
 });
 
