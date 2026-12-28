@@ -154,12 +154,13 @@ it("CORS للنطاقات المسموحة فقط، وتُطبَّع كما ير
   const options = (origin: string) => handler(new Request("https://x/mixcut/upload-intent", { method: "OPTIONS", headers: { origin } }));
   expect((await options("https://virmix.app")).headers.get("access-control-allow-origin")).toBe("https://virmix.app");
   expect((await options("https://evil.example")).headers.get("access-control-allow-origin")).toBeNull();
-  expect(parseOrigins('"https://virmix.app/", http://VIRMIX.app ,x')).toEqual(["https://virmix.app", "http://virmix.app"]);
+  expect((await options("http://virmix.app")).headers.get("access-control-allow-origin")).toBeNull();
+  expect(parseOrigins('"https://VIRMIX.app/", http://virmix.app ,http://localhost:5173, x')).toEqual(["https://virmix.app", "http://localhost:5173"]);
 });
 
 it("سر ناقص: رد واضح مع CORS، والـ Webhook وحده يحتاج سرّه", async () => {
   const partial = readConfig((name) => ({ CLOUDFLARE_ACCOUNT_ID: "a" })[name]);
-  expect(partial).toMatchObject({ missing: ["CLOUDFLARE_STREAM_TOKEN"], allowedOrigins: ["https://virmix.app", "http://virmix.app"] });
+  expect(partial).toMatchObject({ missing: ["CLOUDFLARE_STREAM_TOKEN"], allowedOrigins: ["https://virmix.app"] });
   const response = await post("upload-intent", "{}", signedIn(), make(partial));
   expect([response.status, response.headers.get("access-control-allow-origin")]).toEqual([503, "https://virmix.app"]);
   expect(await response.json()).toEqual({ error: "not_configured" });

@@ -112,6 +112,7 @@ it("إعداد MixCut مستقل عن إيقاف الرسائل", () => {
   expect(readMixcutConfig(env).cdnHost).toBe("customer-mock1.cloudflarestream.com");
   expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "" })).toBeNull();
   expect(readMixcutConfig(undefined)).toBeNull();
+  expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "https://customer-mock1.cloudflarestream.com/" }).cdnHost).toBe("customer-mock1.cloudflarestream.com");
   // قيمة المصدر السابق لا توقف نشر الموقع
   expect(readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "vz-mock.b-cdn.net" })).toBeNull();
   expect(() => readMixcutConfig({ ...env, MIXCUT_CDN_HOST: "https://x.net/a" })).toThrow("host name");

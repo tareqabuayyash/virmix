@@ -13,8 +13,8 @@ const CHUNK_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const VIDEO_ID = /^[0-9a-f]{32}$/;
 const TYPES = ["video/mp4", "video/quicktime", "video/webm"];
-// ليست بديلاً عن الدخول: كل طلب من المتصفح يحمل رمز جلسة. http مشمول لأن النطاق ما زال يُفتح به
-const DEFAULT_ORIGINS = "https://virmix.app,http://virmix.app";
+// ليست بديلاً عن الدخول: كل طلب من المتصفح يحمل رمز جلسة
+const DEFAULT_ORIGINS = "https://virmix.app";
 
 export type Config = {
   accountId: string;
@@ -27,10 +27,13 @@ export type Config = {
   missing: string[];
 };
 
-/** "https://virmix.app/" أو القيمة بين علامتي اقتباس تصبح https://virmix.app، كما يرسلها المتصفح. */
+/** http مرفوض لأنه يكشف رمز الجلسة، إلا localhost للتطوير. "https://virmix.app/" أو القيمة بين علامتي اقتباس تصبح https://virmix.app، كما يرسلها المتصفح. */
 export function parseOrigins(text: string): string[] {
   return text.split(",").flatMap((item) => {
-    try { return [new URL(item.replace(/["'\s]/g, "")).origin]; } catch { return []; }
+    try {
+      const { origin, protocol, hostname } = new URL(item.replace(/["'\s]/g, ""));
+      return protocol === "https:" || hostname === "localhost" ? [origin] : [];
+    } catch { return []; }
   });
 }
 

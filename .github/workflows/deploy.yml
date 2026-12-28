@@ -35,6 +35,14 @@ jobs:
           done
           exit "${missing:-0}"
 
+      # تحذير لا إيقاف: MixCut وحده يبقى مغلقاً، وبقية الموقع تُنشر
+      - name: Check MixCut video host
+        run: |
+          host="${MIXCUT_CDN_HOST#https://}"
+          if [[ ! "${host%/}" =~ ^customer-[a-z0-9]+\.cloudflarestream\.com$ ]]; then
+            echo "::warning::MixCut is off. Set the MIXCUT_CDN_HOST variable to customer-<CODE>.cloudflarestream.com (Settings > Secrets and variables > Actions > Variables)."
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
 

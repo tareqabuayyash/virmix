@@ -39,7 +39,7 @@ node scripts/deploy-mixcut.mjs PROJECT_REF
 | `CLOUDFLARE_ACCOUNT_ID` | لوحة Cloudflare |
 | `CLOUDFLARE_STREAM_TOKEN` | رمز API بصلاحية Stream: Edit |
 | `CLOUDFLARE_WEBHOOK_SECRET` | يعيده Cloudflare عند تسجيل الـ Webhook، ويحفظه السكربت |
-| `MIXCUT_ALLOWED_ORIGINS` | اختياري. الافتراضي `https://virmix.app,http://virmix.app`. بعد تفعيل Enforce HTTPS اضبطه على `https://virmix.app` وحده |
+| `MIXCUT_ALLOWED_ORIGINS` | اختياري. الافتراضي `https://virmix.app`. عناوين `http://` تُرفض، فيلزم تفعيل Enforce HTTPS في GitHub Pages |
 
 Cloudflare يسمح برابط Webhook واحد لكل حساب، فيتوقف السكربت إن وجد رابطاً آخر.
 

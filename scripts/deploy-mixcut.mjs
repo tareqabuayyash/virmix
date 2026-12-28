@@ -92,11 +92,10 @@ for (let i = 0; !live && i < 5; i++) {
   live = await isLive();
 }
 if (!live) fail("نُشرت الدالة لكنها لا ترد كما يجب. راجع سجلها في لوحة Supabase ← Edge Functions ← mixcut.");
-for (const origin of ["https://virmix.app", "http://virmix.app"]) {
-  const response = await fetch(`${base}/upload-intent`, { method: "OPTIONS", headers: { origin } });
-  if (response.headers.get("access-control-allow-origin") !== origin) {
-    console.warn(`⚠ الرفع مرفوض من ${origin}. احذف السر MIXCUT_ALLOWED_ORIGINS من Supabase ليعمل الافتراضي.`);
-  }
+const origin = "https://virmix.app";
+const preflight = await fetch(`${base}/upload-intent`, { method: "OPTIONS", headers: { origin } });
+if (preflight.headers.get("access-control-allow-origin") !== origin) {
+  console.warn(`⚠ الرفع مرفوض من ${origin}. احذف السر MIXCUT_ALLOWED_ORIGINS من Supabase ليعمل الافتراضي.`);
 }
 
 const host = videos.result?.map(video => /^https:\/\/([^/]+)/.exec(video.playback?.hls ?? "")?.[1]).find(Boolean);
