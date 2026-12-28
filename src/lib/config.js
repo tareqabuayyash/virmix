@@ -11,6 +11,8 @@ export function readMixcutConfig(env) {
   const cdnHost = env?.MIXCUT_CDN_HOST?.trim();
   if (!cdnHost || cdnHost.startsWith("replace_with_")) return null;
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(cdnHost)) throw new Error("MIXCUT_CDN_HOST must be a host name only");
+  // نطاق مصدر سابق لا يوقف نشر الموقع، بل يبقي MixCut مغلقاً حتى يُصحَّح
+  if (!/^customer-[a-z0-9]+\.cloudflarestream\.com$/i.test(cdnHost)) return null;
   const supabase = readSupabase(env);
   return supabase && { ...supabase, cdnHost };
 }

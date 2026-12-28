@@ -16,6 +16,7 @@
   "dependencies": {
     "@fontsource-variable/cairo": "^6.0.0",
     "@supabase/supabase-js": "^2.121.0",
+    "hls.js": "^1.7.5",
     "tus-js-client": "^4.3.1"
   }
 }

@@ -33,7 +33,7 @@ Deno.serve(createHandler({
     reserveUpload: (userId, key, caption, durationSec) => rpc("mixcut_reserve_upload", {
       p_user_id: userId, p_idempotency_key: key, p_caption: caption, p_duration_sec: durationSec
     }),
-    attachVideo: (id, videoRef) => rpc("mixcut_attach_video", { p_id: id, p_video_ref: videoRef }),
+    setVideo: (id, videoRef) => rpc("mixcut_set_video", { p_id: id, p_video_ref: videoRef }),
     async findProcessing(userId, id) {
       const { data, error } = await admin.from("mixcuts").select("video_ref")
         .eq("id", id).eq("user_id", userId).eq("status", "processing")
@@ -43,8 +43,8 @@ Deno.serve(createHandler({
       throw new HttpError(503, "database_error");
     },
     applyWebhook: (event) => rpc("mixcut_apply_webhook", {
-      p_event_id: event.eventId, p_provider: "bunny", p_video_ref: event.videoRef, p_status: event.status,
-      p_duration_sec: event.durationSec ?? null, p_rendition: event.rendition ?? null
+      p_event_id: event.eventId, p_provider: "cloudflare", p_video_ref: event.videoRef, p_status: event.status,
+      p_duration_sec: event.durationSec ?? null
     })
   },
   fetch

@@ -3,7 +3,7 @@ import {
   checkFile, checkVideo, createFeed, createLike, createPoller, LIMITS, pendingClips, sharedId, shareUrl, windowState
 } from "./core.js";
 import { setupModeration } from "./moderation.js";
-import { playback } from "./providers.js";
+import { attach, playback } from "./stream.js";
 import { createUpload, readVideo } from "./upload.js";
 
 const MESSAGES = {
@@ -130,17 +130,21 @@ function setupFeed({ $, api, cdnHost, toast }) {
     const urls = playback(item, cdnHost);
     const el = $("card").content.firstElementChild.cloneNode(true);
     const part = (name) => el.querySelector(`[data-part="${name}"]`);
-    const card = { id: item.id, el, video: null, setState };
+    const card = { id: item.id, el, video: null, stream: null, setState };
     el.dataset.index = index;
     part("caption").textContent = item.caption;
 
     function setState(state) {
-      if (state === "far" || !urls) return unload();
+      if (state === "far") return unload();
       if (!card.video) mount();
       if (state === "near") return card.video.pause();
-      if (!card.video.src) card.video.src = urls.src;
       part("error").hidden = true;
-      if (!paused && !document.hidden) play(card.video);
+      const { video } = card;
+      card.stream ??= attach(video, urls.src, () => { part("error").hidden = false; });
+      // قد يتجاوزه المستخدم قبل أن يجهز البث
+      card.stream.ready.then(() => {
+        if (cards[active] === card && card.video === video && !paused && !document.hidden) play(video);
+      }, () => {});
     }
 
     function mount() {
@@ -156,6 +160,8 @@ function setupFeed({ $, api, cdnHost, toast }) {
     // إزالة العنصر وحدها لا تحرّر الذاكرة والاتصال، فيُفرَّغ المصدر أولاً
     function unload() {
       if (!card.video) return;
+      card.stream?.stop();
+      card.stream = null;
       card.video.pause();
       card.video.removeAttribute("src");
       card.video.load();
@@ -163,7 +169,6 @@ function setupFeed({ $, api, cdnHost, toast }) {
       card.video = null;
     }
 
-    if (!urls) part("error").hidden = false;
     part("tap").addEventListener("click", () => {
       if (!card.video) return;
       paused = !card.video.paused;
@@ -209,7 +214,8 @@ function setupFeed({ $, api, cdnHost, toast }) {
   }
 
   function append(items) {
-    for (const item of items) {
+    // مقطع من مصدر سابق لا رابط تشغيل له، فلا تظهر بطاقة معطّلة
+    for (const item of items.filter(each => playback(each, cdnHost))) {
       const card = createCard(item, cards.length);
       cards.push(card);
       list.append(card.el);
@@ -268,6 +274,8 @@ function setupFeed({ $, api, cdnHost, toast }) {
       // أُعيد التحميل بعد حظر أثناء الانتظار: صفحة التغذية القديمة تُهمل
       if (current !== feed) return;
       append(items);
+      // صفحة كلها مقاطع قديمة لا تُعرض: ننتقل إلى التالية
+      if (!cards.length && !feed.done) return loadMore();
       showNotice(cards.length || !feed.done ? null : "لا توجد مقاطع بعد. كن أول من ينشر");
     } catch (error) {
       if (current !== feed) return;
@@ -334,6 +342,7 @@ function setupUpload({ $, api, toast, onPublished }) {
   /** حالة كل مقطع في آخر تحديث، لمعرفة ما صار جاهزاً. */
   let mine = new Map();
   let pending = [];
+  let checkedOld = false;
 
   /** يعيد true ما دام بينها مقطع قيد المعالجة. */
   async function showMine() {
@@ -355,6 +364,12 @@ function setupUpload({ $, api, toast, onPublished }) {
     return showMine();
   });
   async function refreshMine() {
+    // المقطع الذي أُغلقت صفحته أثناء المعالجة ولم يصل إشعاره يُفحص مرة عند العودة، مهما كان قديماً
+    if (!checkedOld) {
+      checkedOld = true;
+      const items = await api.mine().catch(() => []);
+      await Promise.allSettled(items.filter(({ status }) => status === "processing").map(({ id }) => api.checkStatus(id)));
+    }
     if (await showMine() && !document.hidden) poller.start();
     else poller.stop();
   }
