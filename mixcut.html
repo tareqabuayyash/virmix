@@ -50,8 +50,8 @@
           <div class="publish-drop" data-mixcut="drop">
             <span class="publish-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
             <div>
-              <strong><bdi data-mixcut="fileName">اختر فيديو من جهازك</bdi></strong>
-              <small data-mixcut="fileHint">اضغط هنا، أو اسحب الملف وأفلته</small>
+              <strong data-mixcut="fileName" dir="auto">اختر فيديو من جهازك</strong>
+              <small data-mixcut="fileHint">اضغط هنا أو اسحب الملف وأفلته</small>
             </div>
             <input data-mixcut="file" type="file" aria-label="اختر فيديو" aria-describedby="publishRules" accept="video/mp4,video/quicktime,video/webm,.mov" />
           </div>
@@ -63,7 +63,7 @@
           </ul>
           <label>
             <span class="publish-label">الوصف <span data-mixcut="captionCount" dir="ltr">0 / 300</span></span>
-            <textarea data-mixcut="captionInput" maxlength="300" rows="3" dir="auto"></textarea>
+            <textarea data-mixcut="captionInput" maxlength="300" rows="3" dir="auto" placeholder="اكتب وصفاً قصيراً لمقطعك (اختياري)"></textarea>
           </label>
           <progress data-mixcut="progress" max="1" value="0" aria-label="تقدّم الرفع" hidden></progress>
           <p class="publish-status" data-mixcut="uploadStatus" role="status"></p>
@@ -71,7 +71,7 @@
           <ul class="publish-mine" data-mixcut="mine" aria-live="polite"></ul>
         </div>
         <div class="publish-foot">
-          <button class="mixcut-btn primary" data-mixcut="submit" type="submit" disabled>نشر</button>
+          <button class="mixcut-btn primary" data-mixcut="submit" type="submit" aria-describedby="publishRules" disabled>نشر</button>
           <button class="mixcut-btn" data-mixcut="close" type="button">إغلاق</button>
         </div>
       </form>

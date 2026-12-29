@@ -22,7 +22,10 @@
 .publish-drop:has(:disabled){opacity:.6}
 .mixcut-publish .publish-drop input:disabled{cursor:not-allowed}
 .publish-drop strong,.publish-drop small{display:block}
-.publish-drop strong{display:-webkit-box;overflow:hidden;font-size:15px;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.publish-drop>div{min-width:0}
+/* right لا start: اسم ملف أو وصف إنجليزي يبقى بمحاذاة بقية النافذة، ويُقص من آخره */
+.publish-drop strong,.publish-mine bdi{overflow:hidden;text-align:right;text-overflow:ellipsis;white-space:nowrap}
+.publish-drop strong{font-size:15px}
 .publish-drop small{color:var(--mc-mut);font-size:12.5px}
 .publish-drop.chosen{border-style:solid;background:var(--mc-tint)}
 
@@ -33,6 +36,9 @@
 .publish-label{display:flex;justify-content:space-between;font-weight:700}
 .publish-label span{color:var(--mc-mut);font-weight:400;font-size:12.5px;font-variant-numeric:tabular-nums}
 .mixcut-publish textarea{min-height:76px;resize:vertical}
+/* الحقل الفارغ مع dir=auto يعرض التلميح من اليسار */
+.mixcut-publish textarea:placeholder-shown{direction:rtl}
+.mixcut-publish textarea::placeholder{color:var(--mc-mut);opacity:1}
 .mixcut-publish :is(textarea,button):focus-visible{outline:2px solid var(--mc-acc);outline-offset:2px}
 
 .mixcut-publish progress{height:8px;border:0;border-radius:8px;overflow:hidden;background:var(--mc-soft);appearance:none}
@@ -47,8 +53,10 @@
 .mixcut-publish .publish-mine{flex-direction:column;margin-inline:-20px}
 .publish-mine li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:6px 20px}
 .publish-mine li:hover{background:var(--mc-bg)}
-.publish-mine bdi{overflow:hidden;color:var(--mc-txt);font-size:14px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
-.publish-badge{padding:3px 10px;border-radius:8px;background:var(--mc-soft);color:var(--mc-mut);font-size:12px;font-weight:700;white-space:nowrap}
+.publish-mine bdi{min-width:0;color:var(--mc-txt);font-size:14px;font-weight:600}
+/* شكل واحد لكل الحالات، ويتغير اللون وحده */
+.publish-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid;border-color:color-mix(in srgb,currentColor 22%,transparent);border-radius:20px;background:var(--mc-soft);color:var(--mc-mut);font-size:12px;font-weight:700;white-space:nowrap}
+.publish-badge::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:currentColor}
 .publish-badge[data-status="ready"]{background:#e3f5ea;color:#116239}
 .publish-badge[data-status="processing"]{background:#fdf3dc;color:#7a4b00}
 .publish-badge[data-status="failed"]{background:#fdeceb;color:#b42318}
@@ -60,6 +68,7 @@
 .mixcut-publish .mixcut-btn.primary{background:var(--mc-acc);color:#fff}
 .mixcut-publish .mixcut-btn:hover:not(:disabled){border-color:var(--mc-acc);background:var(--mc-tint)}
 .mixcut-publish .mixcut-btn.primary:hover:not(:disabled){background:#5b0f2f}
+.mixcut-publish .mixcut-btn:disabled{border-color:var(--mc-line);background:#ebe4e7;color:#76656d;opacity:1}
 @media(max-width:359px){
   .mixcut-publish .publish-body{padding-inline:14px}
   .mixcut-publish .publish-mine{margin-inline:-14px}
