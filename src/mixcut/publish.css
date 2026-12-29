@@ -1,0 +1,69 @@
+/* From Uiverse.io by zanina-yassine */
+/* نافذة "نشر مقطع" الفاتحة. بقية صفحة المشاهدة ونوافذها تبقى داكنة في mixcut.css */
+.mixcut-publish{--mc-card:#fff;--mc-bg:#fbf9fa;--mc-txt:#2a1d23;--mc-mut:#6d5b64;--mc-acc:#831843;--mc-line:#dfd4da;--mc-tint:#fbeaf1;--mc-soft:#f3ecef;
+  color-scheme:light;width:min(450px,calc(100% - 20px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:18px;
+  box-shadow:0 12px 26px rgba(42,16,28,.12),0 47px 47px rgba(42,16,28,.08)}
+.mixcut-publish::backdrop{background:rgba(20,10,16,.6)}
+.mixcut-publish .publish-body{display:grid;gap:14px;padding:20px 20px 16px}
+.mixcut-publish h2,.mixcut-publish h3,.mixcut-publish p,.mixcut-publish label{margin:0}
+.mixcut-publish h3{font-size:14px;color:var(--mc-mut)}
+.mixcut-publish ul{display:flex;padding:0;list-style:none;color:inherit}
+
+/* شروط الملف */
+.publish-rules{flex-wrap:wrap;gap:6px}
+.publish-rules li{padding:3px 11px;border:1px solid var(--mc-line);border-radius:20px;font-size:12.5px;font-weight:600;white-space:nowrap}
+
+/* المنطقة كلها هي حقل الملف نفسه، شفافاً فوقها: الضغط والسحب والإفلات ولوحة المفاتيح تعمل دون كود */
+.publish-drop{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:12px;padding:16px;
+  border:1.5px dashed var(--mc-acc);border-radius:14px;background:var(--mc-bg);transition:background .2s}
+.mixcut-publish .publish-drop input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.publish-drop:hover{background:var(--mc-tint)}
+.publish-drop:focus-within:has(:focus-visible){outline:2px solid var(--mc-acc);outline-offset:2px}
+.publish-drop:has(:disabled){opacity:.6}
+.mixcut-publish .publish-drop input:disabled{cursor:not-allowed}
+.publish-drop strong,.publish-drop small{display:block}
+.publish-drop strong{display:-webkit-box;overflow:hidden;font-size:15px;overflow-wrap:anywhere;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.publish-drop small{color:var(--mc-mut);font-size:12.5px}
+.publish-drop.chosen{border-style:solid;background:var(--mc-tint)}
+
+.publish-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:10px;background:var(--mc-soft);color:var(--mc-acc);transition:.2s}
+.publish-drop .publish-icon{width:48px;height:48px;background:var(--mc-acc);color:#fff}
+.publish-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.publish-label{display:flex;justify-content:space-between;font-weight:700}
+.publish-label span{color:var(--mc-mut);font-weight:400;font-size:12.5px;font-variant-numeric:tabular-nums}
+.mixcut-publish textarea{min-height:76px;resize:vertical}
+.mixcut-publish :is(textarea,button):focus-visible{outline:2px solid var(--mc-acc);outline-offset:2px}
+
+.mixcut-publish progress{height:8px;border:0;border-radius:8px;overflow:hidden;background:var(--mc-soft);appearance:none}
+.mixcut-publish progress::-webkit-progress-bar{background:var(--mc-soft)}
+.mixcut-publish progress::-webkit-progress-value{border-radius:8px;background:var(--mc-acc)}
+.mixcut-publish progress::-moz-progress-bar{border-radius:8px;background:var(--mc-acc)}
+.publish-status{padding:9px 12px;border-radius:10px;background:var(--mc-soft)}
+.publish-status:empty{display:none}
+.publish-status[data-tone="error"]{background:#fdeceb;color:#b42318;font-weight:600}
+
+/* مقاطعي */
+.mixcut-publish .publish-mine{flex-direction:column;margin-inline:-20px}
+.publish-mine li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:6px 20px}
+.publish-mine li:hover{background:var(--mc-bg)}
+.publish-mine bdi{overflow:hidden;color:var(--mc-txt);font-size:14px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.publish-badge{padding:3px 10px;border-radius:8px;background:var(--mc-soft);color:var(--mc-mut);font-size:12px;font-weight:700;white-space:nowrap}
+.publish-badge[data-status="ready"]{background:#e3f5ea;color:#116239}
+.publish-badge[data-status="processing"]{background:#fdf3dc;color:#7a4b00}
+.publish-badge[data-status="failed"]{background:#fdeceb;color:#b42318}
+
+/* شريط الإجراءات ثابت أسفل النافذة مهما طالت القائمة */
+.publish-foot{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 1fr;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--mc-soft);background:#f8f5f6}
+.mixcut-publish .mixcut-btn{justify-content:center;min-height:46px;background:#fff;font-size:14.5px;white-space:nowrap}
+.mixcut-publish .mixcut-btn.primary{background:var(--mc-acc);color:#fff}
+.mixcut-publish .mixcut-btn:hover:not(:disabled){border-color:var(--mc-acc);background:var(--mc-tint)}
+.mixcut-publish .mixcut-btn.primary:hover:not(:disabled){background:#5b0f2f}
+@media(max-width:359px){
+  .mixcut-publish .publish-body{padding-inline:14px}
+  .mixcut-publish .publish-mine{margin-inline:-14px}
+  .publish-mine li{padding-inline:14px;gap:8px}
+  .publish-foot{padding-inline:14px}
+}
+@media(prefers-reduced-motion:reduce){.publish-drop,.publish-icon{transition:none}}

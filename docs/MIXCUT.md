@@ -15,6 +15,7 @@
 | `src/mixcut/mixcut.js` و`mixcut.css` | المشغّل والرفع والتنسيق |
 | `src/mixcut/moderation.js` | نافذتا الإبلاغ والحظر |
 | `src/mixcut/core.js` و`api.js` و`upload.js` | المنطق والنداءات والرفع |
+| `src/mixcut/publish.css` | نافذة "نشر مقطع" الفاتحة. بقية الصفحة في `mixcut.css` |
 | `src/mixcut/stream.js` | روابط التشغيل وربط بث HLS بعنصر الفيديو |
 | `scripts/deploy-mixcut.mjs` | نشر الخادم كاملاً بأمر واحد |
 
