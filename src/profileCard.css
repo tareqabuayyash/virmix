@@ -51,7 +51,7 @@
 .person-report{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:var(--s1);color:var(--mut);font-size:13px}
 .person-report:hover{color:var(--bad)}
 .person-report svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.person-card .identity-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 var(--s4)}
+.person-card .identity-stats{margin:0 0 var(--s4)}
 /* الهاتف: الأيقونة فوق النص، فتبقى الأزرار الثلاثة في صف واحد */
 @container (max-width:380px){
   .person-body{padding-inline:var(--s3)}
