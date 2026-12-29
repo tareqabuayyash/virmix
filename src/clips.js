@@ -8,10 +8,19 @@ import { attach, playback } from "./mixcut/stream.js";
 
 /** التبويبات التي تعرض المقاطع. "ريلز" هو اسم تبويب MixCut الداخلي. */
 const CLIP_TABS = ["الكل", "ريلز"];
-const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at,likes_count,liked_by_me";
+const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at,likes_count,liked_by_me,views_count";
 const TIMEOUT_MS = 10000;
 
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
+
+const VIEW_WORDS = { few: "مشاهدات", many: "مشاهدة", other: "مشاهدة" };
+/** "12 مشاهدة" أو "1.2 ألف مشاهدة". عدد غائب أو تالف: نص فارغ، لا صفر مختلق. */
+export function viewsText(count) {
+  if (!Number.isInteger(count) || count < 0) return "";
+  if (count < 3) return ["لا مشاهدات بعد", "مشاهدة واحدة", "مشاهدتان"][count];
+  const number = count.toLocaleString("ar", { notation: "compact" });
+  return `${number} ${count < 1000 ? VIEW_WORDS[new Intl.PluralRules("ar").select(count)] : "مشاهدة"}`;
+}
 
 /** قاعدة البيانات تعيد الجاهز وحده، فالفلترة هنا بالتبويب والبحث في الوصف. */
 export function matchClips(clips, { tab, query = "" }) {
@@ -105,7 +114,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
           <div class="mini-ava" aria-hidden="true">M</div>
           <div>
             <div class="clip-author"></div>
-            <div class="muted"><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi></div>
+            <div class="muted clip-meta"><span><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi></span><span class="clip-views"></span></div>
           </div>
         </div>
       </div>
@@ -165,6 +174,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
     if (!cards.has(key)) cards.set(key, createCard(clip));
     const { el } = cards.get(key);
     el.querySelector(".clip-author").textContent = author;
+    // البطاقة محفوظة بين مرات الرسم، والعدد قد يصل أحدث مع إعادة التحميل
+    el.querySelector(".clip-views").textContent = viewsText(clip.views_count);
     return el;
   }
 
