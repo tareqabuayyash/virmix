@@ -328,7 +328,19 @@ function setupUpload({ $, api, toast, onPublished }) {
   let upload = null;
   let busy = false;
 
-  const say = (text) => { $("uploadStatus").textContent = text; };
+  const say = (text, tone = "") => {
+    $("uploadStatus").textContent = text;
+    $("uploadStatus").dataset.tone = tone;
+  };
+  const emptyName = $("fileName").textContent;
+  const emptyHint = $("fileHint").textContent;
+  /** الملف المختار داخل منطقة الرفع، ولو كان مرفوضاً. */
+  function showFile(file) {
+    $("drop").classList.toggle("chosen", Boolean(file));
+    $("fileName").textContent = file?.name ?? emptyName;
+    $("fileHint").textContent = file ? `${(file.size / 1024 / 1024).toFixed(1)} ميغابايت. اضغط لتغييره` : emptyHint;
+  }
+  const showCount = () => { $("captionCount").textContent = `${$("captionInput").value.length} / ${LIMITS.caption}`; };
   const warnBeforeLeaving = (event) => event.preventDefault();
 
   function reset() {
@@ -337,6 +349,8 @@ function setupUpload({ $, api, toast, onPublished }) {
     submit.disabled = true;
     submit.textContent = "نشر";
     $("progress").hidden = true;
+    showFile(null);
+    showCount();
   }
 
   /** حالة كل مقطع في آخر تحديث، لمعرفة ما صار جاهزاً. */
@@ -384,9 +398,16 @@ function setupUpload({ $, api, toast, onPublished }) {
   function renderMine(items) {
     $("mine").replaceChildren(...items.map(({ caption, status }) => {
       const row = document.createElement("li");
+      const icon = document.createElement("span");
+      icon.className = "publish-icon";
+      icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg>';
       const name = document.createElement("bdi");
-      name.textContent = caption || "بلا وصف";
-      row.append(name, ` — ${STATUS[status]}`);
+      name.textContent = name.title = caption || "بلا وصف";
+      const badge = document.createElement("span");
+      badge.className = "publish-badge";
+      badge.dataset.status = status;
+      badge.textContent = STATUS[status];
+      row.append(icon, name, badge);
       return row;
     }));
     $("mineTitle").hidden = !items.length;
@@ -406,6 +427,8 @@ function setupUpload({ $, api, toast, onPublished }) {
     selected = upload = null;
     submit.disabled = true;
     const file = input.files[0];
+    showFile(file);
+    say("");
     if (!file) return;
     say("جارٍ فحص الملف…");
     try {
@@ -419,12 +442,15 @@ function setupUpload({ $, api, toast, onPublished }) {
       submit.disabled = false;
       say("الملف جاهز للنشر");
     } catch (error) {
-      say(messageOf(error));
+      say(messageOf(error), "error");
     }
   });
 
   // تغيير الوصف بعد محاولة فاشلة يبدأ رفعاً جديداً، لأن السجل السابق حُفظ بالوصف القديم
-  $("captionInput").addEventListener("input", () => { upload = null; });
+  $("captionInput").addEventListener("input", () => {
+    upload = null;
+    showCount();
+  });
 
   $("form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -445,7 +471,7 @@ function setupUpload({ $, api, toast, onPublished }) {
       refreshMine();
     } catch (error) {
       console.error("mixcut upload:", error.code ?? error.message, error.status ?? "");
-      say(uploadMessage(error));
+      say(uploadMessage(error), "error");
       submit.disabled = false;
       submit.textContent = "إعادة المحاولة";
     } finally {

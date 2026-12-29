@@ -7,6 +7,7 @@
   <link rel="manifest" href="./manifest.json" vite-ignore />
   <title>MixCut — VirMix</title>
   <link rel="stylesheet" href="./src/mixcut/mixcut.css" />
+  <link rel="stylesheet" href="./src/mixcut/publish.css" />
 </head>
 <body>
   <!-- مقتطف MixCut: يمكن نقله كما هو إلى أي صفحة تستدعي initMixCut -->
@@ -42,24 +43,41 @@
       </article>
     </template>
 
-    <dialog class="mixcut-dialog" data-mixcut="dialog" aria-label="نشر مقطع">
+    <dialog class="mixcut-dialog mixcut-publish" data-mixcut="dialog" aria-labelledby="publishTitle">
       <form data-mixcut="form">
-        <h2>نشر مقطع</h2>
-        <label>فيديو عمودي 9:16، من 15 إلى 30 ثانية، MP4 أو MOV أو WebM
-          <input data-mixcut="file" type="file" accept="video/mp4,video/quicktime,video/webm,.mov" />
-        </label>
-        <label>الوصف
-          <textarea data-mixcut="captionInput" maxlength="300" rows="3" dir="auto"></textarea>
-        </label>
-        <progress data-mixcut="progress" max="1" value="0" hidden></progress>
-        <p data-mixcut="uploadStatus" role="status"></p>
-        <div class="mixcut-row">
-          <button class="mixcut-btn primary" data-mixcut="submit" type="submit" disabled>نشر</button>
+        <div class="publish-body">
+          <h2 id="publishTitle">نشر مقطع</h2>
+          <div class="publish-drop" data-mixcut="drop">
+            <span class="publish-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
+            <div>
+              <strong data-mixcut="fileName" dir="auto">اختر فيديو من جهازك</strong>
+              <small data-mixcut="fileHint">اضغط هنا أو اسحب الملف وأفلته</small>
+            </div>
+            <input data-mixcut="file" type="file" aria-label="اختر فيديو" aria-describedby="publishRules" accept="video/mp4,video/quicktime,video/webm,.mov" />
+          </div>
+          <ul class="publish-rules" id="publishRules">
+            <li>عمودي 9:16</li>
+            <li>من 15 إلى 30 ثانية</li>
+            <li>MP4 أو MOV أو WebM</li>
+            <li>حتى 100 ميغابايت</li>
+          </ul>
+          <label>
+            <span class="publish-label">الوصف <span data-mixcut="captionCount" dir="ltr">0 / 300</span></span>
+            <textarea data-mixcut="captionInput" maxlength="300" rows="3" dir="auto" placeholder="اكتب وصفاً قصيراً لمقطعك (اختياري)"></textarea>
+          </label>
+          <label class="publish-progress">
+            <span class="publish-label">تقدّم الرفع</span>
+            <progress data-mixcut="progress" max="1" value="0" hidden></progress>
+          </label>
+          <p class="publish-status" data-mixcut="uploadStatus" role="status"></p>
+          <h3 data-mixcut="mineTitle" hidden>مقاطعي</h3>
+          <ul class="publish-mine" data-mixcut="mine" aria-live="polite"></ul>
+        </div>
+        <div class="publish-foot">
+          <button class="mixcut-btn primary" data-mixcut="submit" type="submit" aria-describedby="publishRules" disabled>نشر</button>
           <button class="mixcut-btn" data-mixcut="close" type="button">إغلاق</button>
         </div>
       </form>
-      <h3 data-mixcut="mineTitle" hidden>مقاطعي</h3>
-      <ul data-mixcut="mine" aria-live="polite"></ul>
     </dialog>
 
     <dialog class="mixcut-dialog" data-mixcut="reportDialog" aria-label="الإبلاغ عن المقطع">
