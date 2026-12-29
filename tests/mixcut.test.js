@@ -5,7 +5,7 @@ import { readMixcutConfig } from "../src/lib/config.js";
 import {
   backoffMs, checkFile, checkVideo, createFeed, createLike, createPoller, mixcutError, pendingClips, sharedId, shareUrl, windowState, withRetry
 } from "../src/mixcut/core.js";
-import { uploadMessage } from "../src/mixcut/publisher.js";
+import { createPublisher, uploadMessage } from "../src/mixcut/publisher.js";
 import { playback } from "../src/mixcut/stream.js";
 import { createUpload, newKey } from "../src/mixcut/upload.js";
 
@@ -167,6 +167,40 @@ it("فشل بدء الرفع يصل كخطأ وعد، وإعادة المحاو�
   const keys = uploadIntent.mock.calls.map(([body]) => body.idempotencyKey);
   expect(keys[0]).toBeTruthy();
   expect(keys[0]).toBe(keys[1]);
+});
+
+it("اختيار الفيديو لا يعتمد على تحميل كود لاحق، قد يُحذف مع نشر جديد", () => {
+  for (const file of ["src/composer.js", "src/mixcut/publisher.js"]) expect(readFileSync(file, "utf8")).not.toMatch(/import\(/);
+});
+
+it("أداة الرفع لم تُحمَّل: سبب واضح، ولا يُحجز مقطع على الخادم", async () => {
+  vi.doMock("tus-js-client", () => { throw new Error("404"); });
+  const uploadIntent = vi.fn();
+  const upload = createUpload({ file: { name: "a.mp4", type: "video/mp4", size: 5 }, durationSec: 20, caption: "", api: { uploadIntent } });
+  const error = await upload.start().catch(each => each);
+  vi.doUnmock("tus-js-client");
+  expect(error.code).toBe("uploader_missing");
+  expect(uploadMessage(error, true)).toContain("حدّث الصفحة");
+  expect(uploadIntent).not.toHaveBeenCalled();
+});
+
+it("بعد فشل: الملف نفسه يكمل رفعه، والملف الجديد لا يرث رفع السابق", async () => {
+  vi.stubGlobal("document", { addEventListener() {} });
+  vi.stubGlobal("addEventListener", () => {});
+  vi.stubGlobal("removeEventListener", () => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const uploadIntent = vi.fn(async () => { throw mixcutError("provider_error", 502); });
+  const publisher = createPublisher({ api: { uploadIntent }, onResult() {} });
+  const clip = (name, size) => ({ file: { name, type: "video/mp4", size }, durationSec: 20 });
+  const first = clip("a.mp4", 5);
+  for (const [each, caption] of [[first, "x"], [first, "x"], [clip("b.mp4", 9), "x"], [first, "y"]]) {
+    await expect(publisher.publish({ clip: each, caption, onProgress() {} })).rejects.toMatchObject({ code: "provider_error" });
+  }
+  vi.unstubAllGlobals();
+  const sent = uploadIntent.mock.calls.map(([body]) => body);
+  expect(sent.map(({ sizeBytes }) => sizeBytes)).toEqual([5, 5, 9, 5]);
+  expect(sent[0].idempotencyKey).toBe(sent[1].idempotencyKey);
+  expect(new Set(sent.map(({ idempotencyKey }) => idempotencyKey)).size).toBe(3);
 });
 
 it("رسالة فشل الرفع تصف السبب", () => {

@@ -1,4 +1,7 @@
 import { PHOTO_TYPES, preparePostImage } from "./lib/avatar.js";
+// استيراد ثابت: تحميلهما عند اختيار الفيديو يفشل في صفحة فُتحت قبل آخر نشر، لأن أسماء الملفات تتغير معه
+import { createApi } from "./mixcut/api.js";
+import { createPublisher, messageOf, readClip, RESULTS, UPLOADED, uploadMessage } from "./mixcut/publisher.js";
 import { profileMessage } from "./onboarding.js";
 
 const MAX_TEXT = 600;
@@ -26,8 +29,6 @@ export function initComposer({ toast, publishPost, videoReady }) {
   let turn = 0;
   let busy = false;
   let account = null;
-  /** وحدات MixCut تُحمَّل عند أول فيديو فقط. */
-  let modules = null;
   let publisher = null;
   let typeBefore = null;
 
@@ -77,13 +78,6 @@ export function initComposer({ toast, publishPost, videoReady }) {
     resetAttachment();
   }
 
-  const loadVideoModules = () => modules ??= Promise.all([import("./mixcut/publisher.js"), import("./mixcut/api.js")])
-    .then(([publisherModule, { createApi }]) => ({ ...publisherModule, createApi }))
-    .catch((error) => {
-      modules = null;
-      throw error;
-    });
-
   async function attach(file) {
     resetAttachment();
     say("");
@@ -98,7 +92,6 @@ export function initComposer({ toast, publishPost, videoReady }) {
     try {
       if (kind === "video") {
         if (!videoReady) throw "رفع الفيديو غير مفعّل حالياً";
-        const { readClip, messageOf } = await loadVideoModules();
         const clip = await readClip(file).catch((error) => { throw messageOf(error); });
         if (mine !== turn) return;
         attachment = { kind, clip };
@@ -126,10 +119,8 @@ export function initComposer({ toast, publishPost, videoReady }) {
     $("attachProgress").value = 0;
     $("attachProgress").hidden = false;
     say("جارٍ الرفع… أبقِ الصفحة مفتوحة");
-    let messages;
     try {
-      messages = await loadVideoModules();
-      publisher ??= messages.createPublisher({ api: messages.createApi(account.client), onResult: showResult });
+      publisher ??= createPublisher({ api: createApi(account.client), onResult: showResult });
       await publisher.publish({
         clip: attachment.clip, caption, onProgress: (ratio) => { $("attachProgress").value = ratio; }
       });
@@ -137,17 +128,17 @@ export function initComposer({ toast, publishPost, videoReady }) {
       if (owner.userId !== account?.userId) return refresh();
       text.value = "";
       clearAttachment();
-      say(messages.UPLOADED, "ok");
+      say(UPLOADED, "ok");
     } catch (error) {
       busy = false;
       button.textContent = "إعادة المحاولة";
-      say(messages ? messages.uploadMessage(error) : "تعذّر تحميل أداة الرفع. تحقق من الاتصال وأعد المحاولة", "error");
+      say(uploadMessage(error), "error");
       refresh();
     }
   }
 
-  async function showResult(status) {
-    const [message, tone] = (await loadVideoModules()).RESULTS[status];
+  function showResult(status) {
+    const [message, tone] = RESULTS[status];
     // تبويب آخر مفتوح، أو رفع جارٍ لا تُغطى رسالته
     if (busy || text.offsetParent === null) toast(message);
     else say(message, tone);
