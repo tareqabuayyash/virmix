@@ -145,15 +145,15 @@ export function initInbox({ toast, onSession, openReport }) {
     guard(renderList);
   });
 
-  // بطاقة الطرف الآخر. الاسم وحده متاح: RLS تحصر قراءة profiles بصاحب الحساب
+  // بطاقة الطرف الآخر
   $("inboxPerson").addEventListener("click", () => {
     const chat = chatsById.get(openId);
     if (!chat?.peerId) return;
     const dialog = $("personDialog");
     renderProfileCard(dialog, {
-      person: { id: chat.peerId, name: chat.name },
+      person: { id: chat.peerId, name: chat.name, bio: chat.bio, avatarUrl: chat.avatarUrl },
+      graph: inbox.graph,
       lang: document.documentElement.lang,
-      toast,
       onClose: () => dialog.close(),
       onMessage() {
         dialog.close();

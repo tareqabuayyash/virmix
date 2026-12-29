@@ -38,7 +38,10 @@
 .person-actions .on:hover{border-color:var(--brand-deep);background:var(--brand-deep)}
 .person-actions [aria-disabled="true"],.person-actions [aria-disabled="true"]:hover{border-style:dashed;border-color:var(--line);background:var(--field);color:var(--mut);cursor:not-allowed}
 .person-actions svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.person-actions [aria-busy="true"]{opacity:.7;cursor:progress}
 .person-note{margin:var(--s3) 0 0;font-size:12.5px}
+.person-note:empty{display:none}
+.person-decline{min-height:44px;font-size:13px}
 /* شاشات 300 و320: الأيقونة فوق النص، فتبقى الأزرار الثلاثة في صف واحد */
 @container (max-width:340px){
   .person-body{padding-inline:var(--s3)}
