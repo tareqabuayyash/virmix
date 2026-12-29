@@ -1,11 +1,11 @@
 /** أوزان ترتيب الخلاصة وتبويب MixCut. كل الضبط من هنا. */
 export const RANKING = {
-  freshnessWeight: 1,
+  freshnessWeight: 1.5,
   /** تنخفض الحداثة إلى النصف كل هذه المدة. */
   halfLifeHours: 24,
-  engagementWeight: 0.6,
+  engagementWeight: 0.35,
   /** التعليق أثقل من الإعجاب. */
-  commentWeight: 2,
+  commentWeight: 1.5,
   /** أقل مقام لنسبة التفاعل: لا قسمة على صفر، ولا إعجاب واحد بمشاهدة واحدة يساوي 100%. */
   minViews: 20,
   /** خصم من درجة عنصر يلي عنصراً للمنشئ نفسه. 0 يلغيه. */
