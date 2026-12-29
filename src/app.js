@@ -153,12 +153,15 @@ function order(posts, shownClips) {
 
 /** قاعدة البيانات لا تكشف صاحب المقطع للآخرين، فيُعرف مقطع المستخدم نفسه وحده. */
 function authorOfClip({ id }) {
-  if (!clips.isMine(id)) return { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M" };
+  if (!clips.isMine(id)) return { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M", linked: false };
   // المصدر نفسه الذي يقرأ منه renderHeader
   const saved = profileStore.get();
   const { name } = loadProfile();
-  return { name, avatarUrl: saved?.avatarUrl, letter: profileBadge(saved).initial ?? name[0] };
+  return { name, avatarUrl: saved?.avatarUrl, letter: profileBadge(saved).initial ?? name[0], linked: true };
 }
+
+/** صفحة الناشر. متاحة لصاحب الحساب فقط: لا صفحة عامة للآخرين، وصاحب مقاطعهم غير مكشوف. */
+const authorLink = (name) => `<button class="author-link" data-tab="حسابي" type="button" aria-label="الصفحة الشخصية: ${esc(name)}"></button>`;
 
 function postHtml(p) {
   const commentsHtml = (p.comments || []).map(c =>
@@ -171,9 +174,10 @@ function postHtml(p) {
         <div class="post-author">
           <div class="mini-ava">${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
-            <div style="font-weight:700;font-size:14px">${esc(p.author)}</div>
+            <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
             <div class="muted">${esc(typeLabel(p.type))} • ${esc(p.time)}</div>
           </div>
+          ${isOwn(p) ? authorLink(p.author) : ""}
         </div>
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
@@ -334,7 +338,10 @@ document.getElementById("feed").addEventListener("submit", (e) => {
 
 document.addEventListener("click", (e) => {
   const nav = e.target.closest("[data-tab]");
-  if (nav) { activeTab = nav.dataset.tab; renderFeed(); }
+  if (!nav) return;
+  activeTab = nav.dataset.tab;
+  renderFeed();
+  if (nav.matches("#homeBtn,#accountProfile,.author-link")) scrollTo({ top: 0 });
 });
 
 document.getElementById("q").addEventListener("input", (e) => {
@@ -542,7 +549,6 @@ function closeEdit() {
   document.getElementById("openEditBtn").focus();
 }
 
-for (const id of ["homeBtn", "accountProfile"]) document.getElementById(id).addEventListener("click", () => scrollTo({ top: 0 }));
 document.getElementById("openEditBtn").addEventListener("click", () => {
   const saved = profileStore.get();
   document.getElementById("inName").value = saved?.name ?? "";

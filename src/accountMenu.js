@@ -1,5 +1,7 @@
 // قائمة الحساب تحت شارة الاسم. تفتح وتغلق فقط: كل عنصر فيها ينفّذه معالجه الموجود
 // ([data-tab] في app.js، و[data-later-open] في profileLater.js، و[data-sign-out] في auth.js).
+import { placeMenu } from "./postMenu.js";
+
 export function initAccountMenu() {
   const trigger = document.getElementById("profileBtn");
   const menu = document.getElementById("accountMenu");
@@ -16,6 +18,10 @@ export function initAccountMenu() {
     if (!menu.hidden) return close();
     menu.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
+    const view = { width: document.documentElement.clientWidth, height: innerHeight, top: 0 };
+    const { left, top } = placeMenu(trigger.getBoundingClientRect(), menu.getBoundingClientRect(), view);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top + 4}px`;
     items()[0].focus({ preventScroll: true });
   });
   // التركيز يعود إلى الشارة قبل تنفيذ العنصر، فتعيده إليها أي نافذة يفتحها
@@ -40,6 +46,9 @@ export function initAccountMenu() {
   document.addEventListener("pointerdown", (e) => {
     if (!menu.contains(e.target) && !trigger.contains(e.target)) close();
   }, true);
+
+  // الموضع محسوب للعرض الحالي: تدوير الهاتف يغيّره
+  addEventListener("resize", () => close());
 
   return { close };
 }

@@ -117,6 +117,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
             <div class="clip-author"></div>
             <div class="muted clip-meta"><span><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi></span><span class="clip-views"></span></div>
           </div>
+          <button class="author-link" data-tab="حسابي" type="button" hidden></button>
         </div>
       </div>
       ${clip.caption ? `<div class="post-body" dir="auto">${esc(clip.caption)}</div>` : ""}
@@ -170,12 +171,16 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
   }
 
   /** place يفصل بطاقة الخلاصة عن بطاقة الملف للمقطع نفسه. */
-  function card(place, clip, { name: author, avatarUrl, letter }) {
+  function card(place, clip, { name: author, avatarUrl, letter, linked }) {
     const key = `${place}:${clip.id}`;
     if (!cards.has(key)) cards.set(key, createCard(clip));
     const { el } = cards.get(key);
     paintLoadedAvatar(el.querySelector(".mini-ava"), avatarUrl, letter);
     el.querySelector(".clip-author").textContent = author;
+    // مقطع شخص آخر يبقى بلا رابط، وداخل الملف الشخصي لا حاجة إليه
+    const link = el.querySelector(".author-link");
+    link.hidden = !linked || place !== "feed";
+    link.setAttribute("aria-label", `الصفحة الشخصية: ${author}`);
     // البطاقة محفوظة بين مرات الرسم، والعدد قد يصل أحدث مع إعادة التحميل
     el.querySelector(".clip-views").textContent = viewsText(clip.views_count);
     return el;

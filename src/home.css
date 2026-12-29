@@ -107,6 +107,11 @@
 #feedView .post{margin-bottom:14px;padding:var(--s4) var(--s4) 6px}
 #feedView .post-head{align-items:flex-start;margin-bottom:10px}
 #feedView .post-author{gap:var(--s3);min-width:0}
+/* زر شفاف فوق الصورة والاسم معاً، فتبقى بنيتهما كما هي */
+.post-author{position:relative}
+.author-link{position:absolute;inset:-4px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer}
+.author-link[hidden]{display:none}
+.post-author:has(.author-link:not([hidden]):hover) :is(.clip-author,.author-name){color:var(--acc);text-decoration:underline}
 #feedView .post-author>div:last-child{min-width:0;overflow-wrap:anywhere}
 #feedView .post-author>div:last-child>div:first-child{font-size:15px!important;line-height:1.5}
 #feedView .mini-ava{width:44px;height:44px;font-size:17px;background:linear-gradient(145deg,var(--brand-bright),var(--brand));color:#fff}
@@ -186,9 +191,8 @@
 @media(prefers-reduced-motion:reduce){.post-more,.post-menu *{transition:none!important}}
 
 /* ---------- قائمة الحساب ---------- */
-.account{position:relative}
-/* overflow-x:clip على الشريط لا يقصها، فهي داخل عرضه وتنزل عمودياً */
-.account-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;width:220px}
+/* fixed كقائمة المنشور، فوق بطاقات الصفحة والشريط السفلي. accountMenu.js يضعها تحت الشارة */
+.account-menu{width:220px}
 /* قناع CSS كأزرار الملف: auth.js يبدّل نص زر الخروج فيمحو أي أيقونة بداخله */
 .account-menu .post-menu-item::before{content:"";width:21px;height:21px;flex:none;background:var(--mut);-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
 .account-menu .post-menu-item:is(:hover,:focus-visible)::before{background:currentColor}

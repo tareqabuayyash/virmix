@@ -12,7 +12,7 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 /* ---------- الشريط العلوي ---------- */
 .topbar{position:sticky;top:0;z-index:30;background:var(--brand);color:#fff;box-shadow:0 1px 4px rgba(74,16,44,.35)}
 .topbar-in>*,.top-actions>*,.layout>*{min-width:0}
-.topbar-in,.layout,#profilePage{overflow-x:clip}
+.layout,#profilePage{overflow-x:clip}
 .topbar-in{max-width:1060px;margin:0 auto;padding:10px var(--edge-right) 10px var(--edge-left);display:flex;gap:12px;align-items:center;justify-content:space-between}
 .brand{padding:0;border:0;background:none;color:inherit;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:.3px}
 .logo{width:36px;height:36px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center}
