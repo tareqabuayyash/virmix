@@ -1,5 +1,6 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
 import { esc } from "./lib/text.js";
+import { createViewTracker } from "./lib/viewTracker.js";
 import { createApi } from "./mixcut/api.js";
 import { createFeed, shareUrl } from "./mixcut/core.js";
 import { attach, playback } from "./mixcut/stream.js";
@@ -19,10 +20,12 @@ export function matchClips(clips, { tab, query = "" }) {
 }
 
 /** onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد. */
-export function createClips({ cdnHost, onChange }) {
+export function createClips({ cdnHost, onChange, storage }) {
   let client = null;
   let userId = null;
   let api = null;
+  /** للمسجّل فقط: الخادم لا يحتسب مشاهدة الزائر. */
+  let views = null;
   let feed = null;
   let items = [];
   let mine = [];
@@ -143,6 +146,7 @@ export function createClips({ cdnHost, onChange }) {
       button.hidden = true;
       frame.append(video);
       player.video = video;
+      views?.watch(video, clip.id);
       player.stream = attach(video, urls.src, fail);
       // المتصفح قد يمنع التشغيل التلقائي بعد انتظار التحميل: تبقى أزرار الفيديو ظاهرة
       player.stream.ready.then(() => { if (player.video === video) video.play().catch(() => {}); }, () => {});
@@ -176,6 +180,13 @@ export function createClips({ cdnHost, onChange }) {
       client = nextClient;
       userId = nextUserId;
       api = client && createApi(client);
+      views = client && userId && createViewTracker({
+        storage, storageKey: `virmix_views_v1:${userId}`,
+        async send(id) {
+          const { error } = await client.rpc("mixcut_record_view", { p_mixcut_id: id }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+          if (error) throw new Error(error.message);
+        }
+      });
       items = [];
       mine = [];
       refresh();
