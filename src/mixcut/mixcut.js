@@ -52,8 +52,6 @@ export function showUnavailable(root) {
   });
 }
 
-const STATUS = { processing: "قيد المعالجة", ready: "منشور", failed: "تعذّر نشره", removed: "أزاله فريق VirMix" };
-
 /** @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string }} options */
 export function initMixCut({ client, root, cdnHost }) {
   if (!cdnHost) {
@@ -357,6 +355,13 @@ function setupUpload({ $, api, toast, onPublished }) {
   let mine = new Map();
   let pending = [];
   let checkedOld = false;
+  let feedIsOld = false;
+
+  /** داخل النافذة إن كانت مفتوحة، دون أن يغطي رسالة رفع جارٍ. */
+  function announce(text, tone) {
+    if (dialog.open && !busy) say(text, tone);
+    else toast(text);
+  }
 
   /** يعيد true ما دام بينها مقطع قيد المعالجة. */
   async function showMine() {
@@ -364,11 +369,17 @@ function setupUpload({ $, api, toast, onPublished }) {
     // انقطاع عابر: تبقى القائمة كما هي ويستمر الانتظار
     if (!items) return pending.length > 0;
     pending = pendingClips(items);
-    const published = items.some(({ id, status }) => status === "ready" && mine.get(id) === "processing");
-    const unchanged = items.length === mine.size && items.every(({ id, status }) => mine.get(id) === status);
+    const became = (next) => items.some(({ id, status }) => status === next && mine.get(id) === "processing");
+    const published = became("ready");
+    const failed = became("failed");
     mine = new Map(items.map(({ id, status }) => [id, status]));
-    if (published) onPublished();
-    if (!unchanged) renderMine(items);
+    if (failed) announce("تعذّرت معالجة مقطعك فلم يُنشر. جرّب فيديو آخر", "error");
+    if (published) {
+      announce("نُشر مقطعك في MixCut", "ok");
+      // الصفحة خلف النافذة لا تتغير وهي مفتوحة
+      if (dialog.open) feedIsOld = true;
+      else onPublished();
+    }
     return pending.length > 0;
   }
 
@@ -382,6 +393,7 @@ function setupUpload({ $, api, toast, onPublished }) {
     if (!checkedOld) {
       checkedOld = true;
       const items = await api.mine().catch(() => []);
+      for (const { id, status } of items) if (!mine.has(id)) mine.set(id, status);
       await Promise.allSettled(items.filter(({ status }) => status === "processing").map(({ id }) => api.checkStatus(id)));
     }
     if (await showMine() && !document.hidden) poller.start();
@@ -395,24 +407,6 @@ function setupUpload({ $, api, toast, onPublished }) {
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("pagehide", poller.stop);
 
-  function renderMine(items) {
-    $("mine").replaceChildren(...items.map(({ caption, status }) => {
-      const row = document.createElement("li");
-      const icon = document.createElement("span");
-      icon.className = "publish-icon";
-      icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg>';
-      const name = document.createElement("bdi");
-      name.textContent = name.title = caption || "بلا وصف";
-      const badge = document.createElement("span");
-      badge.className = "publish-badge";
-      badge.dataset.status = status;
-      badge.textContent = STATUS[status];
-      row.append(icon, name, badge);
-      return row;
-    }));
-    $("mineTitle").hidden = !items.length;
-  }
-
   $("open").addEventListener("click", async () => {
     if (!await api.isSignedIn()) return toast(MESSAGES.not_authenticated);
     say("");
@@ -420,6 +414,10 @@ function setupUpload({ $, api, toast, onPublished }) {
     refreshMine();
   });
   $("close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => {
+    if (feedIsOld) onPublished();
+    feedIsOld = false;
+  });
   // Esc أثناء الرفع لا يخفي التقدّم
   dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
 
@@ -465,9 +463,9 @@ function setupUpload({ $, api, toast, onPublished }) {
         ...selected, caption: $("captionInput").value.trim(), api,
         onProgress: (ratio) => { $("progress").value = ratio; }
       });
-      await upload.start();
+      mine.set(await upload.start(), "processing");
       reset();
-      say("اكتمل الرفع. تتحدث الحالة أدناه تلقائياً حتى يُنشر المقطع، ويمكنك إغلاق الصفحة");
+      say("اكتمل الرفع. يُجهَّز مقطعك الآن ويُنشر تلقائياً، ويمكنك إغلاق النافذة", "ok");
       refreshMine();
     } catch (error) {
       console.error("mixcut upload:", error.code ?? error.message, error.status ?? "");
