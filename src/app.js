@@ -39,7 +39,7 @@ let gated = false;
 
 const mixcutConfig = readMixcutConfig(import.meta.env);
 const mixcutReady = Boolean(mixcutConfig);
-const clips = createClips({ cdnHost: mixcutConfig?.cdnHost, onChange: () => renderFeed() });
+const clips = createClips({ cdnHost: mixcutConfig?.cdnHost, storage: localStorage, onChange: () => renderFeed() });
 
 const loadPosts = () => {
   try {
