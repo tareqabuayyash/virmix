@@ -41,9 +41,14 @@
 .mixcut-publish textarea::placeholder{color:var(--mc-mut);opacity:1}
 .mixcut-publish :is(textarea,button):focus-visible{outline:2px solid var(--mc-acc);outline-offset:2px}
 
-.mixcut-publish progress{height:8px;border:0;border-radius:8px;overflow:hidden;background:var(--mc-soft);appearance:none}
+.publish-progress{display:grid;gap:6px}
+.publish-progress:has(progress[hidden]){display:none}
+/* النبض أثناء الرفع وحده، حين يكون حقل الملف معطّلاً: يبيّن أن العمل جارٍ والشريط عند الصفر */
+.mixcut-publish form:has(input:disabled) progress{animation:publish-pulse 1s ease-in-out infinite alternate}
+@keyframes publish-pulse{to{opacity:.55}}
+.mixcut-publish progress{display:block;height:12px;border:1px solid var(--mc-line);border-radius:8px;overflow:hidden;background:var(--mc-soft);appearance:none}
 .mixcut-publish progress::-webkit-progress-bar{background:var(--mc-soft)}
-.mixcut-publish progress::-webkit-progress-value{border-radius:8px;background:var(--mc-acc)}
+.mixcut-publish progress::-webkit-progress-value{border-radius:8px;background:var(--mc-acc);transition:width .3s}
 .mixcut-publish progress::-moz-progress-bar{border-radius:8px;background:var(--mc-acc)}
 .publish-status{padding:9px 12px;border-radius:10px;background:var(--mc-soft)}
 .publish-status:empty{display:none}
@@ -68,11 +73,11 @@
 .mixcut-publish .mixcut-btn.primary{background:var(--mc-acc);color:#fff}
 .mixcut-publish .mixcut-btn:hover:not(:disabled){border-color:var(--mc-acc);background:var(--mc-tint)}
 .mixcut-publish .mixcut-btn.primary:hover:not(:disabled){background:#5b0f2f}
-.mixcut-publish .mixcut-btn:disabled{border-color:var(--mc-line);background:#ebe4e7;color:#76656d;opacity:1}
+.mixcut-publish .mixcut-btn:disabled{border-color:var(--mc-line);background:#ebe4e7;color:#76656d;opacity:1;pointer-events:none}
 @media(max-width:359px){
   .mixcut-publish .publish-body{padding-inline:14px}
   .mixcut-publish .publish-mine{margin-inline:-14px}
   .publish-mine li{padding-inline:14px;gap:8px}
   .publish-foot{padding-inline:14px}
 }
-@media(prefers-reduced-motion:reduce){.publish-drop,.publish-icon{transition:none}}
+@media(prefers-reduced-motion:reduce){.publish-drop,.publish-icon{transition:none}.mixcut-publish form:has(input:disabled) progress{animation:none}}
