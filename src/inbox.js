@@ -6,6 +6,7 @@ import { readConfig } from "./lib/config.js";
 import { createLocalInbox, MAX_MESSAGE } from "./lib/localInbox.js";
 import { createRemoteInbox } from "./lib/remoteInbox.js";
 import { esc } from "./lib/text.js";
+import { renderProfileCard } from "./profileCard.js";
 
 const ERRORS = {
   empty_message: "اكتب رسالة أولاً",
@@ -123,6 +124,7 @@ export function initInbox({ toast, onSession, openReport }) {
     $("inboxList").hidden = id !== null;
     $("inboxThread").hidden = id === null;
     $("inboxTitle").textContent = chat?.name ?? "";
+    $("inboxPerson").disabled = !chat?.peerId;
     $("inboxBlock").hidden = !chat?.peerId;
     text.value = "";
     updateDraft();
@@ -141,6 +143,24 @@ export function initInbox({ toast, onSession, openReport }) {
   $("inboxBack").addEventListener("click", () => {
     showThread(null);
     guard(renderList);
+  });
+
+  // بطاقة الطرف الآخر. الاسم وحده متاح: RLS تحصر قراءة profiles بصاحب الحساب
+  $("inboxPerson").addEventListener("click", () => {
+    const chat = chatsById.get(openId);
+    if (!chat?.peerId) return;
+    const dialog = $("personDialog");
+    renderProfileCard(dialog, {
+      person: { id: chat.peerId, name: chat.name },
+      lang: document.documentElement.lang,
+      toast,
+      onClose: () => dialog.close(),
+      onMessage() {
+        dialog.close();
+        text.focus();
+      }
+    });
+    dialog.showModal();
   });
 
   $("inboxBlock").addEventListener("click", () => {
@@ -205,6 +225,7 @@ export function initInbox({ toast, onSession, openReport }) {
     $("inboxNote").textContent = NOTES[mode];
     $("inboxChats").innerHTML = "";
     $("inboxBlocked").hidden = true;
+    $("personDialog").close();
     showThread(null);
     return guard(renderList);
   }
