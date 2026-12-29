@@ -14,6 +14,7 @@ const isVideo = (file) => file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i
  */
 export function initComposer({ toast, publishPost, videoReady }) {
   const $ = (id) => document.getElementById(id);
+  const root = $("composer");
   const text = $("postText");
   const input = $("postFile");
   const type = $("postType");
@@ -175,6 +176,10 @@ export function initComposer({ toast, publishPost, videoReady }) {
 
   refresh();
   return {
+    /** النقل يبقي المسودة والمرفق والرفع الجاري كما هي. */
+    moveTo(slot) {
+      if (root.parentElement !== slot) slot.append(root);
+    },
     setAccount(next) {
       if (next?.userId !== account?.userId) {
         publisher?.stop();

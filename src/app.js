@@ -94,6 +94,7 @@ function renderFeed() {
   document.getElementById("inboxView").hidden = activeTab !== "رسائل";
   document.getElementById("profilePage").hidden = activeTab !== "حسابي";
   document.getElementById("settingsPage").hidden = activeTab !== "إعدادات";
+  composer.moveTo(document.getElementById(activeTab === "حسابي" ? "profileComposer" : "homeComposer"));
   if (activeTab === "حسابي") renderProfilePage();
   if (activeTab === "إعدادات") renderModeration();
   const feed = document.getElementById("feed");
@@ -173,9 +174,10 @@ function publishPost({ text, media, type }) {
     comments: []
   });
   savePosts(posts);
-  activeTab = "الكل";
+  const onProfile = activeTab === "حسابي";
+  if (!onProfile) activeTab = "الكل";
   renderFeed();
-  toast("تم النشر بنجاح");
+  toast(onProfile ? "تم النشر بنجاح. تجده في الرئيسية" : "تم النشر بنجاح");
 }
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady });
 
