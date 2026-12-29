@@ -45,8 +45,8 @@
 .person-note{margin:var(--s3) 0 0;font-size:12.5px}
 .person-note:empty{display:none}
 .person-decline{min-height:44px;font-size:13px}
-/* شاشات 300 و320: الأيقونة فوق النص، فتبقى الأزرار الثلاثة في صف واحد */
-@container (max-width:340px){
+/* الهاتف: الأيقونة فوق النص، فتبقى الأزرار الثلاثة في صف واحد */
+@container (max-width:380px){
   .person-body{padding-inline:var(--s3)}
   .person-actions{gap:6px}
   .person-actions button{flex-direction:column;gap:2px;min-height:58px;padding-inline:4px;font-size:12px}

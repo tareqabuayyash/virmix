@@ -8,8 +8,10 @@ body{min-height:100vh;padding-bottom:84px}
 
 /* ---------- الشريط العلوي ---------- */
 .topbar{position:sticky;top:0;z-index:30;background:var(--brand);color:#fff;box-shadow:0 1px 4px rgba(74,16,44,.35)}
+.topbar-in>*,.top-actions>*,.layout>*{min-width:0}
+.topbar-in,.layout,#profilePage{overflow-x:clip}
 .topbar-in{max-width:1060px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:.3px}
+.brand{padding:0;border:0;background:none;color:inherit;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:.3px}
 .logo{width:36px;height:36px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center}
 .search{flex:1;max-width:380px}
 .search input{width:100%;background:#fff;border:1px solid transparent;color:var(--txt);border-radius:999px;padding:8px 14px;font-size:13.5px}
@@ -105,6 +107,7 @@ body{min-height:100vh;padding-bottom:84px}
 .identity-actions .btn::before{content:"";width:18px;height:18px;flex:none;background:currentColor;-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
 .identity-actions .btn.ghost::before{color:var(--acc)}
 .pill-edit{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3'/%3E%3C/svg%3E")}
+.pill-profile{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 20c1-4 4-6 8-6s7 2 8 6'/%3E%3C/svg%3E")}
 .pill-details{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h14v16H5zM9 9h6M9 13h6M9 17h3'/%3E%3C/svg%3E")}
 .pill-settings{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h7M17 7h3M4 17h3M13 17h7M14 4.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5zM10 14.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0-5z'/%3E%3C/svg%3E")}
 .pill-in{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 4H5v16h5M20 12H10M13.5 8.5L10 12l3.5 3.5'/%3E%3C/svg%3E")}
@@ -116,7 +119,7 @@ body{min-height:100vh;padding-bottom:84px}
 .identity-status[data-status="synced"]::before{background:var(--ok)}
 .identity-note{margin:var(--s3) 0 0;font-size:12.5px}
 [aria-busy="true"]{cursor:progress}
-.identity-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:var(--s4) 0 0;padding:var(--s3) 0;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);box-shadow:var(--depth-low);text-align:center}
+.identity-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:var(--s4) 0 0;padding:var(--s3) 0;border:1px solid var(--edge);border-radius:var(--radius);background:var(--card);box-shadow:var(--depth-low);text-align:center}
 .identity-stats div{display:flex;flex-direction:column-reverse}
 .identity-stats div+div{border-inline-start:1px solid var(--edge)}
 .identity-stats dt{font-size:12.5px;color:var(--mut)}
@@ -197,20 +200,22 @@ body{min-height:100vh;padding-bottom:84px}
   .cover{height:148px}
   .identity-body{padding:0 var(--s4) var(--s4)}
   .identity-actions{width:100%;padding-top:var(--s1)}
+  .identity-stats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:var(--s3)}
+  .identity-stats div:nth-child(4){border-inline-start:0}
   .identity-actions .btn{flex:1 0 auto;padding-inline:8px}
 }
 @media(max-width:480px){
   .layout{padding:0 10px}
   .profile-chip bdi{max-width:64px}
   /* مع زر الدخول لا يتسع الشريط للاسم أيضاً */
-  #loginBtn:not([hidden])~.profile-chip bdi{display:none}
-  #loginBtn:not([hidden])~.profile-chip{padding:3px}
+  #loginBtn:not([hidden])~.account .profile-chip bdi{display:none}
+  #loginBtn:not([hidden])~.account .profile-chip{padding:3px}
 }
 /* الشعار وحده يكفي هنا، والمساحة للبحث. الاسم يبقى لقارئ الشاشة */
 @media(max-width:460px){
   .topbar-in{padding-inline:10px;gap:8px}
   .search input{padding-inline:11px}
-  .brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .bottom-nav{padding-inline:4px}
   .bottom-nav button{padding-inline:7px}
 }
@@ -234,7 +239,7 @@ body{min-height:100vh;padding-bottom:84px}
 #onboardingSave{width:100%}
 #onboardingPage .onboarding-out{margin:var(--s4) 0 0;text-align:center}
 .link-btn[hidden]{display:none}
-.gated .side-left,.gated .side-right,.gated .bottom-nav,.gated .search,.gated .profile-chip{display:none}
+.gated .side-left,.gated .side-right,.gated .bottom-nav,.gated .search,.gated .account{display:none}
 /* dir=auto بلا نص يعود إلى اليسار، فيظهر التلميح العربي في غير مكانه */
 [dir="auto"]:placeholder-shown{direction:rtl}
 
@@ -334,7 +339,7 @@ body{min-height:100vh;padding-bottom:84px}
 /* حد رفيع كي لا تختفي حافة الصورة الفاتحة على البطاقة البيضاء */
 .identity .avatar{box-shadow:0 0 0 1px var(--line)}
 .photo-preview.has-photo{box-shadow:0 0 0 1px var(--line)}
-/* شاشات 360: تبقى أزرار الملف الأربعة في صفين */
+/* شاشات 360 وأضيق */
 @media(max-width:374px){
   .identity-actions .btn{gap:4px;padding-inline:6px;font-size:12.5px}
   .identity-actions .btn::before{width:16px;height:16px}

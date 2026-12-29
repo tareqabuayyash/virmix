@@ -6,7 +6,7 @@ import { esc } from "./lib/text.js";
 
 const TEXT = {
   ar: {
-    follow: "متابعة", following: "متابَع", add: "إضافة صديق", pending: "قيد الانتظار", accept: "قبول الصداقة", friends: "أصدقاء", message: "رسالة",
+    follow: "متابعة", following: "متابَع", add: "إضافة صديق", pending: "قيد الانتظار", accept: "قبول الصداقة", friends: "أصدقاء", message: "إرسال رسالة",
     close: "إغلاق", decline: "رفض الطلب", incoming: "أرسل إليك طلب صداقة",
     unfriend: (name) => `إزالة ${name} من الأصدقاء؟`,
     unavailable: "المتابعة والصداقة غير متاحتين بعد",
@@ -17,7 +17,7 @@ const TEXT = {
     request_gone: "لم يعد الطلب موجوداً"
   },
   en: {
-    follow: "Follow", following: "Following", add: "Add Friend", pending: "Pending", accept: "Accept", friends: "Friends", message: "Message",
+    follow: "Follow", following: "Following", add: "Add Friend", pending: "Pending", accept: "Accept", friends: "Friends", message: "Send Message",
     close: "Close", decline: "Decline request", incoming: "Sent you a friend request",
     unfriend: (name) => `Remove ${name} from friends?`,
     unavailable: "Following and friends aren't available yet",

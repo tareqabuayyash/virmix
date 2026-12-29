@@ -1,3 +1,4 @@
+import { initAccountMenu } from "./accountMenu.js";
 import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
 import { initProfileLater } from "./profileLater.js";
@@ -66,10 +67,10 @@ function syncNav() {
   const targets = [
     ...document.querySelectorAll("#sideNav .nav-btn"),
     ...document.querySelectorAll("#chips .chip"),
-    ...document.querySelectorAll("#bottomNav button"),
-    document.getElementById("profileBtn")
+    ...document.querySelectorAll("#bottomNav button")
   ];
   targets.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
+  document.getElementById("profileBtn").classList.toggle("active", activeTab === "حسابي");
 }
 
 function renderHeader() {
@@ -78,7 +79,7 @@ function renderHeader() {
   const hasPhoto = paintPhoto(document.getElementById("chipPhoto"), profileStore.get()?.avatarUrl);
   document.getElementById("chipInitial").textContent = hasPhoto ? "" : badge.initial ?? "";
   document.getElementById("chipIcon").toggleAttribute("hidden", hasPhoto || Boolean(badge.initial));
-  document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `حسابي: ${badge.name}` : "حسابي");
+  document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `قائمة الحساب: ${badge.name}` : "قائمة الحساب");
 }
 
 function renderFeed() {
@@ -179,6 +180,7 @@ function publishPost({ text, media, type }) {
   renderFeed();
   toast(onProfile ? "تم النشر بنجاح. تجده في الرئيسية" : "تم النشر بنجاح");
 }
+const accountMenu = initAccountMenu();
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady });
 
 document.getElementById("feed").addEventListener("click", (e) => {
@@ -301,6 +303,10 @@ document.getElementById("q").addEventListener("input", (e) => {
 
 // ---------- الصفحة الشخصية ----------
 
+const NO_FOLLOWS = { followers: 0, following: 0 };
+/** آخر أعداد معروفة لصاحب الحساب. صفر للزائر، أو إن تعذّرت القراءة. */
+let followCounts = NO_FOLLOWS;
+
 function renderProfilePage() {
   const saved = profileStore.get();
   const { initial } = profileBadge(saved);
@@ -320,7 +326,15 @@ function renderProfilePage() {
   set("idReports", moderation.reportCount());
   set("idBlocked", moderation.blocked().length);
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
+  set("idFollowers", followCounts.followers);
+  set("idFollowing", followCounts.following);
   const current = account;
+  current?.followCounts().then((counts) => {
+    if (current !== account) return;
+    followCounts = counts;
+    set("idFollowers", counts.followers);
+    set("idFollowing", counts.following);
+  }, () => {});
   current?.blockedCount().then((remote) => {
     if (current === account) set("idBlocked", moderation.blocked().length + remote);
   }, () => {});
@@ -477,7 +491,7 @@ function closeEdit() {
   document.getElementById("openEditBtn").focus();
 }
 
-document.getElementById("profileBtn").addEventListener("click", () => scrollTo({ top: 0 }));
+for (const id of ["homeBtn", "accountProfile"]) document.getElementById(id).addEventListener("click", () => scrollTo({ top: 0 }));
 document.getElementById("openEditBtn").addEventListener("click", () => {
   const saved = profileStore.get();
   document.getElementById("inName").value = saved?.name ?? "";
@@ -685,6 +699,8 @@ function onSession({ account: next }) {
   later.setAccount(account);
   photos.close();
   composer.setAccount(account);
+  followCounts = NO_FOLLOWS;
+  accountMenu.close();
   if (account) {
     // حساب مكتمل معروف على هذا الجهاز يدخل فوراً. غيره ينتظر إجابة الخادم
     gated = !profileStore.isOnboarded(account.userId);

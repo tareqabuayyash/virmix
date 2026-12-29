@@ -179,3 +179,13 @@
 .post-submenu[data-side="inline"] p{margin:4px 10px 6px}
 .post-menu-item[aria-expanded="true"]:has(+[data-side="inline"]) .chevron{transform:rotate(-90deg)}
 @media(prefers-reduced-motion:reduce){.post-more,.post-menu *{transition:none!important}}
+
+/* ---------- قائمة الحساب ---------- */
+.account{position:relative}
+/* overflow-x:clip على الشريط لا يقصها، فهي داخل عرضه وتنزل عمودياً */
+.account-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;width:220px}
+/* قناع CSS كأزرار الملف: auth.js يبدّل نص زر الخروج فيمحو أي أيقونة بداخله */
+.account-menu .post-menu-item::before{content:"";width:21px;height:21px;flex:none;background:var(--mut);-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+.account-menu .post-menu-item:is(:hover,:focus-visible)::before{background:currentColor}
+.account-menu .post-menu-item[hidden]{display:none}
+.account-menu .pill-out{margin-top:6px;border-top:1px solid var(--edge);border-radius:0 0 11px 11px}

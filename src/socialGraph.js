@@ -13,8 +13,9 @@ const graphError = (code) => Object.assign(new Error(code), { code });
  */
 export function createSocialGraph({ client, userId }) {
   async function run(query) {
-    const { data, error } = await query.abortSignal(AbortSignal.timeout(TIMEOUT_MS));
-    if (!error) return data;
+    const { data, count, error } = await query.abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    // طلب العدد وحده لا يعيد صفوفاً
+    if (!error) return data ?? count;
     if (MISSING.includes(error.code)) throw graphError("unavailable");
     if (error.code === DUPLICATE) throw graphError("duplicate");
     throw graphError(["not_allowed", "rate_limited"].includes(error.message) ? error.message : "failed");
@@ -82,5 +83,12 @@ export function createSocialGraph({ client, userId }) {
     await run(client.from("friendships").delete().or(pair(targetUserId)));
   }
 
-  return { getRelationshipState, toggleFollow, sendFriendRequest, acceptFriendRequest, cancelOrRemoveFriend };
+  /** أعداد صاحب الحساب نفسه. RLS لا تسمح بقراءة متابعات غيره. */
+  async function getFollowCounts() {
+    const count = (column) => run(client.from("follows").select("*", { count: "exact", head: true }).eq(column, userId));
+    const [followers, following] = await Promise.all([count("following_id"), count("follower_id")]);
+    return { followers: followers ?? 0, following: following ?? 0 };
+  }
+
+  return { getFollowCounts, getRelationshipState, toggleFollow, sendFriendRequest, acceptFriendRequest, cancelOrRemoveFriend };
 }
