@@ -134,3 +134,15 @@ it("الصفحات القانونية متسقة: بريد التواصل وال
   for (const page of [privacy, terms]) expect(page).toContain("13 سنة فأكثر");
   for (const page of [privacy, terms, deletion]) expect(page).toContain("مدة أقصاها 30 يوماً");
 });
+
+it("قائمة الحساب تعيد استخدام المعالجات الحالية، دون معرّفات مكررة أو أزرار مكررة في بطاقة الملف", () => {
+  const html = read("index.html");
+  const between = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
+  const menu = between('id="accountMenu"', "</div>");
+  for (const hook of ['data-tab="حسابي"', "data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
+  const actions = between('class="identity-actions"', "</div>");
+  expect(actions).toContain('id="openEditBtn"');
+  expect(actions).not.toMatch(/data-later-open|data-tab|data-sign-out/);
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
+});

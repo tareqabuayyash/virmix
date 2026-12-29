@@ -9,6 +9,7 @@
 | `src/app.js` و`src/styles.css` | منطق الواجهة وتنسيقها |
 | `src/theme.css` | ألوان الهوية والخط والمسافات. **ابدأ منه لتغيير الشكل** |
 | `src/profileCard.js` و`src/profileCard.css` | بطاقة الملف |
+| `src/accountMenu.js` | قائمة الحساب تحت شارة الاسم. تفتح وتغلق فقط، والتنفيذ للمعالجات الموجودة |
 | `src/socialGraph.js` | المتابعة والصداقة. قبل تطبيق هجرة `20270103` يبقى زراهما معطّلين |
 | `src/lib/` | دوال مستقلة عن الصفحة وقابلة للاختبار |
 | `mixcut.html` و`src/mixcut/` و`supabase/functions/mixcut/` | وحدة [MixCut](MIXCUT.md) المعزولة |

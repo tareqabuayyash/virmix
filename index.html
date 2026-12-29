@@ -16,19 +16,27 @@
 <body>
   <header class="topbar">
     <div class="topbar-in">
-      <div class="brand">
-        <div class="logo">V</div>
-        <span>VirMix</span>
-      </div>
       <div class="search">
         <input id="q" type="search" placeholder="ابحث في VirMix" aria-label="ابحث في المنشورات" />
       </div>
       <div class="top-actions">
         <button class="btn sm" id="loginBtn" data-auth-open="welcome" type="button" hidden>دخول</button>
-        <button class="profile-chip" id="profileBtn" data-tab="حسابي" type="button">
-          <span class="chip-avatar" id="chipPhoto" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
-          <bdi id="chipLabel">حسابي</bdi>
+        <button class="brand" id="homeBtn" data-tab="الكل" type="button" aria-label="VirMix، الرئيسية">
+          <span class="logo" aria-hidden="true">V</span>
+          <span class="brand-name">VirMix</span>
         </button>
+        <div class="account">
+          <button class="profile-chip" id="profileBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenu">
+            <span class="chip-avatar" id="chipPhoto" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
+            <bdi id="chipLabel">حسابي</bdi>
+          </button>
+          <div class="post-menu account-menu" id="accountMenu" role="menu" aria-label="قائمة الحساب" hidden>
+            <button class="post-menu-item pill-profile" id="accountProfile" data-tab="حسابي" type="button" role="menuitem" tabindex="-1">حسابي</button>
+            <button class="post-menu-item pill-details" data-later-open type="button" role="menuitem" tabindex="-1" hidden>تفاصيل إضافية</button>
+            <button class="post-menu-item pill-settings" data-tab="إعدادات" type="button" role="menuitem" tabindex="-1">الإعدادات</button>
+            <button class="post-menu-item pill-out" data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -201,13 +209,12 @@
           <div class="brand-rule" aria-hidden="true">VirMix</div>
           <div class="identity-actions">
             <button class="btn pill-edit" id="openEditBtn" type="button" aria-controls="profileEdit">تعديل الملف الشخصي</button>
-            <button class="btn ghost pill-details" data-later-open type="button" hidden>تفاصيل إضافية</button>
-            <button class="btn ghost pill-settings" data-tab="إعدادات" type="button">الإعدادات</button>
             <button class="btn ghost pill-in" id="profileLoginBtn" data-auth-open="signIn" type="button" hidden>تسجيل الدخول</button>
-            <button class="btn ghost pill-out" data-sign-out type="button" hidden>تسجيل الخروج</button>
           </div>
           <p class="identity-status muted" id="idStatus"></p>
           <dl class="identity-stats">
+            <div><dt>متابعين</dt><dd id="idFollowers">0</dd></div>
+            <div><dt>يتابع</dt><dd id="idFollowing">0</dd></div>
             <div><dt>منشور</dt><dd id="idPosts">0</dd></div>
             <div><dt>محفوظ</dt><dd id="idSaved">0</dd></div>
             <div><dt>بلاغ</dt><dd id="idReports">0</dd></div>

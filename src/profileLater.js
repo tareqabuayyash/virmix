@@ -149,7 +149,7 @@ export function initProfileLater({ getProfile, saveBio, onSaved, toast }) {
     $("laterCardText").textContent = account?.usernameTaken
       ? `حُجز اسم المستخدم @${account.wantedUsername} قبل تأكيد حسابك. اختر اسماً آخر.`
       : "أضف صورة ونبذة وتفاصيل أخرى متى شئت. كلها اختيارية.";
-    for (const button of document.querySelectorAll("#profilePage [data-later-open]")) button.hidden = !account;
+    for (const button of document.querySelectorAll("#accountMenu [data-later-open]")) button.hidden = !account;
     $("idUsername").hidden = !account?.username;
     $("idUsername").textContent = account?.username ? `@${account.username}` : "";
   }

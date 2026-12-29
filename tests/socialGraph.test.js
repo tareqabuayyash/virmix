@@ -155,6 +155,13 @@ describe("الخدمة", () => {
     expect(await read([], [{ requester_id: B, status: "accepted" }])).toEqual({ isFollowing: false, friendshipStatus: "accepted", isRequester: false });
   });
 
+  it("أعداد المتابعة لصاحب الحساب، وصفر عند غياب العدد", async () => {
+    const { graph, calls } = setup({ data: null, count: 7 }, { data: null, count: 3 });
+    expect(await graph.getFollowCounts()).toEqual({ followers: 7, following: 3 });
+    expect(calls.filter(([, name]) => name === "eq")).toEqual([["follows", "eq", "following_id", A], ["follows", "eq", "follower_id", A]]);
+    expect(await setup({ data: null }, { data: null }).graph.getFollowCounts()).toEqual({ followers: 0, following: 0 });
+  });
+
   it("المتابعة تنعكس، وتكرارها ليس خطأ", async () => {
     expect(await setup({ data: [] }, {}).graph.toggleFollow(B)).toBe(true);
     expect(await setup({ data: [{}] }, {}).graph.toggleFollow(B)).toBe(false);
@@ -171,7 +178,8 @@ describe("الخدمة", () => {
 
   it("النفس ومعرّف غير صالح يُرفضان قبل أي طلب", async () => {
     const { graph, from } = setup();
-    for (const run of Object.values(graph)) {
+    for (const [name, run] of Object.entries(graph)) {
+      if (name === "getFollowCounts") continue; // بلا مستخدم آخر
       for (const id of [A, "x),or(1", undefined]) await expect(run(id)).rejects.toMatchObject({ code: "invalid_user" });
     }
     expect(from).not.toHaveBeenCalled();
