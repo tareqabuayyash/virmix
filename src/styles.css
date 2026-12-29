@@ -96,10 +96,9 @@ body{min-height:100vh;padding-bottom:84px}
 #profilePage h3,#settingsPage h3{margin:0 0 var(--s1);font-size:16px}
 .settings-group{margin:var(--s3) 0 0;font-size:13px;font-weight:700;color:var(--mut)}
 .identity{padding:0;overflow:hidden}
-.cover{position:relative;height:184px;background:var(--brand-fade)}
+.cover{position:relative;height:180px;background:var(--brand-fade)}
 /* الغلاف ينتهي بحافة منحنية: جسم البطاقة يصعد فوقه بزاويتين دائريتين */
 .identity-body{position:relative;margin-top:calc(var(--radius-lg)*-1);padding:0 var(--s5) var(--s5);border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:var(--card)}
-.identity-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:var(--s3)}
 .identity .avatar-wrap{margin-top:-44px}
 .identity .avatar{width:104px;height:104px;border:4px solid var(--card);font-size:40px}
 
