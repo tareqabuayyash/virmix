@@ -83,13 +83,15 @@ body{min-height:100vh;padding-bottom:84px}
 .right-item:last-child{border-bottom:0}
 
 /* ---------- الصفحة الشخصية ---------- */
-#profilePage,#settingsPage{display:grid;gap:var(--s4);width:100%;max-width:720px;justify-self:center}
+#profilePage,#settingsPage{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);width:100%;max-width:720px;justify-self:center}
+/* بعرض الخلاصة نفسه، فلا يتغير عرض صندوق المنشور بين الصفحتين */
+#profilePage{max-width:none}
 #profilePage[hidden],#settingsPage[hidden]{display:none}
 #profilePage h2,#settingsPage h2{margin:10px 0 0;font-size:22px;line-height:1.45;overflow-wrap:anywhere}
 #settingsPage h2{margin:0}
 #profilePage h3,#settingsPage h3{margin:0 0 var(--s1);font-size:16px}
 .settings-group{margin:var(--s3) 0 0;font-size:13px;font-weight:700;color:var(--mut)}
-.identity{padding:0;overflow:hidden}
+.identity{padding:0}
 .cover{position:relative;height:180px;background:var(--brand-fade)}
 /* الغلاف ينتهي بحافة منحنية: جسم البطاقة يصعد فوقه بزاويتين دائريتين */
 .identity-body{position:relative;margin-top:calc(var(--radius-lg)*-1);padding:0 var(--s5) var(--s5);border-radius:var(--radius-lg) var(--radius-lg) 0 0;background:var(--card)}
