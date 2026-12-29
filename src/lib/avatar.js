@@ -4,6 +4,8 @@ const COVER_BUCKET = "covers";
 const SIZE = 256;
 /** لحقول اختيار الملف. الآيفون يحوّل HEIC إلى JPEG تلقائياً عند هذه القائمة. */
 export const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
+const POST_SIDE = 1280;
+const POST_BYTES = 250 * 1024;
 const MAX_INPUT_BYTES = 15 * 1024 * 1024;
 
 const avatarError = (code) => Object.assign(new Error(code), { code });
@@ -23,27 +25,56 @@ export function cropTo(width, height, ratio) {
   return { x: Math.round((width - w) / 2), y: Math.round((height - h) / 2), width: Math.round(w), height: Math.round(h) };
 }
 
-async function prepare(file, width, height) {
+async function openImage(file) {
   const problem = checkAvatarFile(file);
   if (problem) throw avatarError(problem);
-  let bitmap;
   try {
-    bitmap = await createImageBitmap(file);
+    return await createImageBitmap(file);
   } catch {
     throw avatarError("avatar_unreadable");
   }
+}
+
+function draw(bitmap, crop, width, height) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
   context.fillStyle = "#fff"; // خلفية الصور الشفافة
   context.fillRect(0, 0, width, height);
-  const crop = cropTo(bitmap.width, bitmap.height, width / height);
   context.drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height);
   bitmap.close();
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  return canvas;
+}
+
+async function toJpeg(canvas, quality) {
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
   if (!blob) throw avatarError("avatar_unreadable");
   return blob;
+}
+
+async function prepare(file, width, height) {
+  const bitmap = await openImage(file);
+  return toJpeg(draw(bitmap, cropTo(bitmap.width, bitmap.height, width / height), width, height), 0.85);
+}
+
+/** صورة منشور كاملة دون قص، بصيغة data: لأن المنشورات محفوظة في localStorage ومساحته نحو 5 ميغابايت. */
+export async function preparePostImage(file) {
+  const bitmap = await openImage(file);
+  const { width, height } = bitmap;
+  const scale = Math.min(1, POST_SIDE / Math.max(width, height));
+  const canvas = draw(bitmap, { x: 0, y: 0, width, height }, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+  let blob;
+  for (const quality of [0.82, 0.65, 0.45]) {
+    blob = await toJpeg(canvas, quality);
+    if (blob.size <= POST_BYTES) break;
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(avatarError("avatar_unreadable"));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export const prepareAvatar = (file) => prepare(file, SIZE, SIZE);

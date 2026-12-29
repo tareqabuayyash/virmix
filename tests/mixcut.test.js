@@ -5,7 +5,7 @@ import { readMixcutConfig } from "../src/lib/config.js";
 import {
   backoffMs, checkFile, checkVideo, createFeed, createLike, createPoller, mixcutError, pendingClips, sharedId, shareUrl, windowState, withRetry
 } from "../src/mixcut/core.js";
-import { uploadMessage } from "../src/mixcut/publish.js";
+import { uploadMessage } from "../src/mixcut/publisher.js";
 import { playback } from "../src/mixcut/stream.js";
 import { createUpload, newKey } from "../src/mixcut/upload.js";
 
@@ -219,7 +219,7 @@ it("هجرة Cloudflare: معاملة واحدة، لا تمس السياسات 
 });
 
 it("لا أثر لمصدر فيديو آخر في الواجهة أو الدالة", () => {
-  for (const file of ["src/mixcut/mixcut.js", "src/mixcut/publish.js", "src/mixcut/upload.js", "src/mixcut/stream.js", "src/mixcut/api.js", "supabase/functions/mixcut/index.ts", "supabase/functions/mixcut/mixcut_sign_and_webhook.ts"]) {
+  for (const file of ["src/mixcut/mixcut.js", "src/mixcut/publish.js", "src/mixcut/publisher.js", "src/mixcut/upload.js", "src/mixcut/stream.js", "src/mixcut/api.js", "supabase/functions/mixcut/index.ts", "supabase/functions/mixcut/mixcut_sign_and_webhook.ts"]) {
     expect(readFileSync(file, "utf8")).not.toMatch(/bunny|b-cdn|mux/i);
   }
 });

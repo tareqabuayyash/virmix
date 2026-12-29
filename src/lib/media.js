@@ -1,7 +1,12 @@
 import { esc } from "./text.js";
 
+/** صورة مرفوعة من الجهاز. JPEG وحدها، فلا يُقبل SVG أو HTML من نسخة احتياطية معدّلة. */
+const LOCAL_IMAGE = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** يعرض أيضاً روابط المنشورات القديمة، وإن لم تعد إضافتها متاحة. */
 export function parseMedia(url) {
   if (!url) return "";
+  if (LOCAL_IMAGE.test(url)) return `<div class="media-box"><img src="${url}" alt="صورة مرفقة" loading="lazy" /></div>`;
   try {
     const u = new URL(url);
     if (!["https:", "http:"].includes(u.protocol)) return "";

@@ -1,3 +1,4 @@
+import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
 import { initProfileLater } from "./profileLater.js";
 import { createAccountRemote } from "./lib/account.js";
@@ -155,17 +156,8 @@ function renderFeed() {
   }).join("");
 }
 
-const postText = document.getElementById("postText");
-postText.addEventListener("input", () => {
-  document.getElementById("charCount").textContent = `${postText.value.length} / 600`;
-});
-
-document.getElementById("publishBtn").addEventListener("click", () => {
-  const text = postText.value.trim();
-  const media = document.getElementById("postMedia").value.trim();
-  const type = document.getElementById("postType").value;
-  if (!text && !media) { toast("اكتب نصاً أو أضف رابطاً أولاً"); return; }
-
+/** نص أو صورة: يُحفظ على هذا الجهاز. يرمي إن امتلأت مساحة المتصفح. */
+function publishPost({ text, media, type }) {
   const pf = loadProfile();
   const posts = loadPosts();
   posts.unshift({
@@ -181,14 +173,11 @@ document.getElementById("publishBtn").addEventListener("click", () => {
     comments: []
   });
   savePosts(posts);
-  postText.value = "";
-  document.getElementById("postMedia").value = "";
-  document.getElementById("mediaAdd").open = false;
-  document.getElementById("charCount").textContent = "0 / 600";
   activeTab = "الكل";
   renderFeed();
   toast("تم النشر بنجاح");
-});
+}
+const composer = initComposer({ toast, publishPost, videoReady: mixcutReady });
 
 document.getElementById("feed").addEventListener("click", (e) => {
   const card = e.target.closest(".post");
@@ -684,35 +673,6 @@ if (readConfig(import.meta.env)) {
 }
 renderFeed();
 
-const mediaUpload = document.getElementById("mediaUpload");
-const publishRoot = document.getElementById("publishCard");
-if (!mixcutReady) {
-  mediaUpload.disabled = true;
-  document.getElementById("mediaUploadNote").textContent = "رفع الفيديو غير مفعّل حالياً";
-}
-/** وعد ببطاقة نشر الفيديو، وتُحمَّل عند أول طلب. */
-let publishCard = null;
-mediaUpload.addEventListener("click", async () => {
-  if (!account) return toast("سجّل الدخول أولاً لرفع فيديو");
-  const { client } = account;
-  publishCard ??= Promise.all([import("./mixcut/publish.js"), import("./mixcut/api.js")])
-    .then(([{ createPublishCard }, { createApi }]) => createPublishCard({ root: publishRoot, api: createApi(client), toast }));
-  try {
-    const card = await publishCard;
-    // قبل الفتح: طيّها بعده يحرّك الصفحة فيختفي رأس البطاقة تحت الشريط العلوي
-    document.getElementById("mediaAdd").open = false;
-    await card.open();
-  } catch {
-    publishCard = null;
-    toast("تعذّر فتح بطاقة النشر. حاول مرة أخرى");
-  }
-});
-
-function closePublishCard() {
-  publishCard?.then(card => card.stop(), () => {});
-  publishCard = null;
-}
-
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
 /** next: بيانات الحساب المسجّل، أو null. */
 function onSession({ account: next }) {
@@ -722,7 +682,7 @@ function onSession({ account: next }) {
   profileStore.setAccount(account?.userId, account?.remote);
   later.setAccount(account);
   photos.close();
-  closePublishCard();
+  composer.setAccount(account);
   if (account) {
     // حساب مكتمل معروف على هذا الجهاز يدخل فوراً. غيره ينتظر إجابة الخادم
     gated = !profileStore.isOnboarded(account.userId);

@@ -53,12 +53,6 @@ body{min-height:100vh;padding-bottom:84px}
 }
 .composer textarea{min-height:92px;resize:vertical}
 .composer textarea:focus,.composer input:focus,.composer select:focus,.form-card input:focus,.form-card textarea:focus{background:#fff;border-color:var(--acc)}
-.media-add{margin-bottom:10px;border:1px dashed var(--line);border-radius:9px;color:var(--mut);font-size:13px}
-.media-add summary{display:flex;align-items:center;gap:8px;padding:8px 12px;list-style:none;cursor:pointer}
-.media-add summary::-webkit-details-marker{display:none}
-.media-add summary:hover{color:var(--acc)}
-.media-add[open]{padding-bottom:10px}
-.media-add input{width:calc(100% - 24px);margin:0 12px}
 .composer-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}

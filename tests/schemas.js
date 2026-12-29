@@ -10,7 +10,7 @@ export const postSchema = z.object({
   author: requiredText,
   type: z.enum(["منشور", "ريلز", "نقاش"]),
   text: z.string().max(600),
-  media: z.union([z.literal(""), z.url({ protocol: /^https?$/ })]),
+  media: z.union([z.literal(""), z.url({ protocol: /^https?$/ }), z.string().startsWith("data:image/jpeg;base64,")]),
   time: z.string(),
   likes: z.number().int().nonnegative(),
   liked: z.boolean(),
