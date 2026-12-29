@@ -34,6 +34,22 @@ export function paintAvatar(element, url, letter) {
   element.textContent = paintPhoto(element, url) ? "" : letter;
 }
 
+/** كالسابقة، لكن الحرف يبقى حتى تُحمَّل الصورة فعلاً، فلا تظهر دائرة فارغة إن فشلت. آمنة للنداء مع كل رسم. */
+export function paintLoadedAvatar(element, url, letter, createImage = () => new Image()) {
+  const wanted = safeAvatarUrl(url) ?? "";
+  if (element.dataset.photo !== wanted) {
+    element.dataset.photo = wanted;
+    paintPhoto(element, null);
+    if (wanted) {
+      const image = createImage();
+      // تغيّرت الصورة أثناء التحميل: نتيجة السابقة تُهمل
+      image.onload = () => { if (element.dataset.photo === wanted) paintAvatar(element, wanted, letter); };
+      image.src = wanted;
+    }
+  }
+  if (!element.classList.contains("has-photo")) element.textContent = letter;
+}
+
 /**
  * شاشة إكمال الحساب. onDone يستلم صف profiles المحفوظ.
  * كل خطوة تُنجز مرة واحدة، فإعادة المحاولة بعد فشل جزئي تكمل من حيث توقفت.

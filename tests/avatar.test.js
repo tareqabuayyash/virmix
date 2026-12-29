@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createCoverStore } from "../src/lib/coverStore.js";
 import { readFileSync } from "node:fs";
+import { paintLoadedAvatar } from "../src/onboarding.js";
 import { checkAvatarFile, cropTo, PHOTO_TYPES, safeAvatarUrl, safeCoverUrl, uploadAvatar, uploadCover } from "../src/lib/avatar.js";
 
 const PUBLIC = "https://example.supabase.co/storage/v1/object/public/avatars/u1/avatar.jpg";
@@ -97,4 +98,58 @@ describe("نسخة الجهاز من الغلاف", () => {
     await expect(uploadCover({ storage: { from } }, "u1", "blob"))
       .rejects.toMatchObject({ code: "cover_upload", cause: { code: "AccessDenied" } });
   });
+});
+
+describe("صورة بطاقة المقطع: الصورة بعد تحميلها، والحرف بديل", () => {
+  function setup() {
+    const classes = new Set();
+    const element = {
+      dataset: {}, style: {}, textContent: "",
+      classList: { toggle: (name, on) => void (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) }
+    };
+    const images = [];
+    const paint = (url, letter = "ط") => paintLoadedAvatar(element, url, letter, () => images[images.push({}) - 1]);
+    const shown = () => element.style.backgroundImage ? "photo" : element.textContent;
+    return { element, images, paint, shown };
+  }
+
+  it("الحرف حتى تصل الصورة، ثم الصورة وحدها، ولا تُطلب ثانية مع إعادة الرسم", () => {
+    const { element, images, paint, shown } = setup();
+    paint(PUBLIC);
+    expect([shown(), images[0].src]).toEqual(["ط", PUBLIC]);
+    images[0].onload();
+    paint(PUBLIC);
+    expect([shown(), element.textContent, images.length]).toEqual(["photo", "", 1]);
+  });
+
+  it("فشل التحميل أو غياب الصورة أو رابط غريب: الحرف", () => {
+    const { images, paint, shown } = setup();
+    paint(PUBLIC);
+    images[0].onerror?.();
+    expect(shown()).toBe("ط");
+    for (const url of [null, undefined, "https://evil.example/x.jpg"]) {
+      paint(url, "س");
+      expect(shown()).toBe("س");
+    }
+    expect(images).toHaveLength(1);
+  });
+
+  it("تغيير الصورة أو إزالتها أثناء التحميل: القديمة لا تعود", () => {
+    const { images, paint, shown, element } = setup();
+    paint(PUBLIC);
+    paint(`${PUBLIC}?v=2`);
+    images[1].onload();
+    images[0].onload();
+    expect(element.style.backgroundImage).toContain("?v=2");
+    paint(null);
+    expect(shown()).toBe("ط");
+  });
+});
+
+it("بطاقة المقطع تقرأ الصورة من مصدر الشريط العلوي، دون حرف ثابت في القالب", () => {
+  const app = readFileSync("src/app.js", "utf8");
+  const body = (name) => app.slice(app.indexOf(`function ${name}(`), app.indexOf("\n}", app.indexOf(`function ${name}(`)));
+  for (const name of ["renderHeader", "authorOfClip"]) expect(body(name)).toMatch(/profileStore\.get\(\)/);
+  expect(body("authorOfClip")).toContain("avatarUrl");
+  expect(readFileSync("src/clips.js", "utf8")).not.toMatch(/mini-ava"[^>]*>M</);
 });

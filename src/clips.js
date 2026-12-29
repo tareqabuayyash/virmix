@@ -5,6 +5,7 @@ import { createViewTracker } from "./lib/viewTracker.js";
 import { createApi } from "./mixcut/api.js";
 import { createFeed, shareUrl } from "./mixcut/core.js";
 import { attach, playback } from "./mixcut/stream.js";
+import { paintLoadedAvatar } from "./onboarding.js";
 
 /** التبويبات التي تعرض المقاطع. "ريلز" هو اسم تبويب MixCut الداخلي. */
 const CLIP_TABS = ["الكل", "ريلز"];
@@ -102,7 +103,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
     el.innerHTML = `
       <div class="post-head">
         <div class="post-author">
-          <div class="mini-ava" aria-hidden="true">M</div>
+          <div class="mini-ava" aria-hidden="true"></div>
           <div>
             <div class="clip-author"></div>
             <div class="muted"><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi></div>
@@ -160,10 +161,11 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
   }
 
   /** place يفصل بطاقة الخلاصة عن بطاقة الملف للمقطع نفسه. */
-  function card(place, clip, author) {
+  function card(place, clip, { name: author, avatarUrl, letter }) {
     const key = `${place}:${clip.id}`;
     if (!cards.has(key)) cards.set(key, createCard(clip));
     const { el } = cards.get(key);
+    paintLoadedAvatar(el.querySelector(".mini-ava"), avatarUrl, letter);
     el.querySelector(".clip-author").textContent = author;
     return el;
   }
