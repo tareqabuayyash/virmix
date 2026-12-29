@@ -1,7 +1,8 @@
 import { createApi } from "./api.js";
 import { createFeed, createLike, sharedId, shareUrl, windowState } from "./core.js";
 import { setupModeration } from "./moderation.js";
-import { createPublishCard, MESSAGES, messageOf } from "./publish.js";
+import { createPublishCard } from "./publish.js";
+import { MESSAGES, messageOf } from "./publisher.js";
 import { attach, playback } from "./stream.js";
 
 const UNAVAILABLE = "مقاطع MixCut غير مفعّلة على الموقع حالياً، فلا يمكن مشاهدة الفيديو أو رفعه الآن";

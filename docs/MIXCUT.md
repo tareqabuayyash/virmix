@@ -15,7 +15,8 @@
 | `src/mixcut/mixcut.js` و`mixcut.css` | المشغّل والرفع والتنسيق |
 | `src/mixcut/moderation.js` | نافذتا الإبلاغ والحظر |
 | `src/mixcut/core.js` و`api.js` و`upload.js` | المنطق والنداءات والرفع |
-| `src/mixcut/publish.js` و`publish.css` | بطاقة "نشر مقطع" المدمجة في الصفحة الرئيسية وصفحة MixCut |
+| `src/mixcut/publisher.js` | فحص الفيديو ورفعه ومتابعة معالجته، دون واجهة |
+| `src/mixcut/publish.js` و`publish.css` | بطاقة "نشر مقطع" في صفحة MixCut. في الصفحة الرئيسية يُنشر الفيديو من صندوق المنشور (`src/composer.js`) |
 | `src/mixcut/stream.js` | روابط التشغيل وربط بث HLS بعنصر الفيديو |
 | `scripts/deploy-mixcut.mjs` | نشر الخادم كاملاً بأمر واحد |
 

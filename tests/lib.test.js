@@ -46,6 +46,12 @@ describe("parseMedia", () => {
   ])("%s", (url, expected) => {
     expect(parseMedia(url)).toContain(expected);
   });
+  it("صورة من الجهاز: JPEG وحدها، دون أي نص يخرج من السمة", () => {
+    expect(parseMedia("data:image/jpeg;base64,/9j/4AAQ==")).toContain('<img src="data:image/jpeg;base64,/9j/4AAQ=="');
+    for (const url of ["data:image/svg+xml;base64,PHN2Zz4=", "data:text/html,x", 'data:image/jpeg;base64,AA" onerror="x']) {
+      expect(parseMedia(url)).toBe("");
+    }
+  });
   it.each(["", "نص عادي", "javascript:alert(1)"])("يتجاهل الرابط غير الصالح: %j", (url) => {
     expect(parseMedia(url)).toBe("");
   });

@@ -44,38 +44,53 @@
 
 /* كتابة منشور: سطر واحد وتحته صف الإرفاق والنوع والنشر */
 #feedView .composer{padding:14px var(--s4);display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:center}
-#feedView .composer>div:first-child,#feedView .composer textarea{grid-column:1/-1;margin:0!important}
-#feedView .composer>div:first-child strong{font-size:15.5px}
+#feedView .composer-head,#feedView .composer textarea{grid-column:1/-1;margin:0}
+#feedView .composer-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s2)}
+#feedView .composer-head strong{font-size:15.5px}
+#feedView #charCount{white-space:nowrap}
+#feedView #charCount.over{color:var(--bad);font-weight:700}
 /* تتوسع بعد بدء الكتابة لا عند التركيز: لو انكمشت عند مغادرتها لتحرّك زر النشر تحت الإصبع */
 #feedView .composer textarea{height:46px;min-height:46px;padding:10px 14px;border-color:var(--edge);border-radius:12px;background:var(--bg);font-size:15px;line-height:24px;resize:none}
 #feedView .composer textarea:not(:placeholder-shown){height:96px;resize:vertical}
 #feedView .composer textarea:hover{border-color:var(--line)}
 #feedView .composer textarea:focus{outline:0;background:var(--card);border-color:var(--brand);box-shadow:0 0 0 3px var(--tint)}
 #feedView .composer textarea::placeholder{color:var(--mut);opacity:1;font-size:14px;white-space:nowrap}
-/* أيقونة فقط: النص يبقى لقارئ الشاشة، ويظهر تلميحاً عند الوقوف */
-#feedView .media-add{position:relative;margin:0;border:0}
-#feedView .media-add summary{justify-content:center;gap:0;width:44px;height:44px;padding:0;border-radius:12px;font-size:0;transition:background .15s}
-#feedView .media-add summary:hover,#feedView .media-add[open] summary{background:var(--tint)}
-#feedView .media-add .nav-icon{width:24px;height:24px;color:var(--brand)}
-#feedView .media-add[open]{grid-column:1/-1;padding:0 52px 0 0}
-#feedView .media-add[open] summary{position:absolute;inset-inline-start:0;top:0}
-#feedView .media-add input{width:100%;height:44px;margin:0;border-radius:12px}
-#feedView .media-options{display:grid;gap:6px}
-#feedView .media-options label{margin-top:4px;color:var(--txt);font-weight:600}
+/* الإرفاق: أيقونة وحدها على الهاتف، ومعها نص حين يتسع الصف */
+#feedView .attach-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-width:44px;height:44px;border-radius:12px;color:var(--brand);font-size:13.5px;font-weight:700;white-space:nowrap;cursor:pointer;transition:background .15s}
+#feedView .attach-btn:hover{background:var(--tint)}
+#feedView .attach-btn input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+#feedView .attach-btn:has(:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+#feedView .attach-btn:has(:disabled){opacity:.5}
+#feedView .attach-btn .nav-icon{width:24px;height:24px}
+#feedView .attach-btn span{display:none}
+#feedView .attachment{grid-column:1/-1;display:grid;grid-template-columns:52px minmax(0,1fr) 44px;align-items:center;gap:var(--s3);padding:var(--s2);border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+#feedView .attachment[hidden]{display:none}
+#feedView .attachment-thumb{display:grid;place-items:center;width:52px;height:52px;border-radius:var(--radius-sm);background:var(--brand) center/cover;color:#fff}
+#feedView .attachment-thumb[data-kind="image"] .nav-icon{visibility:hidden}
+#feedView .attachment strong{display:block;overflow:hidden;text-align:right;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+#feedView .attachment small{color:var(--mut);font-size:12.5px}
+#feedView .attachment [data-tone="error"]{color:var(--bad);font-weight:700}
+#feedView .attachment button{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--mut);font-size:24px;line-height:1;cursor:pointer}
+#feedView .attachment button:hover{background:var(--tint);color:var(--brand)}
+#feedView .attachment button:disabled{opacity:.4;cursor:not-allowed}
+#feedView .attachment progress{grid-column:1/-1;display:block;width:100%;height:10px;border:0;border-radius:var(--radius-pill);overflow:hidden;background:var(--edge);appearance:none}
+#feedView .attachment progress[hidden]{display:none}
+#feedView .attachment progress::-webkit-progress-bar{background:var(--edge)}
+#feedView .attachment progress::-webkit-progress-value{border-radius:var(--radius-pill);background:var(--brand);transition:width .3s}
+#feedView .attachment progress::-moz-progress-bar{background:var(--brand)}
+#feedView .composer-status{grid-column:1/-1;order:2;margin:0;padding:9px 12px;border-radius:var(--radius-sm);background:var(--bg);font-size:13.5px}
+#feedView .composer-status:empty{display:none}
+#feedView .composer-status[data-tone="ok"]{background:var(--tint);color:var(--brand);font-weight:700}
+#feedView .composer-status[data-tone="ok"]::before{content:"✓ "}
+#feedView .composer-status[data-tone="error"]{background:#fdeceb;color:var(--bad);font-weight:600}
+@media(min-width:480px){#feedView .attach-btn{padding-inline:var(--s3)}#feedView .attach-btn span{display:inline}}
 #feedView a.btn{text-decoration:none}
-#feedView .publish-card{margin-top:var(--s4)}
-#feedView .media-upload{display:flex;width:100%;text-align:start;cursor:pointer;align-items:center;gap:10px;min-height:52px;padding:6px 12px;border:1px solid var(--brand);border-radius:12px;background:var(--tint);color:var(--brand);font-size:14px;font-weight:700;line-height:1.5;text-decoration:none;transition:background .15s}
-#feedView .media-upload:hover{background:var(--card)}
-#feedView .media-upload small{display:block;color:var(--mut);font-size:12px;font-weight:500}
-#feedView .media-upload .nav-icon{flex:none}
-#feedView .media-upload:disabled{border-color:var(--line);background:var(--bg);color:var(--mut);cursor:not-allowed}
-#feedView .media-upload:disabled .nav-icon{color:var(--mut)}
 #feedView .composer select{width:auto;min-width:104px;height:40px;margin:0;padding:0 12px;border-color:var(--edge);border-radius:var(--radius-pill);background:var(--card);font-size:13.5px;font-weight:600;cursor:pointer}
 #feedView .composer-foot{display:contents}
 #feedView .composer-foot .muted{display:none;grid-column:1/-1;order:1;font-size:12.5px}
-#feedView .composer:has(textarea:not(:placeholder-shown)) .composer-foot .muted{display:block}
+#feedView .composer:has(textarea:not(:placeholder-shown),.attachment:not([hidden])) .composer-foot .muted{display:block}
 #feedView #publishBtn{grid-column:-2/-1;justify-self:end;min-height:42px;padding-inline:22px;border-radius:12px;background:var(--brand);font-size:14px}
-#feedView #publishBtn:hover{background:var(--acc-hover)}
+#feedView #publishBtn:hover:not(:disabled){background:var(--acc-hover)}
 
 /* الفلاتر: سطر واحد يُسحب أفقياً على الشاشات الضيقة بدل الالتفاف */
 #feedView .chips{flex-wrap:nowrap;gap:10px;margin:14px 0;padding:2px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
