@@ -294,7 +294,6 @@ async function connect({ url, key }, use, toast, onSession) {
           fullName: String(profile?.full_name ?? ""),
           wantedUsername: String(profile?.username ?? ""),
           client,
-          blockedCount: async () => (await next.blocked()).length,
           followCounts: next.graph.getFollowCounts
         }
       });

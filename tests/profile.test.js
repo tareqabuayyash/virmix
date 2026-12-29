@@ -30,17 +30,17 @@ it("الاسم الافتراضي \"مستخدم\" في كل مكان", () => {
   expect(defaultProfile.bio).toBe("");
 });
 
-it("الإحصائيات الخاصة لصاحب الحساب وحده، ولو وصلت قيمها", () => {
-  const values = { followers: 2, following: 0, posts: 5, saved: 1, reports: 3, blocked: 4 };
-  const keys = (html) => [...html.matchAll(/data-stat="(\w+)"/g)].map(([, key]) => key);
-  expect(keys(statsHtml(values, { isOwn: true }))).toEqual(["followers", "following", "posts", "saved", "reports", "blocked"]);
-  const visitor = statsHtml(values, { isOwn: false });
-  expect(keys(visitor)).toEqual(["followers", "following", "posts"]);
-  expect(visitor).not.toMatch(/محفوظ|بلاغ|محظور/);
+it("بطاقة الملف: ثلاثة أعداد عامة فقط، دون نصوص تقنية", () => {
+  const html = statsHtml({ followers: 2, following: 0, posts: 5, saved: 1, reports: 3, blocked: 4 });
+  expect([...html.matchAll(/data-stat="(\w+)"/g)].map(([, key]) => key)).toEqual(["followers", "following", "posts"]);
+  expect(html).not.toMatch(/محفوظ|بلاغ|محظور/);
+  const page = readFileSync("index.html", "utf8");
+  const card = page.slice(page.indexOf('id="profilePage"'), page.indexOf('id="profileComposer"'));
+  expect(card).not.toMatch(/متزامن|مسجّل الدخول|على هذا الجهاز|identity-note|identity-status/);
 });
 
 it("الرقم الغائب ليس صفراً", () => {
-  expect(statsHtml({ following: 0 }, { isOwn: false }).match(/—|<dd>0/g)).toEqual(["—", "<dd>0", "—"]);
+  expect(statsHtml({ following: 0 }).match(/—|<dd>0/g)).toEqual(["—", "<dd>0", "—"]);
 });
 
 it("ملكية الملف: زائر على جهازه، وصاحب الحساب، وغيره", () => {

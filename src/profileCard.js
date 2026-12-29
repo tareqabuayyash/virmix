@@ -98,7 +98,7 @@ export async function renderProfileCard(root, { person, viewerId = null, graph =
         <h2 id="personName"><bdi>${esc(person.name)}</bdi></h2>
         ${person.bio ? `<p class="person-bio" dir="auto">${esc(person.bio)}</p>` : ""}
         <div class="brand-rule" aria-hidden="true">VirMix</div>
-        <dl class="identity-stats">${statsHtml(person.stats ?? {}, { isOwn: false, lang })}</dl>
+        <dl class="identity-stats">${statsHtml(person.stats ?? {}, { lang })}</dl>
         <div class="person-actions"${isOwn ? " hidden" : ""}></div>
         <p class="person-note muted" role="status"></p>
         <button class="link-btn person-decline" data-card="decline" type="button" hidden>${t.decline}</button>

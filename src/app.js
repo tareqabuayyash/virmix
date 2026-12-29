@@ -13,7 +13,7 @@ import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
-import { ACCOUNT_STATUS, profileBadge, statsHtml } from "./lib/profile.js";
+import { profileBadge, statsHtml } from "./lib/profile.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createPostMenu } from "./postMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
@@ -30,9 +30,9 @@ const moderation = createModeration(localStorage);
 const postPrefs = createPostPrefs(localStorage);
 const profileStore = createProfileStore(localStorage);
 const covers = createCoverStore(localStorage);
-/** مفتاح من ACCOUNT_STATUS. */
+/** local أو signedOut أو syncing أو synced أو pending. */
 let accountStatus = "local";
-/** { userId, email, client, remote, extra, hasPassword, fullName, wantedUsername, username, blockedCount } للمسجّل، أو null. */
+/** { userId, email, client, remote, extra, hasPassword, fullName, wantedUsername, username, followCounts } للمسجّل، أو null. */
 let account = null;
 /** بوابة إكمال الحساب مغلقة ما دامت true: لا تظهر الخلاصة ولا أي صفحة أخرى. */
 let gated = false;
@@ -368,16 +368,9 @@ function renderProfilePage() {
   photos.render({ avatar: saved?.avatarUrl, cover, canEditAvatar: Boolean(account) });
   set("idName", loadProfile().name);
   set("idBio", saved ? saved.bio : "أضف اسمك ونبذة عنك");
-  set("idStatus", ACCOUNT_STATUS[accountStatus]);
-  document.getElementById("idStatus").dataset.status = accountStatus;
   // هذه الصفحة لصاحب الحساب دائماً. ملفات الآخرين تُعرض في profileCard.js
-  const stats = {
-    ...followCounts, posts: posts.length + clips.mine().length, saved: posts.filter(p => p.saved).length,
-    reports: moderation.reportCount(), blocked: moderation.blocked().length
-  };
-  const showStats = (change) => {
-    Object.assign(stats, change);
-    document.getElementById("idStats").innerHTML = statsHtml(stats, { isOwn: true });
+  const showStats = () => {
+    document.getElementById("idStats").innerHTML = statsHtml({ ...followCounts, posts: posts.length + clips.mine().length });
   };
   showStats();
   const section = document.getElementById("profileClips");
@@ -391,10 +384,7 @@ function renderProfilePage() {
   current?.followCounts().then((counts) => {
     if (current !== account) return;
     followCounts = counts;
-    showStats(counts);
-  }, () => {});
-  current?.blockedCount().then((remote) => {
-    if (current === account) showStats({ blocked: moderation.blocked().length + remote });
+    showStats();
   }, () => {});
 }
 
