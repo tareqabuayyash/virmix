@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { normalizePosts } from "../src/lib/posts.js";
-import { profileBadge } from "../src/lib/profile.js";
+import { isOwnProfile, profileBadge, statsHtml } from "../src/lib/profile.js";
 import { defaultProfile, seedPosts } from "../src/mocks/seed.js";
 
 it.each([
@@ -28,4 +28,21 @@ it("الاسم الافتراضي \"مستخدم\" في كل مكان", () => {
   expect(normalizePosts([{ text: "x" }])[0].author).toBe(defaultProfile.name);
   expect(html).not.toMatch(/مساحة شبابية/);
   expect(defaultProfile.bio).toBe("");
+});
+
+it("الإحصائيات الخاصة لصاحب الحساب وحده، ولو وصلت قيمها", () => {
+  const values = { followers: 2, following: 0, posts: 5, saved: 1, reports: 3, blocked: 4 };
+  const keys = (html) => [...html.matchAll(/data-stat="(\w+)"/g)].map(([, key]) => key);
+  expect(keys(statsHtml(values, { isOwn: true }))).toEqual(["followers", "following", "posts", "saved", "reports", "blocked"]);
+  const visitor = statsHtml(values, { isOwn: false });
+  expect(keys(visitor)).toEqual(["followers", "following", "posts"]);
+  expect(visitor).not.toMatch(/محفوظ|بلاغ|محظور/);
+});
+
+it("الرقم الغائب ليس صفراً", () => {
+  expect(statsHtml({ following: 0 }, { isOwn: false }).match(/—|<dd>0/g)).toEqual(["—", "<dd>0", "—"]);
+});
+
+it("ملكية الملف: زائر على جهازه، وصاحب الحساب، وغيره", () => {
+  expect([isOwnProfile(null, undefined), isOwnProfile("a", "a"), isOwnProfile("a", "b"), isOwnProfile("a", null)]).toEqual([true, true, false, false]);
 });

@@ -18,6 +18,7 @@ export function createModeration(storage) {
     try { data = JSON.parse(storage.getItem(KEY)); } catch { /* بيانات تالفة: نبدأ من جديد */ }
     return {
       reports: Array.isArray(data?.reports) ? data.reports : [],
+      accounts: Array.isArray(data?.accounts) ? data.accounts : [],
       blocked: Array.isArray(data?.blocked) ? data.blocked : []
     };
   }
@@ -25,7 +26,14 @@ export function createModeration(storage) {
 
   return {
     blocked: () => read().blocked,
-    reportCount: () => read().reports.length,
+    /** كل البلاغات على هذا الجهاز: منشورات وحسابات. */
+    reportCount: () => read().reports.length + read().accounts.length,
+    reportedPosts: () => read().reports.length,
+    /** لا جهة تستقبل بلاغات الحسابات بعد، فتُحفظ هنا. بلاغ جديد عن الحساب نفسه يحل محل السابق. */
+    reportAccount(userId, reason) {
+      const others = read().accounts.filter(r => r.userId !== userId);
+      update({ accounts: [...others, { userId, reason, at: new Date().toISOString() }] });
+    },
     report(postId, reason) {
       const others = read().reports.filter(r => r.postId !== postId);
       update({ reports: [...others, { postId, reason, at: new Date().toISOString() }] });

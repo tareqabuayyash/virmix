@@ -78,6 +78,7 @@ export function createRemoteInbox({ client, userId, storage }) {
   }
 
   return {
+    userId,
     graph: createSocialGraph({ client, userId }),
     conversations,
     messages,

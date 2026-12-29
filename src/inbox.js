@@ -21,6 +21,11 @@ const REPORT_NOTES = {
   remote: "يصل البلاغ مع نص الرسالة إلى فريق VirMix للمراجعة، وتختفي الرسالة عندك. لا نُعلم الطرف الآخر."
 };
 
+const ACCOUNT_REPORT_NOTES = {
+  local: "تجربة على هذا الجهاز فقط: لا يصل البلاغ إلى أحد.",
+  remote: "بلاغات الحسابات لا تصل إلى فريق VirMix بعد، وتُحفظ على هذا الجهاز فقط. ليصل بلاغك الآن، أبلغ عن رسالة محددة من المحادثة."
+};
+
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 
 const NOTES = {
@@ -31,7 +36,7 @@ const NOTES = {
 
 const STATUS = { pending: " • بانتظار الإرسال", failed: " • لم تُرسل" };
 
-export function initInbox({ toast, onSession, openReport }) {
+export function initInbox({ toast, onSession, openReport, reportAccount }) {
   const $ = (id) => document.getElementById(id);
   let inbox = null;
   let mode = null;
@@ -152,13 +157,27 @@ export function initInbox({ toast, onSession, openReport }) {
     const dialog = $("personDialog");
     renderProfileCard(dialog, {
       person: { id: chat.peerId, name: chat.name, bio: chat.bio, avatarUrl: chat.avatarUrl },
+      viewerId: inbox.userId,
       graph: inbox.graph,
       lang: document.documentElement.lang,
       onClose: () => dialog.close(),
       onMessage() {
         dialog.close();
         text.focus();
-      }
+      },
+      onReport: () => openReport({
+        title: "الإبلاغ عن حساب",
+        note: ACCOUNT_REPORT_NOTES[mode],
+        name: chat.name,
+        canBlock: true,
+        send: "حفظ البلاغ",
+        onSend: ({ reason, block: alsoBlock }) => guard(async () => {
+          reportAccount(chat.peerId, reason);
+          dialog.close();
+          if (alsoBlock) return block(chat);
+          toast("حُفظ البلاغ على هذا الجهاز");
+        })
+      })
     });
     dialog.showModal();
   });

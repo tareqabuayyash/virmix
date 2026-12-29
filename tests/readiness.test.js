@@ -101,6 +101,16 @@ describe("الإبلاغ والحظر", () => {
     expect(reopened.filter(mockPosts)).toEqual(mockPosts);
   });
 
+  it("بلاغ عن حساب: مرة لكل حساب، ولا يُحسب منشوراً مخفياً ولا يمحوه إظهار المنشورات", () => {
+    const moderation = createModeration(memoryStorage());
+    moderation.reportAccount("mock-user", "spam");
+    moderation.reportAccount("mock-user", "harassment");
+    expect([moderation.reportCount(), moderation.reportedPosts()]).toEqual([1, 0]);
+    expect(moderation.filter(mockPosts)).toEqual(mockPosts);
+    moderation.clearReports();
+    expect(moderation.reportCount()).toBe(1);
+  });
+
   it("الحظر يخفي المنشورات والتعليقات دون تعديل الأصل", () => {
     const moderation = createModeration(memoryStorage());
     const before = structuredClone(mockPosts);

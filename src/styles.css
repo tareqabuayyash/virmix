@@ -2,7 +2,8 @@
 
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);line-height:1.7}
-body{min-height:100vh;padding-bottom:84px}
+/* الصفحة لا تنزاح أفقياً: على الهاتف يُخفي الانزياح بداية كل سطر عند الحافة اليمنى */
+body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .topbar :focus-visible{outline-color:#fff}
 

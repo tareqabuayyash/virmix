@@ -11,7 +11,7 @@ import { esc, hasText } from "./lib/text.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
-import { ACCOUNT_STATUS, profileBadge } from "./lib/profile.js";
+import { ACCOUNT_STATUS, profileBadge, statsHtml } from "./lib/profile.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createPostMenu } from "./postMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
@@ -321,22 +321,25 @@ function renderProfilePage() {
   set("idBio", saved ? saved.bio : "أضف اسمك ونبذة عنك");
   set("idStatus", ACCOUNT_STATUS[accountStatus]);
   document.getElementById("idStatus").dataset.status = accountStatus;
-  set("idPosts", posts.length);
-  set("idSaved", posts.filter(p => p.saved).length);
-  set("idReports", moderation.reportCount());
-  set("idBlocked", moderation.blocked().length);
+  // هذه الصفحة لصاحب الحساب دائماً. ملفات الآخرين تُعرض في profileCard.js
+  const stats = {
+    ...followCounts, posts: posts.length, saved: posts.filter(p => p.saved).length,
+    reports: moderation.reportCount(), blocked: moderation.blocked().length
+  };
+  const showStats = (change) => {
+    Object.assign(stats, change);
+    document.getElementById("idStats").innerHTML = statsHtml(stats, { isOwn: true });
+  };
+  showStats();
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
-  set("idFollowers", followCounts.followers);
-  set("idFollowing", followCounts.following);
   const current = account;
   current?.followCounts().then((counts) => {
     if (current !== account) return;
     followCounts = counts;
-    set("idFollowers", counts.followers);
-    set("idFollowing", counts.following);
+    showStats(counts);
   }, () => {});
   current?.blockedCount().then((remote) => {
-    if (current === account) set("idBlocked", moderation.blocked().length + remote);
+    if (current === account) showStats({ blocked: moderation.blocked().length + remote });
   }, () => {});
 }
 
@@ -561,12 +564,13 @@ document.getElementById("reportReasons").innerHTML = Object.entries(REASONS).map
   `<label class="check"><input type="radio" name="reason" value="${value}" required /> <span>${label}</span></label>`
 ).join("");
 
-/** نافذة واحدة للمنشورات والرسائل. onSend يستلم { reason, block }. */
-function openReport({ title, note, name, canBlock, onSend }) {
+/** نافذة واحدة للمنشورات والرسائل والحسابات. onSend يستلم { reason, block }. */
+function openReport({ title, note, name, canBlock, send = "إبلاغ وإخفاء", onSend }) {
   sendReport = onSend;
   document.getElementById("reportForm").reset();
   document.getElementById("reportTitle").textContent = title;
   document.getElementById("reportNote").textContent = note;
+  document.getElementById("reportSend").textContent = send;
   document.getElementById("blockName").textContent = name;
   document.getElementById("blockRow").hidden = !canBlock;
   reportDialog.returnValue = "";
@@ -607,7 +611,7 @@ function reportPost(post) {
 
 function renderModeration() {
   const blocked = moderation.blocked();
-  const reports = moderation.reportCount();
+  const reports = moderation.reportedPosts();
   const hidden = postPrefs.hiddenCount();
   document.getElementById("moderationBlock").hidden = !blocked.length && !reports && !hidden;
   document.getElementById("showHiddenBtn").hidden = !hidden;
@@ -717,7 +721,7 @@ function onSession({ account: next }) {
 
 // استيراد مستقل: تعطّل الرسائل لا يوقف باقي التطبيق
 import("./inbox.js")
-  .then(({ initInbox }) => initInbox({ toast, onSession, openReport }))
+  .then(({ initInbox }) => initInbox({ toast, onSession, openReport, reportAccount: moderation.reportAccount }))
   .catch(() => {
     gated = false;
     renderFeed();

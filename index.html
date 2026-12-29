@@ -212,14 +212,7 @@
             <button class="btn ghost pill-in" id="profileLoginBtn" data-auth-open="signIn" type="button" hidden>تسجيل الدخول</button>
           </div>
           <p class="identity-status muted" id="idStatus"></p>
-          <dl class="identity-stats">
-            <div><dt>متابعين</dt><dd id="idFollowers">0</dd></div>
-            <div><dt>يتابع</dt><dd id="idFollowing">0</dd></div>
-            <div><dt>منشور</dt><dd id="idPosts">0</dd></div>
-            <div><dt>محفوظ</dt><dd id="idSaved">0</dd></div>
-            <div><dt>بلاغ</dt><dd id="idReports">0</dd></div>
-            <div><dt>محظور</dt><dd id="idBlocked">0</dd></div>
-          </dl>
+          <dl class="identity-stats" id="idStats"></dl>
           <p class="muted identity-note">المنشورات والمحفوظات والبلاغات على هذا الجهاز. المحظور يشمل حسابات الرسائل بعد الدخول.</p>
         </div>
       </article>
@@ -516,7 +509,7 @@
       <label class="check" id="blockRow"><input type="checkbox" id="blockAuthor" /> <span>حظر <bdi id="blockName"></bdi> وإخفاء محتواه</span></label>
       <div class="report-actions">
         <button class="btn sm ghost" value="cancel" type="submit" formnovalidate>إلغاء</button>
-        <button class="btn sm" value="send" type="submit">إبلاغ وإخفاء</button>
+        <button class="btn sm" id="reportSend" value="send" type="submit">إبلاغ وإخفاء</button>
       </div>
     </form>
   </dialog>
