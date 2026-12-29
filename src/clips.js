@@ -10,25 +10,12 @@ const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at";
 const TIMEOUT_MS = 10000;
 
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
-/** معرّف المنشور المحلي يحمل وقته: p-1735500000000. منشورات الترحيب بلا وقت، فتبقى آخراً. */
-const postTime = ({ id }) => Number(/^p-(\d+)$/.exec(id)?.[1] ?? 0);
 
 /** قاعدة البيانات تعيد الجاهز وحده، فالفلترة هنا بالتبويب والبحث في الوصف. */
 export function matchClips(clips, { tab, query = "" }) {
   if (!CLIP_TABS.includes(tab)) return [];
   const q = query.trim().toLowerCase();
   return clips.filter(({ caption }) => !q || `${caption} mixcut`.toLowerCase().includes(q));
-}
-
-/** يدمج القائمتين بالأحدث، ويحفظ ترتيب كل منهما. */
-export function mergeByTime(posts, clips) {
-  const merged = [];
-  let next = 0;
-  for (const post of posts) {
-    while (next < clips.length && Date.parse(clips[next].created_at) > postTime(post)) merged.push({ clip: clips[next++] });
-    merged.push({ post });
-  }
-  return [...merged, ...clips.slice(next).map(clip => ({ clip }))];
 }
 
 /** onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد. */

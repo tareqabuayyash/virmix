@@ -1,5 +1,5 @@
 import { initAccountMenu } from "./accountMenu.js";
-import { createClips, matchClips, mergeByTime } from "./clips.js";
+import { createClips, matchClips } from "./clips.js";
 import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
 import { initProfileLater } from "./profileLater.js";
@@ -9,6 +9,7 @@ import { createCoverStore } from "./lib/coverStore.js";
 import { removeAvatar, removeCover, uploadAvatar, uploadCover } from "./lib/avatar.js";
 import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
+import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
@@ -127,10 +128,24 @@ function renderFeed() {
   else if (!list.length && !shown.length) state = `<div class="card muted feed-state">لا توجد عناصر مطابقة حالياً.</div>`;
 
   clips.mount(feed, () => {
-    feed.innerHTML = link + mergeByTime(list, shown)
+    feed.innerHTML = link + order(list, shown)
       .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
   }, authorOfClip);
   clips.pauseHidden();
+}
+
+/** وقت فتح الصفحة، والدرجات التي حُسبت عنده: الترتيب ثابت أثناء التصفح ويتجدد مع تحديث الصفحة. */
+const openedAt = Date.now();
+const scores = new Map();
+
+/** "الكل" وMixCut بالدرجة. بقية التبويبات بترتيبها الزمني كما هي. */
+function order(posts, shownClips) {
+  if (!["الكل", "ريلز"].includes(activeTab)) return posts.map(post => ({ post }));
+  return rankItems([
+    ...posts.map(post => ({ post, signals: postSignals(post, isOwn(post) ? "me" : post.author) })),
+    // صاحب مقطع الآخرين غير معروف، فلا يُخصم منه تكرار
+    ...shownClips.map(clip => ({ clip, signals: clipSignals(clip, clips.isMine(clip.id) ? "me" : null) }))
+  ], { now: openedAt, scores });
 }
 
 /** قاعدة البيانات لا تكشف صاحب المقطع للآخرين، فيُعرف مقطع المستخدم نفسه وحده. */

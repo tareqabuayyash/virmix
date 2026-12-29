@@ -1,11 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { createClips, matchClips, mergeByTime } from "../src/clips.js";
+import { createClips, matchClips } from "../src/clips.js";
 
 const REF = "0123456789abcdef0123456789abcdef";
 const clip = (id, minute, change) => ({
   id, provider: "cloudflare", video_ref: REF, caption: `مقطع ${id}`, created_at: new Date(Date.UTC(2026, 11, 29, 12, minute)).toISOString(), ...change
 });
-const post = (minute) => ({ id: `p-${Date.UTC(2026, 11, 29, 12, minute)}` });
 
 it("المقاطع في الكل وMixCut فقط، والبحث في الوصف", () => {
   const list = [clip("a", 1, { caption: "شريك نجح" }), clip("b", 2)];
@@ -13,12 +12,6 @@ it("المقاطع في الكل وMixCut فقط، والبحث في الوصف"
   expect([ids({ tab: "الكل" }), ids({ tab: "ريلز" })]).toEqual([["a", "b"], ["a", "b"]]);
   for (const tab of ["منشور", "نقاش", "محفوظ"]) expect(ids({ tab })).toEqual([]);
   expect([ids({ tab: "ريلز", query: " شريك " }), ids({ tab: "ريلز", query: "MixCut" }), ids({ tab: "ريلز", query: "zzz" })]).toEqual([["a"], ["a", "b"], []]);
-});
-
-it("الدمج بالأحدث، ومنشور الترحيب بلا وقت آخراً", () => {
-  const seed = { id: "seed-1" };
-  const merged = mergeByTime([post(5), post(1), seed], [clip("new", 9), clip("mid", 3), clip("old", 0)]);
-  expect(merged.map(({ post: each, clip: other }) => (each ?? other).id)).toEqual(["new", post(5).id, "mid", post(1).id, "old", "seed-1"]);
 });
 
 /** عميل وهمي: rpc للتغذية ومقاطعي، وfrom لعرض mixcut_cards. */
