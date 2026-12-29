@@ -35,7 +35,17 @@ it("الحقول الغائبة أو التالفة 0 أو null، والدرجة
 it("الأحدث أولاً عند تساوي التفاعل، والتفاعل يرفع الأقدم، وبلا وقت آخراً", () => {
   const seed = item("seed", 0, { createdAt: null });
   expect(order([item("old", 10), seed, item("new", 1)])).toEqual(["new", "old", "seed"]);
-  expect(order([item("new", 1), item("liked", 10, { likes: 15 })])).toEqual(["liked", "new"]);
+  expect(order([item("new", 1), item("liked", 4, { likes: 15 })])).toEqual(["liked", "new"]);
+});
+
+it("المقطع الجديد بلا مشاهدات أو إعجابات يسبق الأقدم، ولو بلغ تفاعله السقف", () => {
+  const fresh = { signals: clipSignals({ id: "new", created_at: new Date(NOW).toISOString() }) };
+  expect(fresh.signals).toMatchObject({ likes: 0, views: 0 });
+  for (const change of [{ likes: 500 }, { likes: 500, views: 500 }, { comments: 100 }]) {
+    expect(order([item("old", 12, change), fresh])).toEqual(["new", "old"]);
+  }
+  // لا يلغي التفاعل: مقطع حديث مثله وعليه تفاعل كبير يبقى قبله
+  expect(order([fresh, item("hot", 2, { likes: 500 })])).toEqual(["hot", "new"]);
 });
 
 it("خصم المنشئ المتكرر يفسح لغيره إن تقاربت الدرجات، ولا يمس منشئاً مجهولاً", () => {
@@ -48,7 +58,7 @@ it("خصم المنشئ المتكرر يفسح لغيره إن تقاربت ا�
 });
 
 it("الأوزان قابلة للضبط، والدرجة المحفوظة تثبّت المكان بعد الإعجاب", () => {
-  const list = (likes) => [item("new", 1), item("liked", 10, { likes })];
+  const list = (likes) => [item("new", 1), item("liked", 4, { likes })];
   expect(order(list(15), { weights: { ...RANKING, engagementWeight: 0 } })).toEqual(["new", "liked"]);
   const scores = new Map();
   expect([order(list(0), { scores }), order(list(20), { scores })]).toEqual([["new", "liked"], ["new", "liked"]]);
