@@ -684,13 +684,33 @@ if (readConfig(import.meta.env)) {
 }
 renderFeed();
 
+const mediaUpload = document.getElementById("mediaUpload");
+const publishRoot = document.getElementById("publishCard");
 if (!mixcutReady) {
-  // رابط بلا href لا يُضغط ولا يُركَّز، فلا يصل المستخدم إلى صفحة رفع لا تعمل
-  const upload = document.getElementById("mediaUpload");
-  upload.removeAttribute("href");
-  upload.setAttribute("role", "link");
-  upload.setAttribute("aria-disabled", "true");
+  mediaUpload.disabled = true;
   document.getElementById("mediaUploadNote").textContent = "رفع الفيديو غير مفعّل حالياً";
+}
+/** وعد ببطاقة نشر الفيديو، وتُحمَّل عند أول طلب. */
+let publishCard = null;
+mediaUpload.addEventListener("click", async () => {
+  if (!account) return toast("سجّل الدخول أولاً لرفع فيديو");
+  const { client } = account;
+  publishCard ??= Promise.all([import("./mixcut/publish.js"), import("./mixcut/api.js")])
+    .then(([{ createPublishCard }, { createApi }]) => createPublishCard({ root: publishRoot, api: createApi(client), toast }));
+  try {
+    const card = await publishCard;
+    // قبل الفتح: طيّها بعده يحرّك الصفحة فيختفي رأس البطاقة تحت الشريط العلوي
+    document.getElementById("mediaAdd").open = false;
+    await card.open();
+  } catch {
+    publishCard = null;
+    toast("تعذّر فتح بطاقة النشر. حاول مرة أخرى");
+  }
+});
+
+function closePublishCard() {
+  publishCard?.then(card => card.stop(), () => {});
+  publishCard = null;
 }
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
@@ -702,6 +722,7 @@ function onSession({ account: next }) {
   profileStore.setAccount(account?.userId, account?.remote);
   later.setAccount(account);
   photos.close();
+  closePublishCard();
   if (account) {
     // حساب مكتمل معروف على هذا الجهاز يدخل فوراً. غيره ينتظر إجابة الخادم
     gated = !profileStore.isOnboarded(account.userId);

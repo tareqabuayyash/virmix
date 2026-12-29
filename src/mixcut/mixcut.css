@@ -59,3 +59,12 @@ body:has(> .mixcut){margin:0;background:#0b0409;overscroll-behavior:none}
 .mixcut-dialog form>.mixcut-check{margin-bottom:12px;padding-top:8px;border-top:1px solid var(--mc-line)}
 .mixcut-dialog .mixcut-alert{color:#ffb4ab;font-weight:700}
 .mixcut-alert:empty{display:none}
+
+/* بطاقة النشر مفتوحة: صفحة فاتحة عادية تحل محل المقاطع. visibility لا display كي يبقى موضع التمرير */
+body:has(> .mixcut.publishing){background:#f7f4f5}
+.mixcut.publishing{height:auto;min-height:100dvh;overflow:visible;background:#f7f4f5;color:#2a1d23}
+.publishing .mixcut-bar{position:static;padding-bottom:10px;background:none}
+.publishing .mixcut-btn{border-color:#dfd4da;background:#fff;color:#2a1d23}
+.publishing .mixcut-feed{position:absolute;inset:0 0 auto;height:100dvh;visibility:hidden}
+.publishing .mixcut-notice{display:none}
+.mixcut>.publish-card{width:min(520px,calc(100% - 24px));margin:8px auto 24px}
