@@ -156,3 +156,23 @@ it("قائمة الحساب تعيد استخدام المعالجات الحا�
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
 });
+
+it("قائمة الحساب خارج الشريط العلوي وحاويات القص، وأول عناصرها الصفحة الشخصية", () => {
+  const html = read("index.html");
+  expect(html.indexOf('id="accountMenu"')).toBeGreaterThan(html.indexOf("</header>"));
+  expect(html.indexOf('id="accountMenu"')).toBeLessThan(html.indexOf("<main"));
+  expect(html.slice(html.indexOf('id="accountMenu"')).match(/<button[^>]*>([^<]+)</)[1]).toBe("الصفحة الشخصية");
+  const layer = (css, selector) => Number(new RegExp(`${selector.replace(".", "\\.")}\\{[^}]*z-index:(\\d+)`).exec(css)[1]);
+  const menu = layer(read("src/home.css"), ".post-menu");
+  for (const selector of [".topbar", ".bottom-nav"]) expect(menu).toBeGreaterThan(layer(read("src/styles.css"), selector));
+});
+
+it("اسم الناشر رابط لصاحبه فقط، ومقطع الآخرين لا يكشف شيئاً ولا يفتح صفحة خطأ", () => {
+  const app = read("src/app.js");
+  expect(app).toContain('${isOwn(p) ? authorLink(p.author) : ""}');
+  const author = app.slice(app.indexOf("function authorOfClip"), app.indexOf("\n}", app.indexOf("function authorOfClip")));
+  const [others, own] = author.split("\n").filter(line => line.includes("return"));
+  expect(others).toContain("linked: false");
+  expect(own).toContain("linked: true");
+  expect(read("src/clips.js")).not.toMatch(/user_id|owner_id/);
+});

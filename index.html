@@ -30,16 +30,17 @@
             <span class="chip-avatar" id="chipPhoto" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
             <bdi id="chipLabel">حسابي</bdi>
           </button>
-          <div class="post-menu account-menu" id="accountMenu" role="menu" aria-label="قائمة الحساب" hidden>
-            <button class="post-menu-item pill-profile" id="accountProfile" data-tab="حسابي" type="button" role="menuitem" tabindex="-1">حسابي</button>
-            <button class="post-menu-item pill-details" data-later-open type="button" role="menuitem" tabindex="-1" hidden>تفاصيل إضافية</button>
-            <button class="post-menu-item pill-settings" data-tab="إعدادات" type="button" role="menuitem" tabindex="-1">الإعدادات</button>
-            <button class="post-menu-item pill-out" data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</button>
-          </div>
         </div>
       </div>
     </div>
   </header>
+  <!-- خارج الشريط العلوي: بعض متصفحات الهاتف تقص ما ينزل من حاوية overflow-x:clip -->
+  <div class="post-menu account-menu" id="accountMenu" role="menu" aria-label="قائمة الحساب" hidden>
+    <button class="post-menu-item pill-profile" id="accountProfile" data-tab="حسابي" type="button" role="menuitem" tabindex="-1">الصفحة الشخصية</button>
+    <button class="post-menu-item pill-details" data-later-open type="button" role="menuitem" tabindex="-1" hidden>تفاصيل إضافية</button>
+    <button class="post-menu-item pill-settings" data-tab="إعدادات" type="button" role="menuitem" tabindex="-1">الإعدادات</button>
+    <button class="post-menu-item pill-out" data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</button>
+  </div>
 
   <p class="net-banner" id="netBanner" role="status" hidden>لا يوجد اتصال بالإنترنت. منشوراتك على هذا الجهاز متاحة، والرسائل تُحفظ حتى تعود الشبكة.</p>
 
