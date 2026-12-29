@@ -152,7 +152,13 @@ function order(posts, shownClips) {
 }
 
 /** قاعدة البيانات لا تكشف صاحب المقطع للآخرين، فيُعرف مقطع المستخدم نفسه وحده. */
-const authorOfClip = ({ id }) => clips.isMine(id) ? loadProfile().name : "مقطع من مجتمع VirMix";
+function authorOfClip({ id }) {
+  if (!clips.isMine(id)) return { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M" };
+  // المصدر نفسه الذي يقرأ منه renderHeader
+  const saved = profileStore.get();
+  const { name } = loadProfile();
+  return { name, avatarUrl: saved?.avatarUrl, letter: profileBadge(saved).initial ?? name[0] };
+}
 
 function postHtml(p) {
   const commentsHtml = (p.comments || []).map(c =>
