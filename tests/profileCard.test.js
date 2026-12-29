@@ -1,18 +1,37 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
-import { cardActions } from "../src/profileCard.js";
+import { expect, it, vi } from "vitest";
+import { cardActions, planAction } from "../src/profileCard.js";
 
-const labels = (state) => cardActions(state).map(({ label }) => label);
+const none = { isFollowing: false, friendshipStatus: "none", isRequester: false };
+const labels = (change) => cardActions({ ...none, ...change }).map(({ label }) => label);
 
 it("ثلاثة أزرار بالترتيب، والنص يتبع الحالة", () => {
-  expect(labels({ following: false, friend: "none" })).toEqual(["follow", "none", "message"]);
-  expect(labels({ following: true, friend: "pending" })).toEqual(["following", "pending", "message"]);
-  expect(labels({ following: true, friend: "friends" })).toEqual(["following", "friends", "message"]);
-  expect(cardActions({ following: true, friend: "pending" }).map(({ on }) => on)).toEqual([true, false, false]);
+  expect(labels({})).toEqual(["follow", "add", "message"]);
+  expect(labels({ isFollowing: true, friendshipStatus: "pending", isRequester: true })).toEqual(["following", "pending", "message"]);
+  expect(labels({ friendshipStatus: "pending" })).toEqual(["follow", "accept", "message"]);
+  expect(labels({ friendshipStatus: "accepted" })).toEqual(["follow", "friends", "message"]);
 });
 
-it("دون مصدر للمتابعة والصداقة: الرسالة وحدها تعمل", () => {
+it("قبل معرفة الحالة: الرسالة وحدها متاحة", () => {
   expect(cardActions(null).map(({ disabled }) => disabled)).toEqual([true, true, false]);
+});
+
+it("كل ضغطة تعرض الحالة المتوقعة وتستدعي الدالة المقابلة", async () => {
+  const names = ["toggleFollow", "sendFriendRequest", "acceptFriendRequest", "cancelOrRemoveFriend"];
+  const press = async (action, change) => {
+    const graph = Object.fromEntries(names.map(name => [name, vi.fn()]));
+    const { next, run } = planAction(action, { ...none, ...change }, graph, "p");
+    await run();
+    const [name] = names.filter(each => graph[each].mock.calls.length);
+    return [name, graph[name].mock.calls[0], next];
+  };
+  expect(await press("follow", {})).toEqual(["toggleFollow", ["p", true], { ...none, isFollowing: true }]);
+  expect(await press("follow", { isFollowing: true })).toEqual(["toggleFollow", ["p", false], none]);
+  expect(await press("friend", {})).toEqual(["sendFriendRequest", ["p"], { ...none, friendshipStatus: "pending", isRequester: true }]);
+  expect(await press("friend", { friendshipStatus: "pending" })).toEqual(["acceptFriendRequest", ["p"], { ...none, friendshipStatus: "accepted" }]);
+  for (const [action, change] of [
+    ["friend", { friendshipStatus: "pending", isRequester: true }], ["friend", { friendshipStatus: "accepted" }], ["decline", { friendshipStatus: "pending" }]
+  ]) expect(await press(action, change)).toEqual(["cancelOrRemoveFriend", ["p"], none]);
 });
 
 it("نسبة المصدر والرخصة محفوظة في كل ملف مأخوذ منه", () => {

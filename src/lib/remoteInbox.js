@@ -1,9 +1,10 @@
 import { InboxRepository } from "../generated/InboxRepository.js";
+import { createSocialGraph } from "../socialGraph.js";
 import { createHiddenMessages } from "./moderation.js";
 
 const TIMEOUT_MS = 8000;
 
-// القراءة من profiles محصورة بصاحب الحساب، فيُعرض جزء من المعرّف بدل الاسم
+// حين لا يتاح الملف العام: قبل هجرة 20270103، أو لمن حظرك
 const peerName = (id) => `مستخدم ${id.slice(0, 8)}`;
 
 /** صندوق الوارد من Supabase لمستخدم مسجّل الدخول. صلاحيات القراءة والإرسال تفرضها RLS. */
@@ -17,6 +18,16 @@ export function createRemoteInbox({ client, userId, storage }) {
     if (error) throw Object.assign(new Error(error.message), { code: error.message });
   }
 
+  /** الملف العام للآخرين: الاسم والصورة والنبذة فقط. فشله لا يمنع عرض القائمة. */
+  async function publicProfiles(ids) {
+    const known = ids.filter(Boolean).slice(0, 100);
+    if (!known.length) return new Map();
+    try {
+      const { data, error } = await client.rpc("public_profiles", { p_ids: known }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+      return new Map(error ? [] : data.map(row => [row.id, row]));
+    } catch { return new Map(); }
+  }
+
   async function conversations() {
     const { data, error } = await client
       .from("conversations")
@@ -28,12 +39,17 @@ export function createRemoteInbox({ client, userId, storage }) {
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
     if (error) throw new Error(error.message);
 
+    const peerOf = (c) => c.conversation_members.find(m => m.user_id !== userId)?.user_id ?? null;
+    const profiles = await publicProfiles(data.map(peerOf));
     return data.map(c => {
-      const peer = c.conversation_members.find(m => m.user_id !== userId);
+      const peerId = peerOf(c);
+      const profile = profiles.get(peerId);
       return {
         id: c.id,
-        name: peer ? peerName(peer.user_id) : "محادثة",
-        peerId: peer?.user_id ?? null,
+        name: profile?.display_name ?? (peerId ? peerName(peerId) : "محادثة"),
+        peerId,
+        bio: profile?.bio ?? "",
+        avatarUrl: profile?.avatar_url ?? null,
         last: c.messages[0] && hidden.has(c.messages[0].id) ? { body: "رسالة أبلغتَ عنها" } : c.messages[0] ?? null
       };
     });
@@ -52,7 +68,8 @@ export function createRemoteInbox({ client, userId, storage }) {
       .limit(200)
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
     if (error) throw new Error(error.message);
-    return data.map(({ blocked_id: id }) => ({ id, name: peerName(id) }));
+    const profiles = await publicProfiles(data.map(row => row.blocked_id));
+    return data.map(({ blocked_id: id }) => ({ id, name: profiles.get(id)?.display_name ?? peerName(id) }));
   }
 
   async function report(messageId, reason) {
@@ -61,6 +78,7 @@ export function createRemoteInbox({ client, userId, storage }) {
   }
 
   return {
+    graph: createSocialGraph({ client, userId }),
     conversations,
     messages,
     send: (conversationId, text, key) => repository.send(conversationId, text, key),
