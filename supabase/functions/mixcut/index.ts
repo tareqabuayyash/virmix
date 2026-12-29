@@ -27,7 +27,10 @@ Deno.serve(createHandler({
   config: readConfig((name) => Deno.env.get(name)),
   async getUserId(token) {
     const { data, error } = await admin.auth.getUser(token);
-    return error ? null : data.user.id;
+    if (!error) return data.user.id;
+    // عطل في خدمة الدخول ليس جلسة منتهية، فلا يُطلب من المستخدم تسجيل الدخول من جديد
+    if (!error.status || error.status >= 500) throw new HttpError(503, "auth_unavailable");
+    return null;
   },
   db: {
     reserveUpload: (userId, key, caption, durationSec) => rpc("mixcut_reserve_upload", {

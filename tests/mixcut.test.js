@@ -176,6 +176,20 @@ it("رسالة فشل الرفع تصف السبب", () => {
   expect(uploadMessage(mixcutError("x"), false)).toContain("لا يوجد اتصال");
 });
 
+it("كل رمز عطل ترسله الدالة له رسالة تذكره، ومنها ما لا تفيد إعادته تلقائياً", async () => {
+  const code = readFileSync("supabase/functions/mixcut/mixcut_sign_and_webhook.ts", "utf8") + readFileSync("supabase/functions/mixcut/index.ts", "utf8");
+  const codes = new Set(code.match(/"(provider_\w+|database_error|auth_unavailable)"/g).map(each => each.slice(1, -1)));
+  expect(codes.size).toBe(7);
+  for (const each of codes) expect(uploadMessage(mixcutError(each, 502), true)).toContain(`(الرمز: ${each})`);
+
+  const tries = async (each) => {
+    const task = vi.fn(async () => { throw mixcutError(each, 502); });
+    await withRetry(task, { sleep: async () => {} }).catch(() => {});
+    return task.mock.calls.length;
+  };
+  expect([await tries("provider_auth"), await tries("provider_quota"), await tries("provider_unreachable")]).toEqual([1, 1, 3]);
+});
+
 it("ينتظر المقطع قيد المعالجة وحده، ولا ينتظر رفعاً عالقاً إلى الأبد", () => {
   const now = Date.parse("2026-12-28T12:00:00Z");
   const item = (status, minutesAgo) => ({ status, created_at: new Date(now - minutesAgo * 60000).toISOString() });

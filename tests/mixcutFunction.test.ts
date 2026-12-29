@@ -95,6 +95,15 @@ it("يرفض غير المسجّل، ويمرّر حد الرفع", async () => 
   expect(cloudflare).not.toHaveBeenCalled();
 });
 
+it.each([
+  [401, "provider_auth"], [403, "provider_auth"], [413, "provider_quota"], [429, "provider_busy"], [400, "provider_error"], [500, "provider_error"]
+])("رفض Cloudflare %i يصل إلى الواجهة كرمز %s، وسببه في السجل دون نص الرد", async (status, code) => {
+  cloudflare.mockResolvedValue(Response.json({ errors: [{ code: 10011, message: "secret detail" }] }, { status }));
+  const response = await askIntent();
+  expect([response.status, await response.json()]).toEqual([502, { error: code }]);
+  expect(console.error).toHaveBeenCalledWith("mixcut: cloudflare", "POST", status, '"code":10011');
+});
+
 it("عطل Cloudflare أو رد ناقص منه يعيد 502", async () => {
   cloudflare.mockRejectedValueOnce(new TypeError("network"));
   expect((await askIntent()).status).toBe(502);

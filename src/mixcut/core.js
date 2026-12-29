@@ -28,7 +28,10 @@ export function checkVideo({ duration, width, height }) {
 /** تأخير متضاعف مع عشوائية كاملة، كي لا تعود كل الأجهزة معاً بعد انقطاع عام. */
 export const backoffMs = (attempt, random = Math.random) => Math.round(random() * Math.min(8000, 500 * 2 ** attempt));
 
-const isTransient = (error) => !error.status || error.status === 408 || error.status >= 500;
+/** أعطال خادم لا تزول بإعادة المحاولة: إعداد أو رمز أو سعة يصلحها مالك المشروع. */
+const NEEDS_OWNER = ["not_configured", "provider_auth", "provider_quota"];
+const isTransient = (error) => !NEEDS_OWNER.includes(error.code)
+  && (!error.status || error.status === 408 || error.status >= 500);
 
 export async function withRetry(task, { retries = 2, sleep = (ms) => new Promise(r => setTimeout(r, ms)) } = {}) {
   for (let attempt = 0; ; attempt++) {

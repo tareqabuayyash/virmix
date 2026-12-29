@@ -61,15 +61,20 @@ export function initComposer({ toast, publishPost, videoReady }) {
     kind = next;
   }
 
-  function clearAttachment() {
+  function resetAttachment() {
     turn++;
     attachment = null;
     setKind(null);
-    input.value = "";
     $("attachment").hidden = $("attachProgress").hidden = true;
     $("attachThumb").style.backgroundImage = "";
     button.textContent = "نشر الآن";
     refresh();
+  }
+
+  /** تفريغ الحقل قد يفقد الملف في بعض المتصفحات، فلا يحدث إلا بعد النشر أو الإزالة. */
+  function clearAttachment() {
+    input.value = "";
+    resetAttachment();
   }
 
   const loadVideoModules = () => modules ??= Promise.all([import("./mixcut/publisher.js"), import("./mixcut/api.js")])
@@ -80,7 +85,7 @@ export function initComposer({ toast, publishPost, videoReady }) {
     });
 
   async function attach(file) {
-    clearAttachment();
+    resetAttachment();
     say("");
     const mine = turn;
     setKind(isVideo(file) ? "video" : "image");
