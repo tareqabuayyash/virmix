@@ -13,6 +13,7 @@ export const MESSAGES = {
   rate_limited: "وصلت إلى الحد المسموح. حاول لاحقاً",
   upload_already_finished: "اكتمل رفع هذا المقطع سابقاً",
   not_configured: "رفع الفيديو لم يكتمل إعداده على الخادم بعد. حاول لاحقاً",
+  uploader_missing: "تعذّر تحميل أداة الرفع. تحقق من الاتصال، أو انسخ نصك وحدّث الصفحة",
   mixcut_not_found: "هذا المقطع لم يعد متاحاً",
   own_content: "لا يمكنك الإبلاغ عن مقطعك",
   invalid_user: "لا يمكنك حظر نفسك"

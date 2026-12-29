@@ -54,10 +54,11 @@ export function createUpload({ file, durationSec, caption, api, onProgress }) {
   async function attempt() {
     // داخل الوعد لا عند الإنشاء: أي فشل في التهيئة يصل إلى catch لدى المستدعي، فلا تتجمّد النافذة
     idempotencyKey ??= newKey();
+    // قبل حجز المقطع: صفحة فُتحت قبل آخر نشر لا تجد هذا الملف، فلا يُحجز رفع لن يبدأ
+    const { Upload } = await import("tus-js-client").catch(() => { throw mixcutError("uploader_missing"); });
     intent ??= await api.uploadIntent({
       idempotencyKey, caption, durationSec, sizeBytes: file.size, type: fileType(file)
     });
-    const { Upload } = await import("tus-js-client");
     await new Promise((resolve, reject) => {
       const upload = new Upload(file, {
         ...intent.upload,
