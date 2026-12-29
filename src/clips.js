@@ -1,4 +1,5 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
+import { createClipActions } from "./clipActions.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
 import { createApi } from "./mixcut/api.js";
@@ -7,7 +8,7 @@ import { attach, playback } from "./mixcut/stream.js";
 
 /** التبويبات التي تعرض المقاطع. "ريلز" هو اسم تبويب MixCut الداخلي. */
 const CLIP_TABS = ["الكل", "ريلز"];
-const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at";
+const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at,likes_count,liked_by_me";
 const TIMEOUT_MS = 10000;
 
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
@@ -20,12 +21,13 @@ export function matchClips(clips, { tab, query = "" }) {
 }
 
 /** onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد. */
-export function createClips({ cdnHost, onChange, storage }) {
+export function createClips({ cdnHost, onChange, storage, toast, getName }) {
   let client = null;
   let userId = null;
   let api = null;
   /** للمسجّل فقط: الخادم لا يحتسب مشاهدة الزائر. */
   let views = null;
+  let createBar = null;
   let feed = null;
   let items = [];
   let mine = [];
@@ -115,7 +117,9 @@ export function createClips({ cdnHost, onChange, storage }) {
         </button>
       </div>
       <p class="clip-error" role="alert"></p>
+      <div data-bar></div>
       <a class="clip-open" href="${esc(shareUrl(clip.id, new URL("./mixcut.html", location.href).href))}">فتح في صفحة MixCut</a>`;
+    el.querySelector("[data-bar]").replaceWith(createBar(clip));
     const frame = el.querySelector(".clip-frame");
     const button = el.querySelector(".clip-play");
     const player = { video: null, stream: null };
@@ -180,6 +184,7 @@ export function createClips({ cdnHost, onChange, storage }) {
       client = nextClient;
       userId = nextUserId;
       api = client && createApi(client);
+      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName });
       views = client && userId && createViewTracker({
         storage, storageKey: `virmix_views_v1:${userId}`,
         async send(id) {
