@@ -1,0 +1,212 @@
+// مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
+import { esc } from "./lib/text.js";
+import { createApi } from "./mixcut/api.js";
+import { createFeed, shareUrl } from "./mixcut/core.js";
+import { attach, playback } from "./mixcut/stream.js";
+
+/** التبويبات التي تعرض المقاطع. "ريلز" هو اسم تبويب MixCut الداخلي. */
+const CLIP_TABS = ["الكل", "ريلز"];
+const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at";
+const TIMEOUT_MS = 10000;
+
+const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
+/** معرّف المنشور المحلي يحمل وقته: p-1735500000000. منشورات الترحيب بلا وقت، فتبقى آخراً. */
+const postTime = ({ id }) => Number(/^p-(\d+)$/.exec(id)?.[1] ?? 0);
+
+/** قاعدة البيانات تعيد الجاهز وحده، فالفلترة هنا بالتبويب والبحث في الوصف. */
+export function matchClips(clips, { tab, query = "" }) {
+  if (!CLIP_TABS.includes(tab)) return [];
+  const q = query.trim().toLowerCase();
+  return clips.filter(({ caption }) => !q || `${caption} mixcut`.toLowerCase().includes(q));
+}
+
+/** يدمج القائمتين بالأحدث، ويحفظ ترتيب كل منهما. */
+export function mergeByTime(posts, clips) {
+  const merged = [];
+  let next = 0;
+  for (const post of posts) {
+    while (next < clips.length && Date.parse(clips[next].created_at) > postTime(post)) merged.push({ clip: clips[next++] });
+    merged.push({ post });
+  }
+  return [...merged, ...clips.slice(next).map(clip => ({ clip }))];
+}
+
+/** onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد. */
+export function createClips({ cdnHost, onChange }) {
+  let client = null;
+  let userId = null;
+  let api = null;
+  let feed = null;
+  let items = [];
+  let mine = [];
+  let status = "idle";
+  // نتيجة طلب سبق تبديل الحساب أو التحديث تُهمل
+  let turn = 0;
+  /** البطاقة نفسها تبقى بين مرات الرسم، فلا يبدأ الفيديو من جديد عند الإعجاب بمنشور. */
+  const cards = new Map();
+
+  const playable = (list) => list.filter(clip => playback(clip, cdnHost));
+
+  async function loadMore() {
+    const current = turn;
+    status = "loading";
+    try {
+      let page = [];
+      // صفحة كلها مقاطع من مصدر سابق لا تُعرض: ننتقل إلى التالية
+      while (!page.length && !feed.done) page = playable(await feed.next());
+      if (current !== turn) return;
+      items = [...items, ...page];
+      status = "ready";
+    } catch {
+      if (current !== turn) return;
+      status = "error";
+    }
+    onChange();
+  }
+
+  async function loadMine() {
+    const current = turn;
+    try {
+      // mixcut_mine تحدد المالك والحالة، وmixcut_cards فيه رابط الفيديو
+      const ids = (await api.mine()).filter(clip => clip.status === "ready").map(({ id }) => id);
+      if (current !== turn) return;
+      if (ids.length) {
+        const { data, error } = await client.from("mixcut_cards").select(COLUMNS).in("id", ids)
+          .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+        if (error || current !== turn) return;
+        mine = playable(data);
+      } else mine = [];
+      onChange();
+    } catch { /* الملف يُعرض دون المقاطع، ويُعاد الطلب مع التحديث التالي */ }
+  }
+
+  /** يعيد التحميل من البداية. القائمة الظاهرة تبقى حتى تصل الجديدة، أو إن فشل الطلب. */
+  async function refresh() {
+    if (!client || !cdnHost) return;
+    turn++;
+    const current = turn;
+    if (userId) loadMine();
+    const fresh = createFeed(api.feed);
+    if (!items.length) {
+      feed = fresh;
+      return void loadMore();
+    }
+    status = "ready";
+    const page = await fresh.next().catch(() => null);
+    if (!page || current !== turn) return;
+    feed = fresh;
+    items = playable(page);
+    onChange();
+  }
+
+  function pauseOthers(video) {
+    for (const { player } of cards.values()) if (player.video && player.video !== video) player.video.pause();
+  }
+
+  function createCard(clip) {
+    const urls = playback(clip, cdnHost);
+    const el = document.createElement("article");
+    el.className = "post clip";
+    el.innerHTML = `
+      <div class="post-head">
+        <div class="post-author">
+          <div class="mini-ava" aria-hidden="true">M</div>
+          <div>
+            <div class="clip-author"></div>
+            <div class="muted"><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi></div>
+          </div>
+        </div>
+      </div>
+      ${clip.caption ? `<div class="post-body" dir="auto">${esc(clip.caption)}</div>` : ""}
+      <div class="clip-frame">
+        <button class="clip-play" type="button" aria-label="تشغيل المقطع${clip.caption ? `: ${esc(clip.caption)}` : ""}">
+          <img src="${esc(urls.poster)}" alt="" loading="lazy" />
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        </button>
+      </div>
+      <p class="clip-error" role="alert"></p>
+      <a class="clip-open" href="${esc(shareUrl(clip.id, new URL("./mixcut.html", location.href).href))}">فتح في صفحة MixCut</a>`;
+    const frame = el.querySelector(".clip-frame");
+    const button = el.querySelector(".clip-play");
+    const player = { video: null, stream: null };
+    // صورة لم تُجهَّز بعد: تبقى الخلفية وزر التشغيل
+    button.querySelector("img").addEventListener("error", (e) => e.target.remove());
+
+    function stop() {
+      player.stream?.stop();
+      if (player.video) {
+        player.video.removeAttribute("src");
+        player.video.load();
+        player.video.remove();
+      }
+      player.video = player.stream = null;
+      button.hidden = false;
+    }
+    button.addEventListener("click", () => {
+      el.querySelector(".clip-error").textContent = "";
+      const video = document.createElement("video");
+      Object.assign(video, { controls: true, playsInline: true, loop: true, poster: urls.poster });
+      const fail = () => {
+        if (player.video !== video) return;
+        stop();
+        el.querySelector(".clip-error").textContent = "تعذّر تشغيل المقطع. اضغط لإعادة المحاولة";
+      };
+      video.addEventListener("play", () => pauseOthers(video));
+      video.addEventListener("error", () => { if (video.getAttribute("src")) fail(); });
+      button.hidden = true;
+      frame.append(video);
+      player.video = video;
+      player.stream = attach(video, urls.src, fail);
+      // المتصفح قد يمنع التشغيل التلقائي بعد انتظار التحميل: تبقى أزرار الفيديو ظاهرة
+      player.stream.ready.then(() => { if (player.video === video) video.play().catch(() => {}); }, () => {});
+      video.focus();
+    });
+    return { el, player, stop };
+  }
+
+  /** place يفصل بطاقة الخلاصة عن بطاقة الملف للمقطع نفسه. */
+  function card(place, clip, author) {
+    const key = `${place}:${clip.id}`;
+    if (!cards.has(key)) cards.set(key, createCard(clip));
+    const { el } = cards.get(key);
+    el.querySelector(".clip-author").textContent = author;
+    return el;
+  }
+
+  return {
+    refresh,
+    loadMore,
+    items: () => items,
+    mine: () => mine,
+    isMine: (id) => mine.some(clip => clip.id === id),
+    get status() { return status; },
+    get hasMore() { return Boolean(feed) && !feed.done; },
+    /** null: لا اتصال بالخادم بعد. الزائر دون حساب يرى المقاطع العامة. */
+    setClient(nextClient, nextUserId) {
+      if (nextClient === client && nextUserId === userId) return;
+      for (const { stop } of cards.values()) stop();
+      cards.clear();
+      client = nextClient;
+      userId = nextUserId;
+      api = client && createApi(client);
+      items = [];
+      mine = [];
+      refresh();
+    },
+    /** يستبدل كل عنصر data-clip ببطاقته. إعادة الرسم لا توقف فيديو يعمل. */
+    mount(root, render, authorOf) {
+      const playing = [...cards.values()].map(({ player }) => player.video).filter(video => video && !video.paused);
+      render();
+      const byId = new Map([...items, ...mine].map(clip => [clip.id, clip]));
+      for (const slot of root.querySelectorAll("[data-clip]")) {
+        const clip = byId.get(slot.dataset.clip);
+        slot.replaceWith(card(root.id, clip, authorOf(clip)));
+      }
+      for (const video of playing) if (video.offsetParent && video.paused) video.play().catch(() => {});
+    },
+    /** تبويب آخر مفتوح: الصوت لا يستمر من بطاقة مخفية. */
+    pauseHidden() {
+      for (const { player } of cards.values()) if (player.video && !player.video.offsetParent) player.video.pause();
+    }
+  };
+}

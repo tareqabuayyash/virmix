@@ -15,7 +15,7 @@ const isVideo = (file) => file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i
  * صندوق "إنشاء منشور جديد": نص، أو صورة، أو فيديو، كلها في مكانها.
  * النص والصورة يُحفظان عبر publishPost. الفيديو يُرفع إلى MixCut ويحتاج حساباً، ونصه وصف المقطع.
  */
-export function initComposer({ toast, publishPost, videoReady }) {
+export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
   const $ = (id) => document.getElementById(id);
   const root = $("composer");
   const text = $("postText");
@@ -142,6 +142,7 @@ export function initComposer({ toast, publishPost, videoReady }) {
     // تبويب آخر مفتوح، أو رفع جارٍ لا تُغطى رسالته
     if (busy || text.offsetParent === null) toast(message);
     else say(message, tone);
+    if (status === "ready") onClipReady();
   }
 
   text.addEventListener("input", () => {

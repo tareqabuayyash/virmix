@@ -286,6 +286,7 @@ async function connect({ url, key }, use, toast, onSession) {
       const profile = signup ?? session?.user.user_metadata;
       use(next ? "remote" : "signedOut", next);
       onSession({
+        client,
         account: next && {
           userId: nextId,
           email: session.user.email || session.user.phone,

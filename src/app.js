@@ -1,4 +1,5 @@
 import { initAccountMenu } from "./accountMenu.js";
+import { createClips, matchClips, mergeByTime } from "./clips.js";
 import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
 import { initProfileLater } from "./profileLater.js";
@@ -35,7 +36,9 @@ let account = null;
 /** بوابة إكمال الحساب مغلقة ما دامت true: لا تظهر الخلاصة ولا أي صفحة أخرى. */
 let gated = false;
 
-const mixcutReady = Boolean(readMixcutConfig(import.meta.env));
+const mixcutConfig = readMixcutConfig(import.meta.env);
+const mixcutReady = Boolean(mixcutConfig);
+const clips = createClips({ cdnHost: mixcutConfig?.cdnHost, onChange: () => renderFeed() });
 
 const loadPosts = () => {
   try {
@@ -110,52 +113,62 @@ function renderFeed() {
     return tabOk && qOk;
   });
 
-  // تبويب MixCut يعرض منشورات هذا الجهاز، والمقاطع المرفوعة لها صفحتها
-  const clips = mixcutReady && activeTab === "ريلز" ? `
+  const shown = matchClips(clips.items(), { tab: activeTab, query: queryText });
+  const isClipTab = mixcutReady && ["الكل", "ريلز"].includes(activeTab);
+  const link = mixcutReady && activeTab === "ريلز" ? `
     <div class="card later-card">
-      <div><strong>مقاطع MixCut</strong><p class="muted">شاهد مقاطع المجتمع أو انشر مقطعك</p></div>
-      <a class="btn sm" href="./mixcut.html">فتح المقاطع</a>
+      <div><strong>مقاطع MixCut</strong><p class="muted">تصفّح المقاطع ملء الشاشة</p></div>
+      <a class="btn sm ghost" href="./mixcut.html">فتح الصفحة</a>
     </div>` : "";
+  let state = "";
+  if (isClipTab && clips.status === "loading") state = `<div class="card muted feed-state" role="status">جارٍ تحميل المقاطع…</div>`;
+  else if (isClipTab && clips.status === "error") state = `<div class="card muted feed-state">تعذّر تحميل المقاطع. <button class="btn sm ghost" data-more-clips type="button">إعادة المحاولة</button></div>`;
+  else if (isClipTab && clips.hasMore) state = `<div class="feed-state"><button class="btn sm ghost" data-more-clips type="button">عرض مقاطع أقدم</button></div>`;
+  else if (!list.length && !shown.length) state = `<div class="card muted feed-state">لا توجد عناصر مطابقة حالياً.</div>`;
 
-  if (!list.length) {
-    feed.innerHTML = clips + `<div class="card muted" style="text-align:center;padding:28px">لا توجد عناصر مطابقة حالياً.</div>`;
-    return;
-  }
+  clips.mount(feed, () => {
+    feed.innerHTML = link + mergeByTime(list, shown)
+      .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
+  }, authorOfClip);
+  clips.pauseHidden();
+}
 
-  feed.innerHTML = clips + list.map(p => {
-    const commentsHtml = (p.comments || []).map(c =>
-      `<div class="c-item"><strong>${esc(c.author)}:</strong> ${esc(c.text)}</div>`
-    ).join("");
+/** قاعدة البيانات لا تكشف صاحب المقطع للآخرين، فيُعرف مقطع المستخدم نفسه وحده. */
+const authorOfClip = ({ id }) => clips.isMine(id) ? loadProfile().name : "مقطع من مجتمع VirMix";
 
-    return `
-      <article class="post" data-id="${esc(p.id)}">
-        <div class="post-head">
-          <div class="post-author">
-            <div class="mini-ava">${esc((p.author[0] || "V").toUpperCase())}</div>
-            <div>
-              <div style="font-weight:700;font-size:14px">${esc(p.author)}</div>
-              <div class="muted">${esc(typeLabel(p.type))} • ${esc(p.time)}</div>
-            </div>
+function postHtml(p) {
+  const commentsHtml = (p.comments || []).map(c =>
+    `<div class="c-item"><strong>${esc(c.author)}:</strong> ${esc(c.text)}</div>`
+  ).join("");
+
+  return `
+    <article class="post" data-id="${esc(p.id)}">
+      <div class="post-head">
+        <div class="post-author">
+          <div class="mini-ava">${esc((p.author[0] || "V").toUpperCase())}</div>
+          <div>
+            <div style="font-weight:700;font-size:14px">${esc(p.author)}</div>
+            <div class="muted">${esc(typeLabel(p.type))} • ${esc(p.time)}</div>
           </div>
-          <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
         </div>
-        <div class="post-body">${esc(p.text)}</div>
-        ${parseMedia(p.media)}
-        <div class="post-actions">
-          <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
-          <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
-          <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
-        </div>
-        <div class="comments" data-comments>
-          ${commentsHtml}
-          <form class="c-form" data-cform>
-            <input type="text" placeholder="اكتب تعليقاً..." required />
-            <button class="btn sm" type="submit">إرسال</button>
-          </form>
-        </div>
-      </article>
-    `;
-  }).join("");
+        <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      </div>
+      <div class="post-body">${esc(p.text)}</div>
+      ${parseMedia(p.media)}
+      <div class="post-actions">
+        <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
+        <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
+        <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
+      </div>
+      <div class="comments" data-comments>
+        ${commentsHtml}
+        <form class="c-form" data-cform>
+          <input type="text" placeholder="اكتب تعليقاً..." required />
+          <button class="btn sm" type="submit">إرسال</button>
+        </form>
+      </div>
+    </article>
+  `;
 }
 
 /** نص أو صورة: يُحفظ على هذا الجهاز. يرمي إن امتلأت مساحة المتصفح. */
@@ -181,9 +194,14 @@ function publishPost({ text, media, type }) {
   toast(onProfile ? "تم النشر بنجاح. تجده في الرئيسية" : "تم النشر بنجاح");
 }
 const accountMenu = initAccountMenu();
-const composer = initComposer({ toast, publishPost, videoReady: mixcutReady });
+const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onClipReady: clips.refresh });
 
 document.getElementById("feed").addEventListener("click", (e) => {
+  if (e.target.closest("[data-more-clips]")) {
+    clips.loadMore();
+    renderFeed();
+    return;
+  }
   const card = e.target.closest(".post");
   const button = e.target.closest("[data-act]");
   if (!card || !button) return;
@@ -323,7 +341,7 @@ function renderProfilePage() {
   document.getElementById("idStatus").dataset.status = accountStatus;
   // هذه الصفحة لصاحب الحساب دائماً. ملفات الآخرين تُعرض في profileCard.js
   const stats = {
-    ...followCounts, posts: posts.length, saved: posts.filter(p => p.saved).length,
+    ...followCounts, posts: posts.length + clips.mine().length, saved: posts.filter(p => p.saved).length,
     reports: moderation.reportCount(), blocked: moderation.blocked().length
   };
   const showStats = (change) => {
@@ -331,6 +349,12 @@ function renderProfilePage() {
     document.getElementById("idStats").innerHTML = statsHtml(stats, { isOwn: true });
   };
   showStats();
+  const section = document.getElementById("profileClips");
+  const mine = clips.mine();
+  section.hidden = !mine.length;
+  clips.mount(section, () => {
+    section.innerHTML = `<h3>مقاطعي المنشورة</h3><div class="clip-grid">${mine.map(({ id }) => `<div data-clip="${esc(id)}"></div>`).join("")}</div>`;
+  }, authorOfClip);
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
   const current = account;
   current?.followCounts().then((counts) => {
@@ -695,7 +719,7 @@ renderFeed();
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
 /** next: بيانات الحساب المسجّل، أو null. */
-function onSession({ account: next }) {
+function onSession({ client, account: next }) {
   account = next && { ...next, remote: createProfileRemote(next.client, next.userId), extra: createAccountRemote(next.client, next.userId) };
   document.getElementById("loginBtn").hidden = Boolean(account);
   document.getElementById("accountEmail").textContent = account?.email ?? "";
@@ -703,6 +727,7 @@ function onSession({ account: next }) {
   later.setAccount(account);
   photos.close();
   composer.setAccount(account);
+  clips.setClient(client, account?.userId ?? null);
   followCounts = NO_FOLLOWS;
   accountMenu.close();
   if (account) {
