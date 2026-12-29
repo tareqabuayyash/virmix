@@ -44,10 +44,12 @@
 #feedView .card,#feedView .post,#composer{border-radius:16px;box-shadow:0 1px 3px rgba(74,16,44,.07)}
 
 /* كتابة منشور: سطر واحد وتحته صف الإرفاق والنوع والنشر */
-#composer{padding:14px var(--s4);display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:center}
+#composer{min-width:0;overflow-x:clip;padding:14px var(--s4);display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:center}
 #composer .composer-head,#composer textarea{grid-column:1/-1;margin:0}
-#composer .composer-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s2)}
-#composer .composer-head strong{font-size:15.5px}
+#composer .composer-head{min-width:0;display:flex;justify-content:space-between;align-items:center;gap:var(--s2)}
+/* العنوان يلتف إن ضاق المكان ولا يُقص، والهامش يحمي أول حرف عند الحافة اليمنى */
+#composer .composer-head strong{min-width:0;padding-inline:2px;font-size:15.5px;line-height:1.7;overflow-wrap:anywhere}
+#composer #charCount{flex:none}
 #composer #charCount{white-space:nowrap}
 #composer #charCount.over{color:var(--bad);font-weight:700}
 /* تتوسع بعد بدء الكتابة لا عند التركيز: لو انكمشت عند مغادرتها لتحرّك زر النشر تحت الإصبع */

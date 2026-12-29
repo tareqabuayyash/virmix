@@ -2,12 +2,13 @@
    MIT License, Copyright (c) Frank Esteban, andrew-demchenk0 (A) */
 // بطاقة شخص آخر بثلاثة أزرار: متابعة، صداقة، رسالة.
 import { paintAvatar } from "./onboarding.js";
+import { isOwnProfile, statsHtml } from "./lib/profile.js";
 import { esc } from "./lib/text.js";
 
 const TEXT = {
   ar: {
     follow: "متابعة", following: "متابَع", add: "إضافة صديق", pending: "قيد الانتظار", accept: "قبول الصداقة", friends: "أصدقاء", message: "إرسال رسالة",
-    close: "إغلاق", decline: "رفض الطلب", incoming: "أرسل إليك طلب صداقة",
+    close: "إغلاق", decline: "رفض الطلب", report: "إبلاغ عن الحساب", incoming: "أرسل إليك طلب صداقة",
     unfriend: (name) => `إزالة ${name} من الأصدقاء؟`,
     unavailable: "المتابعة والصداقة غير متاحتين بعد",
     failed: "تعذّر الاتصال، ولم يتغير شيء. حاول مرة أخرى",
@@ -18,7 +19,7 @@ const TEXT = {
   },
   en: {
     follow: "Follow", following: "Following", add: "Add Friend", pending: "Pending", accept: "Accept", friends: "Friends", message: "Send Message",
-    close: "Close", decline: "Decline request", incoming: "Sent you a friend request",
+    close: "Close", decline: "Decline request", report: "Report account", incoming: "Sent you a friend request",
     unfriend: (name) => `Remove ${name} from friends?`,
     unavailable: "Following and friends aren't available yet",
     failed: "Couldn't connect, so nothing changed. Try again",
@@ -76,13 +77,16 @@ export function planAction(action, state, graph, id) {
 
 /**
  * يرسم البطاقة داخل root.
- * person: { id, name, bio?, avatarUrl? }
+ * person: { id, name, bio?, avatarUrl?, stats? }. stats: { followers, following, posts }، والغائب منها يظهر "—".
+ * viewerId: صاحب الجلسة. على ملفه نفسه لا تظهر المتابعة أو الرسالة أو الإبلاغ.
  * graph: خدمة socialGraph.js. دونها (الوضع المحلي) تبقى المتابعة والصداقة معطّلتين.
  */
-export async function renderProfileCard(root, { person, graph = null, lang = "ar", onMessage, onClose }) {
+export async function renderProfileCard(root, { person, viewerId = null, graph = null, lang = "ar", onMessage, onReport, onClose }) {
   const t = TEXT[lang] ?? TEXT.ar;
   let state = null;
-  let note = graph ? "" : t.unavailable;
+  const isOwn = isOwnProfile(person.id, viewerId);
+  if (isOwn) graph = null;
+  let note = graph || isOwn ? "" : t.unavailable;
   let busy = false;
 
   root.innerHTML = `
@@ -94,9 +98,11 @@ export async function renderProfileCard(root, { person, graph = null, lang = "ar
         <h2 id="personName"><bdi>${esc(person.name)}</bdi></h2>
         ${person.bio ? `<p class="person-bio" dir="auto">${esc(person.bio)}</p>` : ""}
         <div class="brand-rule" aria-hidden="true">VirMix</div>
-        <div class="person-actions"></div>
+        <dl class="identity-stats">${statsHtml(person.stats ?? {}, { isOwn: false, lang })}</dl>
+        <div class="person-actions"${isOwn ? " hidden" : ""}></div>
         <p class="person-note muted" role="status"></p>
         <button class="link-btn person-decline" data-card="decline" type="button" hidden>${t.decline}</button>
+        ${isOwn ? "" : `<button class="link-btn person-report" data-card="report" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>${t.report}</button>`}
       </div>
     </article>`;
   paintAvatar(root.querySelector(".avatar"), person.avatarUrl, ([...person.name.trim()][0] ?? "م").toUpperCase());
@@ -159,6 +165,7 @@ export async function renderProfileCard(root, { person, graph = null, lang = "ar
     if (!action) return;
     if (action === "close") return onClose();
     if (action === "message") return onMessage();
+    if (action === "report") return onReport();
     if (busy || !graph) return;
     if (!state) return void load();
     if (action === "friend" && state.friendshipStatus === "accepted" && !confirm(t.unfriend(person.name))) return;
