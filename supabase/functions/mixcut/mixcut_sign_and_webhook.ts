@@ -222,6 +222,11 @@ export async function validSignature(raw: string, header: string, secret: string
 
 // ---------- أدوات ----------
 
+/** https://developers.cloudflare.com/stream/faq/ : 413 تجاوز السعة المشتراة، و429 كثرة الفيديوهات قيد الترميز. */
+const PROVIDER_ERRORS: Record<number, string> = {
+  401: "provider_auth", 403: "provider_auth", 413: "provider_quota", 429: "provider_busy"
+};
+
 async function cloudflare(deps: Dependencies, method: string, path: string, headers: Record<string, string> = {}): Promise<Response> {
   let response: Response;
   try {
@@ -234,8 +239,10 @@ async function cloudflare(deps: Dependencies, method: string, path: string, head
     throw new HttpError(502, "provider_unreachable");
   }
   if (!response.ok) {
-    console.error("mixcut: cloudflare", method, response.status);
-    throw new HttpError(502, "provider_error");
+    // أرقام أخطاء Cloudflare فقط: نص الرد قد يحوي بيانات الحساب
+    const codes = (await response.text().catch(() => "")).match(/"code":\s*\d+/g)?.join(" ") ?? "";
+    console.error("mixcut: cloudflare", method, response.status, codes);
+    throw new HttpError(502, PROVIDER_ERRORS[response.status] ?? "provider_error");
   }
   return response;
 }

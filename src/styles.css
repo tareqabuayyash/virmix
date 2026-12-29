@@ -1,6 +1,8 @@
 @import "./theme.css";
 
 *{box-sizing:border-box}
+/* الهاتف بالعرض: النتوء يغطي الحافة، وviewport-fit=cover يمد الصفحة تحته */
+:root{--edge-left:max(16px,env(safe-area-inset-left));--edge-right:max(16px,env(safe-area-inset-right))}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);line-height:1.7}
 /* الصفحة لا تنزاح أفقياً: على الهاتف يُخفي الانزياح بداية كل سطر عند الحافة اليمنى */
 body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
@@ -11,7 +13,7 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 .topbar{position:sticky;top:0;z-index:30;background:var(--brand);color:#fff;box-shadow:0 1px 4px rgba(74,16,44,.35)}
 .topbar-in>*,.top-actions>*,.layout>*{min-width:0}
 .topbar-in,.layout,#profilePage{overflow-x:clip}
-.topbar-in{max-width:1060px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.topbar-in{max-width:1060px;margin:0 auto;padding:10px var(--edge-right) 10px var(--edge-left);display:flex;gap:12px;align-items:center;justify-content:space-between}
 .brand{padding:0;border:0;background:none;color:inherit;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:900;font-size:20px;letter-spacing:.3px}
 .logo{width:36px;height:36px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center}
 .search{flex:1;max-width:380px}
@@ -26,7 +28,7 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 .nav-icon[hidden],#chipInitial:empty{display:none}
 
 /* ---------- التخطيط والعناصر المشتركة ---------- */
-.layout{max-width:1060px;margin:16px auto 0;padding:0 16px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+.layout{max-width:1060px;margin:16px auto 0;padding:0 var(--edge-right) 0 var(--edge-left);display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
 .layout:has(> #launchCard:not([hidden])){grid-template-columns:260px minmax(0,1fr) 250px}
 .card,.post{background:var(--card);border:1px solid var(--edge);border-radius:var(--radius);padding:var(--s5);box-shadow:var(--depth)}
 .muted{color:var(--mut);font-size:13px}
@@ -49,6 +51,8 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 #adminPreviewBtn{width:100%;margin-top:12px}
 .legal-links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:12.5px}
 .legal-links a,.boot-error a{color:var(--acc)}
+.legal-links{min-width:0}
+.legal-links a{padding-inline:2px;white-space:nowrap}
 
 .composer textarea,.composer input,.composer select,.form-card input,.form-card textarea{
   width:100%;background:var(--field);color:var(--txt);border:1px solid var(--line);

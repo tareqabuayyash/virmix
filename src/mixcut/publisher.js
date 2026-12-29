@@ -20,13 +20,27 @@ export const MESSAGES = {
 export const messageOf = (error) => MESSAGES[error.code ?? error]
   ?? (navigator.onLine ? "حدث خطأ. حاول مرة أخرى" : "لا يوجد اتصال بالإنترنت");
 
-/** رسالة محددة لفشل الرفع، بدل "حدث خطأ" العامة. */
+/** أعطال الخادم قبل بدء رفع الملف. الرموز من supabase/functions/mixcut. */
+const SERVER_ERRORS = {
+  provider_auth: "حساب الفيديو على الخادم مرفوض. الخلل في إعداد VirMix لا في ملفك",
+  provider_quota: "امتلأت سعة الفيديو في VirMix. حاول لاحقاً",
+  provider_busy: "خدمة الفيديو مزدحمة الآن. أعد المحاولة بعد دقائق",
+  provider_error: "رفضت خدمة الفيديو طلب الرفع. أعد المحاولة بعد قليل",
+  provider_unreachable: "لم تستجب خدمة الفيديو في الوقت المحدد. أعد المحاولة",
+  database_error: "تعذّر تسجيل المقطع في قاعدة البيانات. أعد المحاولة بعد قليل",
+  auth_unavailable: "تعذّر التحقق من جلستك الآن. أعد المحاولة بعد قليل"
+};
+
+/** رسالة محددة لفشل الرفع. رمز عطل الخادم يظهر معها كي يُعرف سببه دون فتح أدوات المطوّر. */
 export function uploadMessage(error, online = navigator.onLine) {
   if (MESSAGES[error.code]) return MESSAGES[error.code];
   if (!online) return "لا يوجد اتصال بالإنترنت. عُد إلى الشبكة ثم اضغط إعادة المحاولة";
   if (error.code === "upload_failed") return "انقطع رفع الفيديو. اضغط إعادة المحاولة لإكماله";
   if (error.status === 404) return "خدمة رفع الفيديو غير متاحة بعد";
-  if (error.status >= 500) return "خدمة رفع الفيديو متوقفة مؤقتاً. حاول بعد قليل";
+  if (error.status >= 500) {
+    const known = SERVER_ERRORS[error.code];
+    return `${known ?? "خدمة رفع الفيديو متوقفة مؤقتاً. حاول بعد قليل"} (الرمز: ${known ? error.code : error.status})`;
+  }
   if (!error.status) return "تعذّر الوصول إلى خدمة رفع الفيديو. حاول بعد قليل";
   return "تعذّر رفع الفيديو. حاول مرة أخرى";
 }
