@@ -10,6 +10,7 @@ import { createCoverStore } from "./lib/coverStore.js";
 import { removeAvatar, removeCover, uploadAvatar, uploadCover } from "./lib/avatar.js";
 import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
+import { clipTotals } from "./lib/analytics.js";
 import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
@@ -50,11 +51,9 @@ const clips = createClips({
 const analytics = createAnalytics({
   root: document.getElementById("analyticsPanel"),
   async getTotals() {
-    const mine = clips.mine();
-    // قائمة فارغة قد تعني أن المقاطع لم تُحمَّل بعد، فلا يُعرض صفر
-    const sum = (key) => mine.length ? mine.reduce((total, clip) => total + (clip[key] ?? 0), 0) : null;
-    const follows = await account?.followCounts().catch(() => null);
-    return { views: sum("views_count"), engagement: sum("likes_count"), followers: follows?.followers ?? null };
+    const current = account;
+    const [totals, follows] = await Promise.all([clipTotals(current.client), current.followCounts().catch(() => null)]);
+    return { ...totals, followers: follows?.followers ?? null };
   }
 });
 

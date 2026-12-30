@@ -16,7 +16,7 @@ function badgeHtml({ current, previous }) {
   if (!direction) return `<span class="stat-badge" role="img" aria-label="لا بيانات سابقة">—</span>`;
   if (direction === "same") return `<span class="stat-badge">ثابت</span>`;
   const up = direction === "up";
-  const amount = percent === null ? "جديد" : percent < 1 ? "أقل من 1%" : `${format(Math.round(percent), percent < 10000 ? {} : { notation: "compact" })}%`;
+  const amount = percent === null ? "جديد" : percent < 1 ? "أقل من 1%" : percent > 999 ? "+999%" : `${format(Math.round(percent))}%`;
   // السهم زخرفي لقارئ الشاشة، والكلمة بديله
   return `<span class="stat-badge ${direction}"><span aria-hidden="true">${up ? "↑" : "↓"}</span><span class="sr-only">${up ? "ارتفاع" : "انخفاض"}</span> <bdi>${amount}</bdi></span>`;
 }
@@ -47,7 +47,7 @@ export function panelHtml(state) {
   const { status, result } = state;
   const empty = result?.mode === "period" && METRICS.every(key => !result.metrics[key].current);
   const note = status === "loading" ? "جارٍ تحميل التحليلات…"
-    : result.mode === "totals" ? "بيانات الفترات غير متاحة بعد. هذه أعدادك الإجمالية منذ البداية."
+    : result.mode === "totals" ? "بيانات الفترات غير متاحة بعد. الأعداد إجمالية لآخر 20 مقطعاً."
       : empty ? "لا نشاط في هذه الفترة بعد."
         : METRICS.some(key => result.metrics[key].previous) ? VERSUS[state.days] : "";
   return `<dl class="stat-grid">${METRICS.map(key => cardHtml(key, state)).join("")}</dl><p class="muted stat-note" role="status">${note}</p>`;

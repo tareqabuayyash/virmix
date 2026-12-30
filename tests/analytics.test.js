@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAnalytics, panelHtml } from "../src/analytics.js";
-import { change, loadAnalytics, periodStart } from "../src/lib/analytics.js";
+import { change, clipTotals, loadAnalytics, periodStart } from "../src/lib/analytics.js";
 
 const DAY = 86400000;
 const metric = (current, previous) => ({ current, previous });
@@ -37,6 +37,16 @@ describe("الأعداد", () => {
     expect(result).toEqual({ mode: "totals", metrics: { views: metric(40, null), engagement: metric(null, null), followers: metric(2, null) } });
   });
 
+  it("إجمالي المقاطع من الخادم: حساب بلا مقاطع صفر، والعطل مجهول لا صفر", async () => {
+    const answer = (result) => ({ abortSignal: async () => result });
+    const inIds = vi.fn(() => answer({ data: [{ views_count: 7, likes_count: 2 }, { views_count: 3, likes_count: 0 }] }));
+    const client = (mine) => ({ rpc: () => answer(mine), from: () => ({ select: () => ({ in: inIds }) }) });
+    expect(await clipTotals(client({ data: [{ id: "a", status: "ready" }, { id: "b", status: "removed" }, { id: "c", status: "ready" }] }))).toEqual({ views: 10, engagement: 2 });
+    expect(inIds).toHaveBeenCalledWith("id", ["a", "c"]);
+    expect(await clipTotals(client({ data: [] }))).toEqual({ views: 0, engagement: 0 });
+    expect(await clipTotals(client({ error: { code: "57014" } }))).toEqual({ views: null, engagement: null });
+  });
+
   it("عطل آخر أو رد ناقص خطأ، ولا يُعرض كأعداد إجمالية", async () => {
     const getTotals = vi.fn();
     for (const reply of [{ error: { code: "57014" } }, { data: null }, { data: { ...DATA, views: metric("9", 1) } }]) {
@@ -63,12 +73,16 @@ describe("الواجهة", () => {
     expect(html.match(/السابقة/g)).toHaveLength(1);
   });
 
+  it("نسبة ضخمة لا تزاحم الوصف", () => {
+    expect(ready({ ...DATA, views: metric(123456, 1) })).toContain("<bdi>+999%</bdi>");
+  });
+
   it("التحميل والفراغ والإجمالي والخطأ والخروج: لكل حالة نص واضح", () => {
     expect(text(panelHtml({ status: "loading", days: 30 }))).toContain("جارٍ تحميل التحليلات");
     const zero = metric(0, 0);
     expect(text(ready({ views: zero, engagement: zero, followers: zero }))).toMatch(/— مشاهدات مقاطعك.*لا نشاط في هذه الفترة بعد/);
     const totals = text(ready({ views: metric(9, null), engagement: metric(null, null), followers: metric(1, null) }, "totals"));
-    expect(totals).toContain("أعدادك الإجمالية");
+    expect(totals).toContain("إجمالية لآخر 20 مقطعاً");
     expect(totals).toContain("—");
     expect(totals).not.toMatch(/↑|↓|مقارنة/);
     expect(panelHtml({ status: "error" })).toContain("data-analytics-retry");
@@ -122,10 +136,10 @@ describe("حالة اللوحة", () => {
     expect([client.rpc.mock.calls[1][1].p_days, pressed()]).toEqual([7, "7"]);
     replies[1]({ data: { ...DATA, views: metric(77, 1) } });
     await settle();
-    replies[0]({ data: { ...DATA, views: metric(999, 1) } });
+    replies[0]({ data: { ...DATA, views: metric(888, 1) } });
     await settle();
     expect(body.innerHTML).toContain("77");
-    expect(body.innerHTML).not.toContain("999");
+    expect(body.innerHTML).not.toContain("888");
   });
 
   it("إعادة المحاولة بعد الخطأ، والخروج يمسح الأعداد", async () => {

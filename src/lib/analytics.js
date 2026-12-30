@@ -23,6 +23,26 @@ export function change(current, previous) {
   return { direction: current > previous ? "up" : "down", percent: Math.abs(current - previous) / previous * 100 };
 }
 
+/**
+ * إجمالي مشاهدات مقاطع صاحب الحساب وإعجاباتها، من الخادم مباشرة: قائمة الصفحة قد لا تكون وصلت بعد.
+ * mixcut_mine تعيد آخر 20 مقطعاً، فالإجمالي لها وحدها. حساب بلا مقاطع: صفر. تعذّرت القراءة: null.
+ */
+export async function clipTotals(client) {
+  const read = async (query) => {
+    const { data, error } = await query.abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    if (error) throw error;
+    return data;
+  };
+  try {
+    const ids = (await read(client.rpc("mixcut_mine"))).filter(({ status }) => status === "ready").map(({ id }) => id);
+    const cards = ids.length ? await read(client.from("mixcut_cards").select("views_count,likes_count").in("id", ids)) : [];
+    const sum = (key) => cards.reduce((total, card) => total + card[key], 0);
+    return { views: sum("views_count"), engagement: sum("likes_count") };
+  } catch {
+    return { views: null, engagement: null };
+  }
+}
+
 const isCount = (value) => Number.isInteger(value) && value >= 0;
 /** الدالة أو جداولها غير موجودة: الهجرة لم تُطبَّق بعد. */
 const NOT_INSTALLED = ["PGRST202", "42883", "42P01"];

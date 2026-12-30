@@ -27,7 +27,8 @@
 .stat-message{padding:var(--s4);text-align:center}
 .stat-message p{margin:0 0 var(--s3)}
 
-@container (min-width:560px){
+/* دون هذا العرض يضيق العمود عن رقم مثل "123 مليون" */
+@container (min-width:640px){
   .analytics-head{flex-direction:row;align-items:center;justify-content:space-between}
   .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
