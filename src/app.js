@@ -1,4 +1,5 @@
 import { initAccountMenu } from "./accountMenu.js";
+import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
 import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
@@ -23,6 +24,8 @@ import { seedPosts, defaultProfile } from "./mocks/seed.js";
 const DB_KEY = "virmix_pro_v1";
 let activeTab = "الكل";
 const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات"];
+/** لوحة داخل الصفحة الرئيسية تحل محل الخلاصة، لا صفحة مستقلة. */
+const ANALYTICS_TAB = "تحليلات";
 // "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
@@ -42,6 +45,17 @@ const mixcutReady = Boolean(mixcutConfig);
 const clips = createClips({
   cdnHost: mixcutConfig?.cdnHost, storage: localStorage, onChange: () => renderFeed(),
   toast: (message) => toast(message), getName: () => loadProfile().name
+});
+
+const analytics = createAnalytics({
+  root: document.getElementById("analyticsPanel"),
+  async getTotals() {
+    const mine = clips.mine();
+    // قائمة فارغة قد تعني أن المقاطع لم تُحمَّل بعد، فلا يُعرض صفر
+    const sum = (key) => mine.length ? mine.reduce((total, clip) => total + (clip[key] ?? 0), 0) : null;
+    const follows = await account?.followCounts().catch(() => null);
+    return { views: sum("views_count"), engagement: sum("likes_count"), followers: follows?.followers ?? null };
+  }
 });
 
 const loadPosts = () => {
@@ -106,6 +120,8 @@ function renderFeed() {
   if (activeTab === "حسابي") renderProfilePage();
   if (activeTab === "إعدادات") renderModeration();
   const feed = document.getElementById("feed");
+  feed.hidden = activeTab === ANALYTICS_TAB;
+  analytics.show(feed.hidden);
   const q = queryText.trim().toLowerCase();
 
   const list = postPrefs.filter(moderation.filter(loadPosts())).filter(p => {
@@ -346,7 +362,7 @@ document.addEventListener("click", (e) => {
 
 document.getElementById("q").addEventListener("input", (e) => {
   queryText = e.target.value;
-  if (OTHER_PAGES.includes(activeTab)) activeTab = "الكل"; // البحث في المنشورات فقط
+  if ([...OTHER_PAGES, ANALYTICS_TAB].includes(activeTab)) activeTab = "الكل"; // البحث في المنشورات فقط
   renderFeed();
 });
 
@@ -748,6 +764,7 @@ function onSession({ client, account: next }) {
   photos.close();
   composer.setAccount(account);
   clips.setClient(client, account?.userId ?? null);
+  analytics.setAccount(account, true);
   followCounts = NO_FOLLOWS;
   accountMenu.close();
   if (account) {
