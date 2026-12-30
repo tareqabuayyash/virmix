@@ -144,11 +144,11 @@ it("هجرة الإشراف: معاملة واحدة، لا تمس غير MixCut
 
 it("كل عنصر تطلبه نافذتا الإبلاغ والحظر موجود في الصفحة", () => {
   const html = readFileSync("mixcut.html", "utf8");
-  const code = readFileSync("src/mixcut/moderation.js", "utf8") + readFileSync("src/mixcut/mixcut.js", "utf8");
+  const code = ["moderation", "mixcut", "sheets"].map(name => readFileSync(`src/mixcut/${name}.js`, "utf8")).join("");
   for (const [, name] of code.matchAll(/\$\("(\w+)"\)/g)) expect(html).toContain(`data-mixcut="${name}"`);
   const publish = readFileSync("src/mixcut/publish.js", "utf8");
   for (const [, name] of publish.matchAll(/\$\("(\w+)"\)/g)) expect(publish).toContain(`data-publish="${name}"`);
-  for (const part of ["report", "block"]) expect(html).toContain(`data-part="${part}"`);
+  for (const [, name] of code.matchAll(/part\("(\w+)"\)/g)) expect(html).toContain(`data-part="${name}"`);
 });
 
 it("مفتاح الرفع صالح دون crypto.randomUUID، كما في موقع مفتوح عبر http", () => {
