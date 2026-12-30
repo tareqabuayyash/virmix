@@ -189,6 +189,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
   return {
     refresh,
     loadMore,
+    /** يحتسب مشاهدة المقطع أينما عُرض. الزائر لا يُحتسب. */
+    watch: (video, id) => views?.watch(video, id),
     items: () => items,
     mine: () => mine,
     isMine: (id) => mine.some(clip => clip.id === id),

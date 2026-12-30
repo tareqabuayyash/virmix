@@ -22,15 +22,19 @@ export function showUnavailable(root) {
   });
 }
 
-/** @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string }} options */
-export function initMixCut({ client, root, cdnHost }) {
+/**
+ * startId: يبدأ منه العرض، ودونه من ?v= في الرابط أو من أول مقطع. watch(video, id): لاحتساب المشاهدة.
+ * onChange: نُشر مقطع أو أُخفي، فما يعرضه غير هذا العرض صار قديماً.
+ * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, onChange?: () => void }} options
+ */
+export function initMixCut({ client, root, cdnHost, startId = null, watch, onChange = () => {} }) {
   if (!cdnHost) {
     showUnavailable(root);
     return () => {};
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const player = setupFeed({ $, api, cdnHost, toast });
+  const player = setupFeed({ $, api, cdnHost, toast, startId, watch, onChange });
   // البطاقة جزء من الصفحة: تحل محل المقاطع ما دامت مفتوحة، ثم تعود المقاطع إلى موضعها
   const publish = createPublishCard({
     root: $("publish"), api, toast, onPublished: player.showNew,
@@ -57,11 +61,13 @@ export function initMixCut({ client, root, cdnHost }) {
 
 // ---------- التصفح والتشغيل ----------
 
-function setupFeed({ $, api, cdnHost, toast }) {
+function setupFeed({ $, api, cdnHost, toast, startId, watch, onChange }) {
   const list = $("feed");
   let feed = createFeed(api.feed);
   const cards = [];
   let active = -1;
+  /** التغذية التي يجري جلب صفحة منها الآن. */
+  let loading = null;
   let muted = true;
   // من يطلب تقليل الحركة يشغّل بنفسه
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -131,6 +137,7 @@ function setupFeed({ $, api, cdnHost, toast }) {
       video.onplaying = () => { part("tap").dataset.playing = "true"; };
       video.onpause = () => { part("tap").dataset.playing = "false"; };
       video.onerror = () => { if (video.getAttribute("src")) part("error").hidden = false; };
+      watch?.(video, item.id);
       part("frame").append(video);
       card.video = video;
     }
@@ -161,7 +168,9 @@ function setupFeed({ $, api, cdnHost, toast }) {
 
     const showLike = ({ liked, count }, error) => {
       part("like").setAttribute("aria-pressed", String(liked));
-      part("count").textContent = count.toLocaleString("ar", { notation: "compact" });
+      const shown = count.toLocaleString("ar", { notation: "compact" });
+      part("count").textContent = shown;
+      part("like").setAttribute("aria-label", `إعجاب ${shown}`);
       if (error) toast(messageOf(error));
     };
     const like = createLike({ liked: item.liked_by_me, count: item.likes_count }, (liked) => api.setLike(item.id, liked), showLike);
@@ -211,6 +220,7 @@ function setupFeed({ $, api, cdnHost, toast }) {
   function hide(id) {
     const index = cards.findIndex(card => card.id === id);
     if (index < 0) return;
+    onChange();
     drop(cards[index]);
     cards.splice(index, 1);
     cards.forEach((card, i) => { card.el.dataset.index = i; });
@@ -220,6 +230,7 @@ function setupFeed({ $, api, cdnHost, toast }) {
 
   /** بعد الحظر: التغذية لا تكشف صاحب المقطع، فتُجلب من جديد دون مقاطعه. */
   function restart() {
+    onChange();
     cards.forEach(drop);
     cards.length = 0;
     active = -1;
@@ -247,8 +258,12 @@ function setupFeed({ $, api, cdnHost, toast }) {
 
   async function loadMore() {
     const current = feed;
+    // نداء ثانٍ قبل وصول الصفحة يستلم قائمة فارغة، فيظنها صفحة بلا مقاطع ويعيد الطلب بلا توقف
+    if (loading === current) return;
+    loading = current;
+    if (!cards.length) showNotice("جارٍ تحميل المقاطع…");
     try {
-      const items = await current.next();
+      const items = await current.next().finally(() => { if (loading === current) loading = null; });
       // أُعيد التحميل بعد حظر أثناء الانتظار: صفحة التغذية القديمة تُهمل
       if (current !== feed) return;
       append(items);
@@ -263,9 +278,11 @@ function setupFeed({ $, api, cdnHost, toast }) {
   }
 
   async function start() {
-    const id = sharedId(location.search);
+    const id = startId ?? sharedId(location.search);
     if (id) {
+      showNotice("جارٍ تحميل المقطع…");
       const shared = await api.get(id).catch(() => null);
+      showNotice(null);
       if (shared) append(feed.unique([shared]));
       else toast(MESSAGES.mixcut_not_found);
     }
