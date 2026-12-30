@@ -7,19 +7,19 @@ vi.mock("../src/mixcut/mixcut.js", () => ({ initMixCut }));
 const { createMixcutView } = await import("../src/mixcutView.js");
 
 const app = readFileSync("src/app.js", "utf8");
-let dialog, listeners, entries, closeButton, onClose, view;
+let dialog, listeners, entries, publishCard, onClose, view;
 
 beforeEach(() => {
   initMixCut.mockClear();
   stop.mockClear();
-  closeButton = { disabled: false };
+  publishCard = { close: { disabled: false }, file: { files: [] }, captionInput: { value: "" } };
   listeners = {};
   entries = [{ tab: "الكل" }];
   dialog = {
     innerHTML: "", open: false, setAttribute() {},
     showModal() { this.open = true; }, close() { this.open = false; },
     addEventListener: (type, listener) => { listeners[type] = listener; },
-    querySelector: (selector) => selector === ".mixcut" ? { root: true } : closeButton
+    querySelector: (selector) => selector === ".mixcut" ? { root: true } : publishCard[/data-publish="(\w+)"/.exec(selector)[1]]
   };
   vi.stubGlobal("document", { createElement: () => dialog, body: { append() {} } });
   vi.stubGlobal("addEventListener", (type, listener) => { listeners[type] = listener; });
@@ -85,7 +85,7 @@ it("الخلاصة تُحدَّث فقط إن نُشر مقطع أو أُخفي�
   expect(onClose).toHaveBeenLastCalledWith(false);
   view.open();
   initMixCut.mock.calls.at(-1)[0].onChange();
-  closeButton.disabled = true;
+  publishCard.close.disabled = true;
   stop.mockClear();
   history.back();
   expect(onClose).toHaveBeenLastCalledWith(true);
@@ -93,6 +93,22 @@ it("الخلاصة تُحدَّث فقط إن نُشر مقطع أو أُخفي�
   const started = initMixCut.mock.calls.length;
   view.open();
   expect(initMixCut).toHaveBeenCalledTimes(started);
+});
+
+it("مسودة نشر المقطع: ملف أو وصف لم يُنشر يبقى بعد الرجوع، والفارغة تُغلق", () => {
+  view.setClient({});
+  for (const draft of [{ file: { files: [{}] } }, { captionInput: { value: "وصف" } }]) {
+    view.open();
+    const empty = publishCard;
+    publishCard = { ...empty, ...draft };
+    stop.mockClear();
+    history.back();
+    expect([dialog.open, stop.mock.calls.length, dialog.innerHTML !== ""]).toEqual([false, 0, true]);
+    publishCard = empty;
+    view.open();
+    history.back();
+    expect([stop.mock.calls.length, dialog.innerHTML]).toEqual([1, ""]);
+  }
 });
 
 it("الملف الشخصي يُفتح بعد إغلاق العرض، لا فوقه", () => {

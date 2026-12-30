@@ -9,6 +9,11 @@ import { attach, playback } from "./stream.js";
 
 /** الخادم لا يكشف صاحب المقطع لغيره، فهذا ما يُعرض ما لم يعرّفه authorOf. */
 const COMMUNITY = { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M", linked: false };
+/**
+ * زر صاحب المقطع: "profile" لمقطع صاحب الحساب، و"follow" لمقطع غيره.
+ * null: صفحة لا تعرف أصحاب المقاطع أصلاً، فقد يكون المقطع لصاحب الحساب نفسه.
+ */
+export const authorAction = (author) => (!author ? null : author.linked ? "profile" : "follow");
 const compact = (count) => count.toLocaleString("ar", { notation: "compact" });
 
 /** نص الوصف مع تمييز الكلمات المفتاحية (#وسم). عناصر نصية فقط، فلا يُفسَّر الوصف كـ HTML. */
@@ -35,17 +40,18 @@ export function showUnavailable(root) {
 /**
  * startId: يبدأ منه العرض، ودونه من ?v= في الرابط أو من أول مقطع. watch(video, id): لاحتساب المشاهدة.
  * authorOf(item): { name, avatarUrl, letter, linked }. onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها.
+ * saves: { has(id), toggle(item) }، ودونها يختفي زر الحفظ.
  * onChange: نُشر مقطع أو أُخفي، فما يعرضه غير هذا العرض صار قديماً.
- * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, onChange?: () => void }} options
+ * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, onChange?: () => void }} options
  */
-export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = () => COMMUNITY, onProfile, comments = null, onChange = () => {} }) {
+export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onProfile, comments = null, saves = null, onChange = () => {} }) {
   if (!cdnHost) {
     showUnavailable(root);
     return () => {};
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const player = setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, onChange });
+  const player = setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, onChange });
   // البطاقة جزء من الصفحة: تحل محل المقاطع ما دامت مفتوحة، ثم تعود المقاطع إلى موضعها
   const publish = createPublishCard({
     root: $("publish"), api, toast, onPublished: player.showNew,
@@ -72,7 +78,7 @@ export function initMixCut({ client, root, cdnHost, startId = null, watch, autho
 
 // ---------- التصفح والتشغيل ----------
 
-function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, onChange }) {
+function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, onChange }) {
   const list = $("feed");
   let feed = createFeed(api.feed);
   const cards = [];
@@ -143,10 +149,11 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile
 
     /** مقاطعي قد تُعرف بعد رسم البطاقة، فيُعاد مع كل ظهور. */
     function showAuthor() {
-      const { name, avatarUrl, letter, linked } = authorOf(item);
+      const author = authorOf?.(item);
+      const { name, avatarUrl, letter } = author ?? COMMUNITY;
       part("author").textContent = name;
       paintLoadedAvatar(part("avatar"), avatarUrl, letter);
-      part("profile").hidden = !linked || !onProfile;
+      for (const action of ["profile", "follow"]) part(action).hidden = authorAction(author) !== action;
     }
     function showExpand() {
       const caption = part("caption");
@@ -161,6 +168,23 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile
     part("comment").hidden = !comments;
     if (comments) showComments();
     part("profile").addEventListener("click", () => onProfile());
+    // الخادم لا يكشف صاحب المقطع، فلا حساب تُرسل إليه المتابعة. الزر يشرح ولا يدّعي نجاحاً
+    part("follow").addEventListener("click", () => toast("المتابعة من المقاطع غير متاحة بعد، فصاحب المقطع غير ظاهر"));
+    const showSaved = (on) => {
+      part("save").setAttribute("aria-pressed", String(on));
+      part("saveLabel").textContent = on ? "محفوظ" : "حفظ";
+    };
+    part("save").hidden = !saves;
+    if (saves) showSaved(saves.has(item.id));
+    part("save").addEventListener("click", () => {
+      try {
+        const on = saves.toggle(item);
+        showSaved(on);
+        toast(on ? "حُفظ المقطع في المحفوظات" : "أُزيل من المحفوظات");
+      } catch {
+        toast("لم يُحفظ المقطع: مساحة المتصفح ممتلئة");
+      }
+    });
     part("expand").addEventListener("click", () => {
       const open = part("caption").classList.toggle("open");
       part("expand").setAttribute("aria-expanded", String(open));

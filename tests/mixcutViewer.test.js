@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { createClipActions } from "../src/clipActions.js";
-import { captionParts } from "../src/mixcut/mixcut.js";
+import { createSavedClips } from "../src/lib/savedClips.js";
+import { authorAction, captionParts } from "../src/mixcut/mixcut.js";
 import { setupSheets } from "../src/mixcut/sheets.js";
 
 const html = readFileSync("mixcut.html", "utf8");
@@ -10,7 +11,7 @@ const between = (start, end) => html.slice(html.indexOf(start), html.indexOf(end
 
 it("شريط التفاعل بترتيبه، والإبلاغ والحظر داخل المزيد وحده", () => {
   const rail = between('class="mixcut-actions"', "</div>");
-  expect([...rail.matchAll(/data-part="(like|comment|share|more|save|report|block)"/g)].map(([, part]) => part)).toEqual(["like", "comment", "share", "more"]);
+  expect([...rail.matchAll(/data-part="(like|comment|share|more|save|report|block)"/g)].map(([, part]) => part)).toEqual(["like", "comment", "share", "save", "more"]);
   expect(rail).not.toMatch(/إبلاغ|حظر/);
   const more = between('data-mixcut="moreDialog"', "</dialog>");
   expect(more).toMatch(/moreReport[^]*إبلاغ عن المقطع[^]*moreBlock[^]*حظر صاحب المقطع/);
@@ -26,8 +27,10 @@ it("الشريط العلوي: رجوع واسم MixCut وصوت ونشر، وك
 it("الفيديو يملأ الشاشة، والأزرار 44 بكسل على الأقل داخل المناطق الآمنة", () => {
   expect(css).toMatch(/\.mixcut-frame video\{[^}]*object-fit:cover/);
   expect(css).toMatch(/\.mixcut-card\{[^}]*max-width:calc\(100dvh \* 9 \/ 16\)/);
-  expect(css).toMatch(/\.mixcut-actions\{[^}]*safe-area-inset-bottom/);
-  expect(Number(/\.mixcut-actions button\{[^}]*height:(\d+)px/.exec(css)[1])).toBeGreaterThanOrEqual(44);
+  // الشريط والوصف على هامش سفلي واحد، فوق المنطقة الآمنة
+  expect(css).toMatch(/--mc-bottom:calc\(36px \+ env\(safe-area-inset-bottom\)\)/);
+  for (const part of ["info", "actions"]) expect(css).toMatch(new RegExp(`\\.mixcut-${part}\\{[^}]*var\\(--mc-bottom\\)`));
+  for (const [, height] of css.matchAll(/grid-auto-rows:(\d+)px/g)) expect(Number(height)).toBeGreaterThanOrEqual(44);
   expect(css).not.toMatch(/#f472b6|#be185d/);
 });
 
@@ -92,7 +95,33 @@ it("التعليقات: مخزن الخلاصة نفسه، والعدد يتحد
   vi.unstubAllGlobals();
 });
 
-it("لا متابعة أو حفظ أو اسم مختلق: ما لا يدعمه الخادم لا يظهر له زر", () => {
-  expect(html).not.toMatch(/متابعة|data-part="(save|follow)"/);
-  expect(readFileSync("src/mixcut/mixcut.js", "utf8")).toContain("مقطع من مجتمع VirMix");
+it("صاحب المقطع: \"ملفي الشخصي\" لمقاطعي وحدها، و\"متابعة\" لغيري بحالة غير متاحة", () => {
+  expect(authorAction({ name: "طارق", linked: true })).toBe("profile");
+  expect(authorAction({ name: "مقطع من مجتمع VirMix", linked: false })).toBe("follow");
+  expect(authorAction(undefined)).toBeNull();
+  const author = between('class="mixcut-author"', "</div>");
+  expect(author).toMatch(/data-part="profile" type="button" hidden><span>ملفي الشخصي/);
+  expect(author).toMatch(/data-part="follow" type="button" aria-disabled="true" hidden><span>متابعة/);
+  // شارة بلا إطار، ومساحة اللمس كاملة
+  expect(css).toMatch(/\.mixcut-author button\{[^}]*min-width:44px;min-height:44px[^}]*border:0/);
+});
+
+it("ثبات الشريط: كل زر أيقونة واحدة وسطر نص واحد في خلية متساوية", () => {
+  const buttons = between('class="mixcut-actions"', "</div>").split("<button").slice(1);
+  expect(buttons).toHaveLength(5);
+  for (const button of buttons) expect([button.match(/<svg/g).length, button.match(/<span/g).length]).toEqual([1, 1]);
+  expect(css).toMatch(/\.mixcut-actions button\{[^}]*grid-template-rows:26px 16px/);
+});
+
+it("الحفظ على الجهاز: يبقى، والأحدث أولاً، وله حد، والتالف يُهمل", () => {
+  const store = new Map();
+  const storage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => void store.set(key, value) };
+  const saves = createSavedClips(storage);
+  expect([saves.toggle("a"), saves.toggle("b"), saves.has("a")]).toEqual([true, true, true]);
+  expect(createSavedClips(storage).ids()).toEqual(["b", "a"]);
+  expect([saves.toggle("a"), saves.ids()]).toEqual([false, ["b"]]);
+  for (let i = 0; i < 120; i++) saves.toggle(`c${i}`);
+  expect([saves.ids().length, saves.ids()[0], saves.has("b")]).toEqual([100, "c119", false]);
+  store.set("virmix_saved_clips_v1", "تالف");
+  expect(saves.ids()).toEqual([]);
 });

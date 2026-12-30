@@ -5,8 +5,8 @@ import { initMixCut } from "./mixcut/mixcut.js";
 // المقتطف من الصفحة نفسها، فلا توجد نسخة ثانية تختلف عنها. العنصر div لأن الصفحة لها main
 const MARKUP = `<div class="mixcut">${/<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1]}</div>`;
 
-/** watch وauthorOf وcomments كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
-export function createMixcutView({ cdnHost, watch, authorOf, comments, onProfile, onClose }) {
+/** watch وauthorOf وcomments وsaves كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
+export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, onProfile, onClose }) {
   let client = null;
   let dialog = null;
   /** null: لا مشغّل يعمل. */
@@ -39,7 +39,7 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, onProfile
   function start() {
     if (stop || !client || !isOpen()) return;
     stop = initMixCut({
-      client, cdnHost, startId, watch, authorOf, comments, root: dialog.querySelector(".mixcut"),
+      client, cdnHost, startId, watch, authorOf, comments, saves, root: dialog.querySelector(".mixcut"),
       onChange: () => { changed = true; },
       onProfile() {
         goToProfile = true;
@@ -48,10 +48,15 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, onProfile
     });
   }
 
+  /** رفع جارٍ من "نشر مقطع"، أو ملف أو وصف لم يُنشر بعد: يبقى كما هو ويظهر عند الفتح التالي. */
+  function hasPublishWork() {
+    const part = (name) => dialog.querySelector(`[data-publish="${name}"]`);
+    return Boolean(part("close")?.disabled || part("file")?.files.length || part("captionInput")?.value.trim());
+  }
+
   function close() {
     dialog.close();
-    // رفع جارٍ من "نشر مقطع" يكمل في الخلفية، ويظهر عند الفتح التالي
-    if (!dialog.querySelector('[data-publish="close"]')?.disabled) {
+    if (!hasPublishWork()) {
       stop?.();
       stop = null;
       dialog.innerHTML = "";
