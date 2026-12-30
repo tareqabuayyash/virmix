@@ -52,19 +52,25 @@ describe("الواجهة", () => {
   it("ثلاث بطاقات فقط، دون أرباح، مع اتجاه التغير", () => {
     const html = ready(DATA);
     expect([...html.matchAll(/data-metric="(\w+)"/g)].map(([, key]) => key)).toEqual(["views", "engagement", "followers"]);
-    expect(text(html)).toMatch(/↑ ارتفاع 50%.*↓ انخفاض 50%.*بلا تغيير/);
+    expect(text(html)).toMatch(/↑ ارتفاع 50%.*↓ انخفاض 50%.*ثابت/);
     const page = readFileSync("index.html", "utf8");
     expect(html + page.slice(page.indexOf('id="analyticsPanel"'), page.indexOf('id="feed"'))).not.toMatch(/أرباح|ربح|دولار|\$/);
+  });
+
+  it("لكل بطاقة عنوان ورقم وسطر واحد، والمقارنة مكتوبة مرة واحدة", () => {
+    const html = ready(DATA);
+    for (const part of ["<dt>", 'class="stat-value"', 'class="stat-foot"', 'class="stat-badge', 'class="stat-about"']) expect(html.split(part)).toHaveLength(4);
+    expect(html.match(/السابقة/g)).toHaveLength(1);
   });
 
   it("التحميل والفراغ والإجمالي والخطأ والخروج: لكل حالة نص واضح", () => {
     expect(text(panelHtml({ status: "loading", days: 30 }))).toContain("جارٍ تحميل التحليلات");
     const zero = metric(0, 0);
-    expect(text(ready({ views: zero, engagement: zero, followers: zero }))).toMatch(/لا بيانات سابقة للمقارنة.*لا نشاط في هذه الفترة بعد/);
+    expect(text(ready({ views: zero, engagement: zero, followers: zero }))).toMatch(/— مشاهدات مقاطعك.*لا نشاط في هذه الفترة بعد/);
     const totals = text(ready({ views: metric(9, null), engagement: metric(null, null), followers: metric(1, null) }, "totals"));
     expect(totals).toContain("أعدادك الإجمالية");
     expect(totals).toContain("—");
-    expect(totals).not.toMatch(/↑|↓|للمقارنة/);
+    expect(totals).not.toMatch(/↑|↓|مقارنة/);
     expect(panelHtml({ status: "error" })).toContain("data-analytics-retry");
     expect(panelHtml({ status: "signedOut", canLogin: true })).toContain('data-auth-open="signIn"');
     expect(panelHtml({ status: "signedOut", canLogin: false })).not.toContain("<button");

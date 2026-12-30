@@ -2,35 +2,37 @@
 import { change, DEFAULT_PERIOD, loadAnalytics, METRICS } from "./lib/analytics.js";
 
 const CARDS = {
-  views: { label: "الوصول / المشاهدات", hint: "مشاهدات مقاطعك، مرة لكل حساب", total: "كل مشاهدات مقاطعك" },
-  engagement: { label: "التفاعل", hint: "الإعجابات على مقاطعك", total: "كل الإعجابات على مقاطعك" },
-  followers: { label: "صافي المتابعين", hint: "متابعون جدد ما زالوا يتابعونك", total: "كل متابعيك الآن" }
+  views: { label: "الوصول / المشاهدات", about: "مشاهدات مقاطعك" },
+  engagement: { label: "التفاعل", about: "إعجابات مقاطعك" },
+  followers: { label: "صافي المتابعين", about: "متابعون جدد", total: "كل متابعيك" }
 };
-const VERSUS = { 30: "عن الـ30 يوماً السابقة", 7: "عن الـ7 أيام السابقة", 1: "عن الأمس حتى هذه الساعة" };
+/** تُكتب مرة واحدة أسفل البطاقات، لا داخل كل بطاقة. */
+const VERSUS = { 30: "النسب مقارنة بالـ30 يوماً السابقة.", 7: "النسب مقارنة بالـ7 أيام السابقة.", 1: "النسب مقارنة بالأمس حتى هذه الساعة." };
 
 const format = (number, options) => number.toLocaleString("ar", options);
 
-function changeHtml({ current, previous }, days) {
+function badgeHtml({ current, previous }) {
   const { direction, percent } = change(current, previous);
-  if (!direction) return `<p class="stat-change">لا بيانات سابقة للمقارنة</p>`;
-  if (direction === "same") return `<p class="stat-change">بلا تغيير ${VERSUS[days]}</p>`;
+  if (!direction) return `<span class="stat-badge" role="img" aria-label="لا بيانات سابقة">—</span>`;
+  if (direction === "same") return `<span class="stat-badge">ثابت</span>`;
   const up = direction === "up";
-  const amount = percent === null ? "جديد" : percent < 1 ? "أقل من 1%" : `${format(Math.round(percent))}%`;
+  const amount = percent === null ? "جديد" : percent < 1 ? "أقل من 1%" : `${format(Math.round(percent), percent < 10000 ? {} : { notation: "compact" })}%`;
   // السهم زخرفي لقارئ الشاشة، والكلمة بديله
-  return `<p class="stat-change ${direction}"><strong><span aria-hidden="true">${up ? "↑" : "↓"}</span><span class="sr-only">${up ? "ارتفاع" : "انخفاض"}</span> <bdi>${amount}</bdi></strong> ${percent === null ? "لا نشاط في الفترة السابقة" : VERSUS[days]}</p>`;
+  return `<span class="stat-badge ${direction}"><span aria-hidden="true">${up ? "↑" : "↓"}</span><span class="sr-only">${up ? "ارتفاع" : "انخفاض"}</span> <bdi>${amount}</bdi></span>`;
 }
 
-function cardHtml(key, { days, status, result }) {
-  const { label, hint, total } = CARDS[key];
+function cardHtml(key, { status, result }) {
+  const { label, about, total = about } = CARDS[key];
   const loading = status === "loading";
   const metric = result?.metrics[key];
   const totals = result?.mode === "totals";
   const value = loading ? `<span class="stat-skeleton" aria-hidden="true"></span>`
     : metric.current === null ? `<span role="img" aria-label="غير متاح بعد">—</span>`
       : `<bdi>${format(metric.current, metric.current < 10000 ? {} : { notation: "compact" })}</bdi>`;
+  const badge = loading ? `<span class="stat-skeleton small" aria-hidden="true"></span>` : totals ? "" : badgeHtml(metric);
   return `<div class="stat-card" data-metric="${key}">
-    <dt>${label}</dt><dd>${value}</dd>
-    <dd class="stat-foot">${loading ? `<span class="stat-skeleton small" aria-hidden="true"></span>` : totals ? "" : changeHtml(metric, days)}<p class="muted">${totals ? total : hint}</p></dd>
+    <dt>${label}</dt><dd class="stat-value">${value}</dd>
+    <dd class="stat-foot">${badge}<span class="stat-about">${totals ? total : about}</span></dd>
   </div>`;
 }
 
@@ -46,7 +48,8 @@ export function panelHtml(state) {
   const empty = result?.mode === "period" && METRICS.every(key => !result.metrics[key].current);
   const note = status === "loading" ? "جارٍ تحميل التحليلات…"
     : result.mode === "totals" ? "بيانات الفترات غير متاحة بعد. هذه أعدادك الإجمالية منذ البداية."
-      : empty ? "لا نشاط في هذه الفترة بعد." : "";
+      : empty ? "لا نشاط في هذه الفترة بعد."
+        : METRICS.some(key => result.metrics[key].previous) ? VERSUS[state.days] : "";
   return `<dl class="stat-grid">${METRICS.map(key => cardHtml(key, state)).join("")}</dl><p class="muted stat-note" role="status">${note}</p>`;
 }
 
