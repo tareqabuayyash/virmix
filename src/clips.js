@@ -1,5 +1,6 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
 import { createClipActions } from "./clipActions.js";
+import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
 import { createApi } from "./mixcut/api.js";
@@ -41,6 +42,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
   let feed = null;
   let items = [];
   let mine = [];
+  const savedIds = createSavedClips(storage);
+  let saved = [];
   let status = "idle";
   // نتيجة طلب سبق تبديل الحساب أو التحديث تُهمل
   let turn = 0;
@@ -82,12 +85,25 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
     } catch { /* الملف يُعرض دون المقاطع، ويُعاد الطلب مع التحديث التالي */ }
   }
 
+  async function loadSaved() {
+    const current = turn;
+    const ids = savedIds.ids();
+    if (!ids.length) return;
+    try {
+      const { data, error } = await client.from("mixcut_cards").select(COLUMNS).in("id", ids).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+      if (error || current !== turn) return;
+      saved = playable(data);
+      onChange();
+    } catch { /* تبقى المعرّفات محفوظة، ويُعاد الطلب مع التحديث التالي */ }
+  }
+
   /** يعيد التحميل من البداية. القائمة الظاهرة تبقى حتى تصل الجديدة، أو إن فشل الطلب. */
   async function refresh() {
     if (!client || !cdnHost) return;
     turn++;
     const current = turn;
     if (userId) loadMine();
+    loadSaved();
     const fresh = createFeed(api.feed);
     if (!items.length) {
       feed = fresh;
@@ -194,6 +210,17 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
     comments: { list: (id) => createBar.comments.list(id), add: (id, text) => createBar.comments.add(id, text) },
     items: () => items,
     mine: () => mine,
+    /** المحفوظ على هذا الجهاز بترتيب الحفظ. */
+    saved: () => savedIds.ids().map(id => saved.find(clip => clip.id === id)).filter(Boolean),
+    saves: {
+      has: savedIds.has,
+      toggle(item) {
+        const on = savedIds.toggle(item.id);
+        if (on && !saved.some(({ id }) => id === item.id)) saved = [...saved, item];
+        onChange();
+        return on;
+      }
+    },
     isMine: (id) => mine.some(clip => clip.id === id),
     get status() { return status; },
     get hasMore() { return Boolean(feed) && !feed.done; },
@@ -215,13 +242,14 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
       });
       items = [];
       mine = [];
+      saved = [];
       refresh();
     },
     /** يستبدل كل عنصر data-clip ببطاقته. إعادة الرسم لا توقف فيديو يعمل. */
     mount(root, render, authorOf) {
       const playing = [...cards.values()].map(({ player }) => player.video).filter(video => video && !video.paused);
       render();
-      const byId = new Map([...items, ...mine].map(clip => [clip.id, clip]));
+      const byId = new Map([...saved, ...items, ...mine].map(clip => [clip.id, clip]));
       for (const slot of root.querySelectorAll("[data-clip]")) {
         const clip = byId.get(slot.dataset.clip);
         slot.replaceWith(card(root.id, clip, authorOf(clip)));

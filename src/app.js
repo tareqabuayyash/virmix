@@ -61,7 +61,7 @@ const analytics = createAnalytics({
 
 /** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
 const mixcutView = createMixcutView({
-  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, authorOf: (item) => authorOfClip(item),
+  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, authorOf: (item) => authorOfClip(item),
   onClose: (changed) => { if (changed) clips.refresh(); },
   onProfile() {
     activeTab = "حسابي";
@@ -152,7 +152,9 @@ function renderFeed() {
     return tabOk && qOk;
   });
 
-  const shown = matchClips(clips.items(), { tab: activeTab, query: queryText });
+  const shown = activeTab === "محفوظ"
+    ? matchClips(clips.saved(), { tab: "ريلز", query: queryText })
+    : matchClips(clips.items(), { tab: activeTab, query: queryText });
   const isClipTab = mixcutReady && ["الكل", "ريلز"].includes(activeTab);
   let state = "";
   if (isClipTab && clips.status === "loading") state = `<div class="card muted feed-state" role="status">جارٍ تحميل المقاطع…</div>`;
@@ -173,7 +175,7 @@ const scores = new Map();
 
 /** "الكل" وMixCut بالدرجة. بقية التبويبات بترتيبها الزمني كما هي. */
 function order(posts, shownClips) {
-  if (!["الكل", "ريلز"].includes(activeTab)) return posts.map(post => ({ post }));
+  if (!["الكل", "ريلز"].includes(activeTab)) return [...shownClips.map(clip => ({ clip })), ...posts.map(post => ({ post }))];
   return rankItems([
     ...posts.map(post => ({ post, signals: postSignals(post, isOwn(post) ? "me" : post.author) })),
     // صاحب مقطع الآخرين غير معروف، فلا يُخصم منه تكرار
