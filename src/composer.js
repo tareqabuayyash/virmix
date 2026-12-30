@@ -6,7 +6,7 @@ import { PHOTO_TYPES, preparePostImage } from "./lib/avatar.js";
 // استيراد ثابت: تحميلهما عند اختيار الفيديو يفشل في صفحة فُتحت قبل آخر نشر، لأن أسماء الملفات تتغير معه
 import { createApi } from "./mixcut/api.js";
 import { createPublisher, messageOf, readClip, RESULTS, UPLOADED, uploadMessage } from "./mixcut/publisher.js";
-import { paintAvatar, profileMessage } from "./onboarding.js";
+import { paintLoadedAvatar, profileMessage } from "./onboarding.js";
 
 const MAX_TEXT = 600;
 /** مطابق لحد الوصف في MixCut. */
@@ -196,7 +196,7 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
     },
     setProfile({ name, avatarUrl, letter }) {
       $("composerName").textContent = name;
-      paintAvatar($("composerAvatar"), avatarUrl, letter);
+      paintLoadedAvatar($("composerAvatar"), avatarUrl, letter);
     },
     setAccount(next) {
       if (next?.userId !== account?.userId) {

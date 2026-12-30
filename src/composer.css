@@ -62,4 +62,6 @@
 
 /* 16 بكسل يمنع تكبير الصفحة تلقائياً عند الكتابة على الآيفون */
 @media(max-width:480px){#composer textarea{font-size:16px}}
+/* "إعادة المحاولة" أطول من "نشر الآن"، وتبقى في سطر الأيقونات */
+@media(max-width:340px){#composer #publishBtn{padding-inline:12px}}
 @media(prefers-reduced-motion:reduce){#composer *{transition:none!important}}

@@ -110,6 +110,20 @@ it("الإيموجي يُضاف مكان المؤشر، ولا يتجاوز 600"
   expect(el("postText").value).toHaveLength(599);
 });
 
+it("الاسم والصورة: الحرف يبقى حتى تُحمَّل الصورة، وكل حساب يستبدل ما قبله", () => {
+  const images = [];
+  vi.stubGlobal("Image", class { constructor() { images.push(this); } });
+  const avatar = elements.composerAvatar = fake();
+  const marks = new Set();
+  avatar.classList = { toggle: (name, on) => { if (on) marks.add(name); else marks.delete(name); }, contains: (name) => marks.has(name) };
+  composer.setProfile({ name: "طارق", avatarUrl: "https://p.supabase.co/storage/v1/object/public/avatars/a.jpg", letter: "ط" });
+  expect([el("composerName").textContent, avatar.textContent, marks.has("has-photo")]).toEqual(["طارق", "ط", false]);
+  images[0].onload();
+  expect([avatar.textContent, marks.has("has-photo")]).toEqual(["", true]);
+  composer.setProfile({ name: "مستخدم", avatarUrl: null, letter: "م" });
+  expect([el("composerName").textContent, avatar.textContent, marks.has("has-photo")]).toEqual(["مستخدم", "م", false]);
+});
+
 it("الفيديو غير مفعّل: زره مخفي", () => {
   initComposer({ toast() {}, publishPost, videoReady: false, onClipReady() {} });
   expect(el("attachVideo").hidden).toBe(true);
