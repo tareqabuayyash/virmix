@@ -1,13 +1,20 @@
+/*
+ * From Uiverse.io by RashadGhzi - https://uiverse.io/RashadGhzi/fat-husky-58
+ * MIT License, Copyright (c) RashadGhzi (Md.Rashad)
+ */
 import { PHOTO_TYPES, preparePostImage } from "./lib/avatar.js";
 // استيراد ثابت: تحميلهما عند اختيار الفيديو يفشل في صفحة فُتحت قبل آخر نشر، لأن أسماء الملفات تتغير معه
 import { createApi } from "./mixcut/api.js";
 import { createPublisher, messageOf, readClip, RESULTS, UPLOADED, uploadMessage } from "./mixcut/publisher.js";
-import { profileMessage } from "./onboarding.js";
+import { paintAvatar, profileMessage } from "./onboarding.js";
 
 const MAX_TEXT = 600;
 /** مطابق لحد الوصف في MixCut. */
 const MAX_CAPTION = 300;
 const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm,.mov";
+
+/** المنشور محفوظ في هذا المتصفح وحده، والمقطع يراه الجميع: الشارة تصف ما يحدث فعلاً. */
+const PRIVACY = { post: "🔒 على جهازك فقط", mixcut: "🌐 عام" };
 
 const isVideo = (file) => file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.name);
 
@@ -19,10 +26,9 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
   const $ = (id) => document.getElementById(id);
   const root = $("composer");
   const text = $("postText");
-  const input = $("postFile");
-  const type = $("postType");
+  const inputs = [$("postImage"), $("postVideo")];
+  const emojis = [...root.querySelectorAll("[data-emoji]")];
   const button = $("publishBtn");
-  const defaultNote = $("composerNote").textContent;
   /** { kind: "image", media } أو { kind: "video", clip }، ولا يوجد قبل اكتمال الفحص. */
   let attachment = null;
   let kind = null;
@@ -30,9 +36,10 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
   let busy = false;
   let account = null;
   let publisher = null;
-  let typeBefore = null;
 
-  input.accept = videoReady ? `${PHOTO_TYPES},${VIDEO_TYPES}` : PHOTO_TYPES;
+  inputs[0].accept = PHOTO_TYPES;
+  inputs[1].accept = VIDEO_TYPES;
+  $("attachVideo").hidden = !videoReady;
 
   const say = (message, tone = "") => {
     $("composerStatus").textContent = message;
@@ -47,34 +54,26 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
     const max = kind === "video" ? MAX_CAPTION : MAX_TEXT;
     $("charCount").textContent = `${text.value.length} / ${max}`;
     $("charCount").classList.toggle("over", text.value.length > max);
-    $("composerNote").textContent = kind === "video" ? "يُنشر الفيديو في MixCut ويراه الجميع، والنص وصف له" : defaultNote;
-    button.disabled = busy || Boolean(kind && !attachment);
-    text.disabled = input.disabled = $("attachRemove").disabled = busy;
-    type.disabled = busy || kind === "video";
-  }
-
-  function setKind(next) {
-    // نوع الفيديو معروف، فيُثبَّت اختيار النوع ثم يعود كما كان
-    if (next === "video" && kind !== "video") {
-      typeBefore = type.value;
-      type.value = "ريلز";
-    } else if (next !== "video" && kind === "video") type.value = typeBefore;
-    kind = next;
+    $("charCount").classList.toggle("near", max - text.value.length < 40);
+    $("composerPrivacy").textContent = PRIVACY[kind === "video" ? "mixcut" : "post"];
+    // مرفق قيد الفحص أو مرفوض لا يُنشر، ولا يُنشر النص وحده دونه بالخطأ
+    button.disabled = busy || (kind ? !attachment : !text.value.trim());
+    for (const control of [text, $("attachRemove"), ...inputs, ...emojis]) control.disabled = busy;
   }
 
   function resetAttachment() {
     turn++;
     attachment = null;
-    setKind(null);
+    kind = null;
     $("attachment").hidden = $("attachProgress").hidden = true;
     $("attachThumb").style.backgroundImage = "";
-    button.textContent = "نشر الآن";
+    $("publishLabel").textContent = "نشر الآن";
     refresh();
   }
 
   /** تفريغ الحقل قد يفقد الملف في بعض المتصفحات، فلا يحدث إلا بعد النشر أو الإزالة. */
   function clearAttachment() {
-    input.value = "";
+    for (const input of inputs) input.value = "";
     resetAttachment();
   }
 
@@ -82,7 +81,7 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
     resetAttachment();
     say("");
     const mine = turn;
-    setKind(isVideo(file) ? "video" : "image");
+    kind = isVideo(file) ? "video" : "image";
     $("attachName").textContent = file.name;
     $("attachThumb").dataset.kind = kind;
     $("attachment").hidden = false;
@@ -131,7 +130,7 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
       say(UPLOADED, "ok");
     } catch (error) {
       busy = false;
-      button.textContent = "إعادة المحاولة";
+      $("publishLabel").textContent = "إعادة المحاولة";
       say(uploadMessage(error), "error");
       refresh();
     }
@@ -149,20 +148,38 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
     say("");
     refresh();
   });
-  input.addEventListener("change", () => { if (input.files[0]) attach(input.files[0]); });
+  for (const input of inputs) {
+    input.addEventListener("change", () => {
+      const [file] = input.files;
+      if (!file) return;
+      // مرفق واحد: اختيار نوع يلغي الآخر
+      for (const other of inputs) if (other !== input) other.value = "";
+      attach(file);
+    });
+  }
+  for (const emoji of emojis) {
+    emoji.addEventListener("click", () => {
+      const added = emoji.dataset.emoji;
+      const { selectionStart: start, selectionEnd: end, value } = text;
+      if (value.length - (end - start) + added.length > MAX_TEXT) return;
+      text.setRangeText(added, start, end, "end");
+      text.focus();
+      say("");
+      refresh();
+    });
+  }
   $("attachRemove").addEventListener("click", () => {
     clearAttachment();
     say("");
-    input.focus();
+    text.focus();
   });
 
   button.addEventListener("click", () => {
     if (busy) return;
     const value = text.value.trim();
     if (attachment?.kind === "video") return void publishVideo(value);
-    if (!value && !attachment) return toast("اكتب نصاً أو أرفق صورة أو فيديو أولاً");
     try {
-      publishPost({ text: value, media: attachment?.media ?? "", type: type.value });
+      publishPost({ text: value, media: attachment?.media ?? "" });
     } catch {
       return say("لم يُحفظ المنشور: مساحة المتصفح ممتلئة. احذف منشورات قديمة أو أزل الصورة", "error");
     }
@@ -176,6 +193,10 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
     /** النقل يبقي المسودة والمرفق والرفع الجاري كما هي. */
     moveTo(slot) {
       if (root.parentElement !== slot) slot.append(root);
+    },
+    setProfile({ name, avatarUrl, letter }) {
+      $("composerName").textContent = name;
+      paintAvatar($("composerAvatar"), avatarUrl, letter);
     },
     setAccount(next) {
       if (next?.userId !== account?.userId) {

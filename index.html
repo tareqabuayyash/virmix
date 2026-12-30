@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./src/styles.css" />
   <link rel="stylesheet" href="./src/home.css" />
   <link rel="stylesheet" href="./src/profileCard.css" />
+  <link rel="stylesheet" href="./src/composer.css" />
   <link rel="stylesheet" href="./src/analytics.css" />
 </head>
 <body>
@@ -113,12 +114,25 @@
       </div>
       <!-- عنصر واحد ينقله app.js بين الرئيسية و"حسابي"، فتبقى المسودة والرفع الجاري -->
       <div id="homeComposer">
-        <div class="card composer" id="composer">
+        <!-- From Uiverse.io by RashadGhzi - https://uiverse.io/RashadGhzi/fat-husky-58
+             MIT License, Copyright (c) RashadGhzi (Md.Rashad) -->
+        <div class="card composer" id="composer" role="region" aria-label="إنشاء منشور جديد" dir="rtl">
           <div class="composer-head">
-            <strong>إنشاء منشور جديد</strong>
-            <span class="muted" id="charCount" dir="ltr">0 / 600</span>
+            <span class="composer-avatar" id="composerAvatar" aria-hidden="true"></span>
+            <strong class="composer-name"><bdi id="composerName"></bdi></strong>
+            <span class="composer-privacy" id="composerPrivacy"></span>
           </div>
-          <textarea id="postText" maxlength="600" aria-label="نص المنشور" placeholder="شارك فكرة، MixCut، أو افتح نقاشاً..."></textarea>
+          <div class="composer-box">
+            <textarea id="postText" maxlength="600" aria-label="نص المنشور" placeholder="ماذا تفكر؟ شارك فكرة أو أرفق MixCut..."></textarea>
+            <div class="composer-tools">
+              <div role="group" aria-label="إيموجي سريع">
+                <button data-emoji="✨" type="button" aria-label="إضافة بريق">✨</button>
+                <button data-emoji="🤍" type="button" aria-label="إضافة قلب أبيض">🤍</button>
+                <button data-emoji="🔥" type="button" aria-label="إضافة نار">🔥</button>
+              </div>
+              <span class="muted" id="charCount" dir="ltr">0 / 600</span>
+            </div>
+          </div>
           <div class="attachment" id="attachment" hidden>
             <span class="attachment-thumb" id="attachThumb"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="3"/><path d="m15 11 6-3v8l-6-3z"/></svg></span>
             <div>
@@ -128,19 +142,16 @@
             <button id="attachRemove" type="button" aria-label="إزالة المرفق">×</button>
             <progress id="attachProgress" max="1" value="0" aria-label="تقدّم الرفع" hidden></progress>
           </div>
-          <label class="attach-btn" title="إرفاق صورة أو فيديو">
-            <input id="postFile" type="file" aria-label="إرفاق صورة أو فيديو" />
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 3 2 4-4 4 4"/></svg>
-            <span aria-hidden="true">صورة أو فيديو</span>
-          </label>
-          <select id="postType" aria-label="نوع المنشور">
-            <option value="منشور">منشور</option>
-            <option value="ريلز">MixCut</option>
-            <option value="نقاش">نقاش</option>
-          </select>
           <div class="composer-foot">
-            <span class="muted" id="composerNote">منشوراتك محفوظة على هذا الجهاز</span>
-            <button class="btn" id="publishBtn" type="button">نشر الآن</button>
+            <label class="attach-btn" title="إرفاق صورة">
+              <input id="postImage" type="file" aria-label="إرفاق صورة" />
+              <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>
+            </label>
+            <label class="attach-btn" id="attachVideo" title="إرفاق فيديو MixCut">
+              <input id="postVideo" type="file" aria-label="إرفاق فيديو MixCut" />
+              <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M17 10l4-2.5v9L17 14z"/></svg>
+            </label>
+            <button class="btn" id="publishBtn" type="button"><span id="publishLabel">نشر الآن</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 20.6 2.4 12l18.2-8.6-.1 6.6-12.2 2 12.2 2z"/></svg></button>
           </div>
           <p class="composer-status" id="composerStatus" role="status"></p>
         </div>
