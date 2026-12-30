@@ -1,4 +1,5 @@
 import { initAccountMenu } from "./accountMenu.js";
+import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
 import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
@@ -9,6 +10,7 @@ import { createCoverStore } from "./lib/coverStore.js";
 import { removeAvatar, removeCover, uploadAvatar, uploadCover } from "./lib/avatar.js";
 import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
+import { clipTotals } from "./lib/analytics.js";
 import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
@@ -23,6 +25,8 @@ import { seedPosts, defaultProfile } from "./mocks/seed.js";
 const DB_KEY = "virmix_pro_v1";
 let activeTab = "الكل";
 const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات"];
+/** لوحة داخل الصفحة الرئيسية تحل محل الخلاصة، لا صفحة مستقلة. */
+const ANALYTICS_TAB = "تحليلات";
 // "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
@@ -42,6 +46,15 @@ const mixcutReady = Boolean(mixcutConfig);
 const clips = createClips({
   cdnHost: mixcutConfig?.cdnHost, storage: localStorage, onChange: () => renderFeed(),
   toast: (message) => toast(message), getName: () => loadProfile().name
+});
+
+const analytics = createAnalytics({
+  root: document.getElementById("analyticsPanel"),
+  async getTotals() {
+    const current = account;
+    const [totals, follows] = await Promise.all([clipTotals(current.client), current.followCounts().catch(() => null)]);
+    return { ...totals, followers: follows?.followers ?? null };
+  }
 });
 
 const loadPosts = () => {
@@ -106,6 +119,8 @@ function renderFeed() {
   if (activeTab === "حسابي") renderProfilePage();
   if (activeTab === "إعدادات") renderModeration();
   const feed = document.getElementById("feed");
+  feed.hidden = activeTab === ANALYTICS_TAB;
+  analytics.show(feed.hidden);
   const q = queryText.trim().toLowerCase();
 
   const list = postPrefs.filter(moderation.filter(loadPosts())).filter(p => {
@@ -346,7 +361,7 @@ document.addEventListener("click", (e) => {
 
 document.getElementById("q").addEventListener("input", (e) => {
   queryText = e.target.value;
-  if (OTHER_PAGES.includes(activeTab)) activeTab = "الكل"; // البحث في المنشورات فقط
+  if ([...OTHER_PAGES, ANALYTICS_TAB].includes(activeTab)) activeTab = "الكل"; // البحث في المنشورات فقط
   renderFeed();
 });
 
@@ -748,6 +763,7 @@ function onSession({ client, account: next }) {
   photos.close();
   composer.setAccount(account);
   clips.setClient(client, account?.userId ?? null);
+  analytics.setAccount(account, true);
   followCounts = NO_FOLLOWS;
   accountMenu.close();
   if (account) {

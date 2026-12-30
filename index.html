@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./src/styles.css" />
   <link rel="stylesheet" href="./src/home.css" />
   <link rel="stylesheet" href="./src/profileCard.css" />
+  <link rel="stylesheet" href="./src/analytics.css" />
 </head>
 <body>
   <header class="topbar">
@@ -147,9 +148,21 @@
         <button class="chip active" data-tab="الكل" type="button">الكل</button>
         <button class="chip" data-tab="منشور" type="button">المنشورات</button>
         <button class="chip" data-tab="ريلز" type="button">MixCut</button>
-        <button class="chip" data-tab="نقاش" type="button">النقاشات</button>
+        <button class="chip" data-tab="تحليلات" type="button">التحليلات</button>
         <button class="chip" data-tab="محفوظ" type="button">المحفوظات</button>
       </div>
+
+      <section class="card" id="analyticsPanel" aria-labelledby="analyticsTitle" hidden>
+        <div class="analytics-head">
+          <h2 id="analyticsTitle">التحليلات</h2>
+          <div class="period-switch" role="group" aria-label="الفترة">
+            <button data-period="30" type="button" aria-pressed="true">30 يوماً</button>
+            <button data-period="7" type="button" aria-pressed="false">7 أيام</button>
+            <button data-period="1" type="button" aria-pressed="false">اليوم</button>
+          </div>
+        </div>
+        <div data-analytics-body></div>
+      </section>
 
       <div id="feed">
         <!-- يستبدله app.js. إن لم يُحمَّل تظهر رسالة الفشل بعد ثوانٍ عبر CSS -->

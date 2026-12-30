@@ -1,0 +1,37 @@
+/* لوحة التحليلات داخل الصفحة الرئيسية: حاوية واحدة، والأعمدة تتبع عرضها لا عرض الشاشة */
+#analyticsPanel{container-type:inline-size;padding:var(--s5)}
+.analytics-head{display:flex;flex-direction:column;gap:var(--s3);margin-bottom:var(--s4)}
+.analytics-head h2{margin:0;color:var(--brand);font-size:18px;font-weight:800}
+.period-switch{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--edge);border-radius:var(--radius-pill);background:var(--bg)}
+.period-switch button{min-height:40px;padding:4px 16px;border:0;border-radius:var(--radius-pill);background:transparent;color:var(--mut);font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .15s,color .15s}
+.period-switch button:hover:not(:disabled,[aria-pressed="true"]){background:var(--tint);color:var(--brand)}
+.period-switch button[aria-pressed="true"]{background:var(--brand);color:#fff;font-weight:800}
+.period-switch button:disabled{cursor:default}
+.period-switch button[aria-pressed="true"]:disabled{background:var(--edge);color:var(--mut)}
+
+.stat-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);margin:0}
+.stat-card{min-width:0;padding:var(--s4);border:1px solid var(--edge);border-radius:var(--radius);background:var(--field)}
+.stat-card dt{color:var(--mut);font-size:13px;font-weight:700;line-height:1.6;white-space:nowrap}
+.stat-card dd{margin:0}
+.stat-card .stat-value{height:48px;color:var(--txt);font-size:34px;font-weight:800;line-height:48px;font-variant-numeric:tabular-nums}
+.stat-unknown{color:var(--mut);font-size:16px;font-weight:600}
+.stat-card .stat-foot{display:flex;align-items:center;gap:var(--s2);height:26px;margin-top:var(--s1);color:var(--mut);font-size:12.5px;white-space:nowrap}
+.stat-about{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.stat-badge{position:relative;flex:none;padding:1px 9px;border-radius:var(--radius-pill);background:var(--edge);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.stat-badge.up{background:color-mix(in srgb,var(--ok) 11%,#fff);color:var(--ok)}
+.stat-badge.down{background:color-mix(in srgb,var(--bad) 9%,#fff);color:var(--bad)}
+.stat-badge .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stat-skeleton{display:inline-block;width:72px;height:26px;border-radius:var(--radius-sm);background:var(--edge);vertical-align:middle;animation:stat-pulse 1.2s ease-in-out infinite alternate}
+.stat-skeleton.small{flex:none;width:52px;height:18px}
+.stat-note{margin:var(--s4) 0 0;font-size:12.5px}
+.stat-note:empty{margin:0}
+.stat-message{padding:var(--s4);text-align:center}
+.stat-message p{margin:0 0 var(--s3)}
+
+/* دون هذا العرض يضيق العمود عن رقم من ثلاث خانات مع كلمة "مليون" */
+@container (min-width:640px){
+  .analytics-head{flex-direction:row;align-items:center;justify-content:space-between}
+  .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@keyframes stat-pulse{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.stat-skeleton{animation:none}}
