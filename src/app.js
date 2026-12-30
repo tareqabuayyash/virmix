@@ -61,7 +61,7 @@ const analytics = createAnalytics({
 
 /** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
 const mixcutView = createMixcutView({
-  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, authorOf: (item) => authorOfClip(item),
+  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, likes: clips.likes, authorOf: (item) => authorOfClip(item),
   onClose: (changed) => { if (changed) clips.refresh(); },
   onProfile() {
     activeTab = "حسابي";
@@ -795,7 +795,7 @@ function onSession({ client, account: next }) {
   photos.close();
   composer.setAccount(account);
   clips.setClient(client, account?.userId ?? null);
-  mixcutView.setClient(client);
+  mixcutView.setClient(client, account?.userId ?? null);
   analytics.setAccount(account, true);
   followCounts = NO_FOLLOWS;
   accountMenu.close();

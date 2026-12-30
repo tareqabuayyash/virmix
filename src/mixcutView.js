@@ -2,20 +2,32 @@
 import page from "../mixcut.html?raw";
 import { initMixCut } from "./mixcut/mixcut.js";
 
-// المقتطف من الصفحة نفسها، فلا توجد نسخة ثانية تختلف عنها. العنصر div لأن الصفحة لها main
-const MARKUP = `<div class="mixcut">${/<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1]}</div>`;
+// محتوى المقتطف من الصفحة نفسها، فلا توجد نسخة ثانية تختلف عنه
+const MARKUP = /<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1];
 
-/** watch وauthorOf وcomments وsaves كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
-export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, onProfile, onClose }) {
+/** watch وauthorOf وcomments وsaves وlikes كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
+export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, likes, onProfile, onClose }) {
   let client = null;
+  let userId = null;
   let dialog = null;
-  /** null: لا مشغّل يعمل. */
-  let stop = null;
-  let startId = null;
+  /** المشغّل المعروض: { root, startId, stop }. stop = null: ينتظر الاتصال. */
+  let current = null;
+  /** مشغّل أُغلق وفيه مقطع لم يُنشر. يعود عند فتح التبويب، ويُحذف مع تغيّر الحساب. */
+  let draft = null;
+  /** يميّز هذا الفتح في سجل المتصفح عن خطوة بقيت من فتح سابق أو من قبل تحديث الصفحة. */
+  let entry = null;
+  let leaving = false;
   let changed = false;
   let goToProfile = false;
 
   const isOpen = () => Boolean(dialog?.open);
+
+  /** الإغلاق يتم مع popstate لا فوراً: ضغطة ثانية قبله ترجع خطوة أخرى، فتُخرج من الموقع. */
+  function leave() {
+    if (leaving) return;
+    leaving = true;
+    history.back();
+  }
 
   function build() {
     dialog = document.createElement("dialog");
@@ -25,42 +37,58 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, on
     dialog.addEventListener("click", (event) => {
       if (!event.target.closest('[data-mixcut="back"]')) return;
       event.preventDefault();
-      history.back();
+      leave();
     });
     // Escape يمر بالسجل أيضاً، فلا تبقى خطوة رجوع زائدة. نافذة الإبلاغ داخله لها إلغاؤها
     dialog.addEventListener("cancel", (event) => {
       if (event.target !== dialog) return;
       event.preventDefault();
-      history.back();
+      leave();
     });
-    addEventListener("popstate", () => { if (isOpen() && !history.state?.mixcutView) close(); });
+    addEventListener("popstate", () => { if (isOpen() && history.state?.mixcutView !== entry) close(); });
+  }
+
+  function show(player) {
+    current = player;
+    dialog.replaceChildren(player.root);
+  }
+
+  function create(startId) {
+    // div لا main: الصفحة لها main
+    const root = document.createElement("div");
+    root.className = "mixcut";
+    root.innerHTML = MARKUP;
+    return { root, startId, stop: null };
   }
 
   function start() {
-    if (stop || !client || !isOpen()) return;
-    stop = initMixCut({
-      client, cdnHost, startId, watch, authorOf, comments, saves, root: dialog.querySelector(".mixcut"),
+    if (!current || current.stop || !client || !isOpen()) return;
+    current.stop = initMixCut({
+      client, cdnHost, startId: current.startId, watch, authorOf, comments, saves, likes, root: current.root,
       onChange: () => { changed = true; },
       onProfile() {
         goToProfile = true;
-        history.back();
+        leave();
       }
     });
   }
 
-  /** رفع جارٍ من "نشر مقطع"، أو ملف أو وصف لم يُنشر بعد: يبقى كما هو ويظهر عند الفتح التالي. */
-  function hasPublishWork() {
-    const part = (name) => dialog.querySelector(`[data-publish="${name}"]`);
+  /** رفع جارٍ من "نشر مقطع"، أو ملف أو وصف لم يُنشر بعد. */
+  function hasPublishWork({ root }) {
+    const part = (name) => root.querySelector(`[data-publish="${name}"]`);
     return Boolean(part("close")?.disabled || part("file")?.files.length || part("captionInput")?.value.trim());
   }
 
   function close() {
     dialog.close();
-    if (!hasPublishWork()) {
-      stop?.();
-      stop = null;
-      dialog.innerHTML = "";
-    }
+    if (hasPublishWork(current)) {
+      // مسودة أحدث تحل محل السابقة
+      draft?.stop?.();
+      draft = current;
+    } else current.stop?.();
+    current = null;
+    dialog.replaceChildren();
+    leaving = false;
     onClose(changed);
     changed = false;
     if (goToProfile) onProfile();
@@ -68,21 +96,31 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, on
   }
 
   return {
-    /** id: المقطع الذي يبدأ منه العرض. دونه يبدأ من أول مقطع متاح. */
+    /** id: المقطع الذي يبدأ منه العرض، ومسودة النشر تبقى لفتح لاحق. دونه: المسودة إن وُجدت، وإلا أول مقطع متاح. */
     open(id = null) {
       if (!dialog) build();
       if (isOpen()) return;
-      if (!stop) {
-        startId = id;
-        dialog.innerHTML = MARKUP;
-      }
+      if (draft && !id) {
+        show(draft);
+        draft = null;
+      } else show(create(id));
       dialog.showModal();
-      history.pushState({ mixcutView: true }, "");
+      entry = `${Date.now()}-${Math.random()}`;
+      history.pushState({ mixcutView: entry }, "");
       start();
     },
-    /** الاتصال قد يصل بعد فتح العرض، فيبدأ حينها. */
-    setClient(next) {
+    /** الاتصال قد يصل بعد فتح العرض، فيبدأ حينها. حساب آخر أو خروج: لا يبقى شيء من الحساب السابق. */
+    setClient(next, nextUserId = null) {
+      if (nextUserId !== userId) {
+        draft?.stop?.();
+        draft = null;
+        if (current?.stop) {
+          current.stop();
+          show(create(current.startId));
+        }
+      }
       client = next;
+      userId = nextUserId;
       start();
     }
   };
