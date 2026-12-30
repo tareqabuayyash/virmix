@@ -73,20 +73,28 @@ describe("الواجهة", () => {
     expect(html.match(/السابقة/g)).toHaveLength(1);
   });
 
-  it("لا نسبة دون بيانات سابقة، ولا نسبة ضخمة مضللة", () => {
+  it("مؤشر لكل بطاقة: أعلى، وأسفل، ومحايد عند الصفر أو الثبات، بلا نسبة مضللة", () => {
+    const badges = (html) => [...html.matchAll(/class="(stat-badge[^"]*)"/g)].map(([, name]) => name);
+    expect(badges(ready(DATA))).toEqual(["stat-badge up", "stat-badge down", "stat-badge"]);
     const zero = metric(0, 0);
-    expect(ready({ views: zero, engagement: zero, followers: zero })).not.toMatch(/stat-badge|%|↑|↓/);
+    const none = ready({ views: zero, engagement: zero, followers: zero });
+    expect(badges(none)).toEqual(Array(3).fill("stat-badge"));
+    expect(text(none)).toMatch(/– ثابت/);
+    expect(none).not.toMatch(/%|↑|↓/);
+    const css = readFileSync("src/analytics.css", "utf8");
+    expect(css).toMatch(/\.stat-badge\.up\{[^}]*color:var\(--ok\)/);
+    expect(css).toMatch(/\.stat-badge\.down\{[^}]*color:var\(--bad\)/);
     expect(ready({ ...DATA, views: metric(123456, 1) })).not.toMatch(/data-metric="views"[^]*?999[^]*?data-metric="engagement"/);
   });
 
   it("التحميل والفراغ والإجمالي والخطأ والخروج: لكل حالة نص واضح", () => {
     expect(text(panelHtml({ status: "loading", days: 30 }))).toContain("جارٍ تحميل التحليلات");
     const zero = metric(0, 0);
-    expect(text(ready({ views: zero, engagement: zero, followers: zero }))).toMatch(/0 مشاهدات مقاطعك.*0 إعجابات مقاطعك.*0 متابعون جدد لا نشاط في هذه الفترة بعد/);
+    expect(text(ready({ views: zero, engagement: zero, followers: zero }))).toMatch(/0 – ثابت مشاهدات مقاطعك.*0 – ثابت إعجابات مقاطعك.*0 – ثابت متابعون جدد لا نشاط في هذه الفترة بعد/);
     const totals = text(ready({ views: metric(9, null), engagement: metric(null, null), followers: metric(1, null) }, "totals"));
     expect(totals).toContain("إجمالية لآخر 20 مقطعاً");
     expect(totals).toContain("غير متاح");
-    expect(totals).not.toMatch(/↑|↓|مقارنة/);
+    expect(totals).not.toMatch(/↑|↓|ثابت|%/);
     expect(panelHtml({ status: "error" })).toContain("data-analytics-retry");
     expect(panelHtml({ status: "signedOut", canLogin: true })).toContain('data-auth-open="signIn"');
     expect(panelHtml({ status: "signedOut", canLogin: false })).not.toContain("<button");
@@ -96,6 +104,12 @@ describe("الواجهة", () => {
     for (const file of ["src/analytics.js", "src/lib/analytics.js"]) {
       expect(readFileSync(file, "utf8")).not.toMatch(/mock|dummy|seed|Math\.random|localStorage/i);
     }
+  });
+
+  it("فتح التحليلات يخفي صندوق النشر دون إزالته، ويحترم تقليل الحركة", () => {
+    const app = readFileSync("src/app.js", "utf8");
+    expect(app).toMatch(/feed\.hidden = activeTab === ANALYTICS_TAB;[^]{0,160}getElementById\("homeComposer"\)\.hidden = feed\.hidden;/);
+    expect(app).toMatch(/prefers-reduced-motion: reduce[^]{0,160}scrollIntoView/);
   });
 
   it("الفترات في الصفحة: 30 يوماً هي الافتراضية", () => {

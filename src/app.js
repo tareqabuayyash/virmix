@@ -121,6 +121,8 @@ function renderFeed() {
   if (activeTab === "إعدادات") renderModeration();
   const feed = document.getElementById("feed");
   feed.hidden = activeTab === ANALYTICS_TAB;
+  // إخفاء فقط: المسودة والمرفق والرفع الجاري تبقى كما هي
+  document.getElementById("homeComposer").hidden = feed.hidden;
   analytics.show(feed.hidden);
   const q = queryText.trim().toLowerCase();
 
@@ -358,6 +360,10 @@ document.addEventListener("click", (e) => {
   activeTab = nav.dataset.tab;
   renderFeed();
   if (nav.matches("#homeBtn,#accountProfile,#accountSaved,.author-link")) scrollTo({ top: 0 });
+  if (activeTab === ANALYTICS_TAB) {
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    document.getElementById("analyticsPanel").scrollIntoView({ behavior, block: "start" });
+  }
 });
 
 document.getElementById("q").addEventListener("input", (e) => {

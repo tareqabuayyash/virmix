@@ -9,14 +9,16 @@ const CARDS = {
 /** تُكتب مرة واحدة أسفل البطاقات، لا داخل كل بطاقة. */
 const VERSUS = { 30: "النسب مقارنة بالـ30 يوماً السابقة.", 7: "النسب مقارنة بالـ7 أيام السابقة.", 1: "النسب مقارنة بالأمس حتى هذه الساعة." };
 
-const format = (number, options) => number.toLocaleString("ar", options);
+/** مسافة عادية بدل غير القاطعة: "123 مليون" يلتف داخل البطاقة الضيقة ولا يخرج منها. */
+const format = (number, options) => number.toLocaleString("ar", options).replace(/\u00a0/g, " ");
 
 function badgeHtml({ current, previous }) {
   const { direction, percent } = change(current, previous);
-  if (!direction) return "";
-  if (direction === "same") return `<span class="stat-badge">ثابت</span>`;
+  if (previous === null) return `<span class="stat-badge"><span aria-hidden="true">–</span><span class="sr-only">لا مقارنة بعد</span></span>`;
+  // صفر في الفترتين ثبات أيضاً، بلا نسبة
+  if (!direction || direction === "same") return `<span class="stat-badge"><span aria-hidden="true">–</span> ثابت</span>`;
   const up = direction === "up";
-  const amount = percent === null ? "جديد" : percent < 1 ? "أقل من 1%" : percent > 999 ? "كبير" : `${format(Math.round(percent))}%`;
+  const amount = percent === null ? "جديد" : percent < 1 ? "&lt;1%" : percent > 999 ? "كبير" : `${format(Math.round(percent))}%`;
   // السهم زخرفي لقارئ الشاشة، والكلمة بديله
   return `<span class="stat-badge ${direction}"><span aria-hidden="true">${up ? "↑" : "↓"}</span><span class="sr-only">${up ? "ارتفاع" : "انخفاض"}</span> <bdi>${amount}</bdi></span>`;
 }
@@ -29,7 +31,7 @@ function cardHtml(key, { status, result }) {
   const value = loading ? `<span class="stat-skeleton" aria-hidden="true"></span>`
     : metric.current === null ? `<span class="stat-unknown">غير متاح</span>`
       : `<bdi>${format(metric.current, metric.current < 10000 ? {} : { notation: "compact" })}</bdi>`;
-  const badge = loading ? `<span class="stat-skeleton small" aria-hidden="true"></span>` : totals ? "" : badgeHtml(metric);
+  const badge = loading ? `<span class="stat-skeleton small" aria-hidden="true"></span>` : badgeHtml(metric);
   return `<div class="stat-card" data-metric="${key}">
     <dt>${label}</dt><dd class="stat-value">${value}</dd>
     <dd class="stat-foot">${badge}<span class="stat-about">${totals ? total : about}</span></dd>
