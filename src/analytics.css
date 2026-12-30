@@ -14,6 +14,7 @@
 .stat-card dt{color:var(--mut);font-size:13px;font-weight:700;line-height:1.6;white-space:nowrap}
 .stat-card dd{margin:0}
 .stat-card .stat-value{height:48px;color:var(--txt);font-size:34px;font-weight:800;line-height:48px;font-variant-numeric:tabular-nums}
+.stat-unknown{color:var(--mut);font-size:16px;font-weight:600}
 .stat-card .stat-foot{display:flex;align-items:center;gap:var(--s2);height:26px;margin-top:var(--s1);color:var(--mut);font-size:12.5px;white-space:nowrap}
 .stat-about{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .stat-badge{position:relative;flex:none;padding:1px 9px;border-radius:var(--radius-pill);background:var(--edge);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -27,7 +28,7 @@
 .stat-message{padding:var(--s4);text-align:center}
 .stat-message p{margin:0 0 var(--s3)}
 
-/* دون هذا العرض يضيق العمود عن رقم مثل "123 مليون" */
+/* دون هذا العرض يضيق العمود عن رقم من ثلاث خانات مع كلمة "مليون" */
 @container (min-width:640px){
   .analytics-head{flex-direction:row;align-items:center;justify-content:space-between}
   .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}

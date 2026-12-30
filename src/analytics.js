@@ -13,10 +13,10 @@ const format = (number, options) => number.toLocaleString("ar", options);
 
 function badgeHtml({ current, previous }) {
   const { direction, percent } = change(current, previous);
-  if (!direction) return `<span class="stat-badge" role="img" aria-label="لا بيانات سابقة">—</span>`;
+  if (!direction) return "";
   if (direction === "same") return `<span class="stat-badge">ثابت</span>`;
   const up = direction === "up";
-  const amount = percent === null ? "جديد" : percent < 1 ? "أقل من 1%" : percent > 999 ? "+999%" : `${format(Math.round(percent))}%`;
+  const amount = percent === null ? "جديد" : percent < 1 ? "أقل من 1%" : percent > 999 ? "كبير" : `${format(Math.round(percent))}%`;
   // السهم زخرفي لقارئ الشاشة، والكلمة بديله
   return `<span class="stat-badge ${direction}"><span aria-hidden="true">${up ? "↑" : "↓"}</span><span class="sr-only">${up ? "ارتفاع" : "انخفاض"}</span> <bdi>${amount}</bdi></span>`;
 }
@@ -27,7 +27,7 @@ function cardHtml(key, { status, result }) {
   const metric = result?.metrics[key];
   const totals = result?.mode === "totals";
   const value = loading ? `<span class="stat-skeleton" aria-hidden="true"></span>`
-    : metric.current === null ? `<span role="img" aria-label="غير متاح بعد">—</span>`
+    : metric.current === null ? `<span class="stat-unknown">غير متاح</span>`
       : `<bdi>${format(metric.current, metric.current < 10000 ? {} : { notation: "compact" })}</bdi>`;
   const badge = loading ? `<span class="stat-skeleton small" aria-hidden="true"></span>` : totals ? "" : badgeHtml(metric);
   return `<div class="stat-card" data-metric="${key}">
