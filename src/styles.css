@@ -62,11 +62,6 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 .composer textarea:focus,.composer input:focus,.composer select:focus,.form-card input:focus,.form-card textarea:focus{background:#fff;border-color:var(--acc)}
 .composer-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.chip{background:#fff;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
-.chip:hover{border-color:var(--acc)}
-.chip.active{background:var(--acc);color:#fff;border-color:var(--acc)}
-.chip[hidden]{display:none}
 
 /* ---------- المنشورات ---------- */
 .post{margin-bottom:12px}

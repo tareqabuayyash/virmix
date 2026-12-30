@@ -96,12 +96,6 @@
 #composer #publishBtn:hover:not(:disabled){background:var(--acc-hover)}
 
 /* الفلاتر: سطر واحد يُسحب أفقياً على الشاشات الضيقة بدل الالتفاف */
-#feedView .chips{flex-wrap:nowrap;gap:10px;margin:14px 0;padding:2px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
-#feedView .chips::-webkit-scrollbar{display:none}
-#feedView .chip{flex:none;min-height:40px;padding:7px 18px;border-color:var(--line);color:var(--txt);font-size:13.5px;scroll-snap-align:start;transition:background .15s,color .15s,border-color .15s}
-#feedView .chip:hover:not(.active){background:var(--bg);border-color:var(--brand)}
-#feedView .chip.active{background:var(--tint);border-color:var(--brand);color:var(--brand);font-weight:800}
-#feedView .chip:focus-visible{outline-offset:-2px}
 
 /* بطاقات المنشورات */
 #feedView .post{margin-bottom:14px;padding:var(--s4) var(--s4) 6px}
@@ -200,6 +194,7 @@
 .account-menu .pill-out{margin-top:6px;border-top:1px solid var(--edge);border-radius:0 0 11px 11px}
 
 /* ---------- مقاطع MixCut في الخلاصة والملف ---------- */
+#homeComposer{margin-bottom:14px}
 .feed-state{text-align:center;padding:var(--s4)}
 .clip{min-width:0;overflow-wrap:anywhere}
 .clip .clip-author{font-size:14px;font-weight:700}

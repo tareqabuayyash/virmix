@@ -86,7 +86,6 @@ const toast = (msg) => {
 function syncNav() {
   const targets = [
     ...document.querySelectorAll("#sideNav .nav-btn"),
-    ...document.querySelectorAll("#chips .chip"),
     ...document.querySelectorAll("#bottomNav button")
   ];
   targets.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
