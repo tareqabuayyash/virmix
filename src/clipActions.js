@@ -47,7 +47,7 @@ export async function shareLink({ url, text }, { nav = navigator, touch = matchM
 /** setLike(id, liked) من واجهة MixCut. getName: اسم صاحب التعليق. signedIn: الإعجاب يحتاج حساباً. */
 export function createClipActions({ setLike, signedIn, storage, toast, getName }) {
   const comments = createClipComments(storage);
-  /** حالة واحدة لكل مقطع، تشترك فيها بطاقتاه في الخلاصة والملف. */
+  /** حالة واحدة لكل مقطع، تشترك فيها بطاقتاه في الخلاصة والملف، وعرض MixCut. */
   const clips = new Map();
 
   function stateOf(clip) {
@@ -55,7 +55,7 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
       const entry = { liked: Boolean(clip.liked_by_me), count: clip.likes_count ?? 0, bars: new Set() };
       entry.like = createLike({ liked: entry.liked, count: entry.count }, (liked) => setLike(clip.id, liked), ({ liked, count }, error) => {
         Object.assign(entry, { liked, count });
-        entry.bars.forEach(bar => bar.render());
+        entry.bars.forEach(bar => bar.render(error));
         if (error) toast(messageOf(error));
       });
       clips.set(clip.id, entry);
@@ -133,6 +133,17 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
     render();
     return el;
   }
+
+  /** إعجاب المقطع نفسه لعرض MixCut: render({ liked, count }, error) مع كل تغيّر من أي مكان. release عند إزالة البطاقة. */
+  createBar.likes = {
+    bind(clip, render) {
+      const entry = stateOf(clip);
+      const bar = { render: (error) => render({ liked: entry.liked, count: entry.count }, error) };
+      entry.bars.add(bar);
+      bar.render();
+      return { toggle: () => entry.like.toggle(), release: () => entry.bars.delete(bar) };
+    }
+  };
 
   /** التعليقات نفسها لعرض MixCut. عدد البطاقة في الخلاصة يتحدث معها. */
   createBar.comments = {

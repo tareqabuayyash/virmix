@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { createClipComments, shareLink } from "../src/clipActions.js";
+import { createClipActions, createClipComments, shareLink } from "../src/clipActions.js";
 import { clipSignals, rankItems } from "../src/lib/rank.js";
 import { createLike } from "../src/mixcut/core.js";
 
@@ -58,4 +58,31 @@ it("المقطع لا يقفز عند الإعجاب، والشريط لا يع�
   ], { now, scores }).map(({ signals }) => signals.id);
   expect([order(0), order(1000)]).toEqual([["new", "liked"], ["new", "liked"]]);
   expect(readFileSync("src/clipActions.js", "utf8")).not.toMatch(/renderFeed|onChange:/);
+});
+
+it("إعجاب واحد لكل مقطع: العرض والبطاقات يتحدثون معاً، والفشل يعيدهم معاً", async () => {
+  const setLike = vi.fn(async (_id, liked) => ({ liked, likes_count: liked ? 5 : 4 }));
+  const { likes } = createClipActions({ setLike, signedIn: () => true, storage: memory(), toast() {}, getName: () => "" });
+  const clip = { id: "a", liked_by_me: false, likes_count: 4 };
+  const seen = { viewer: [], card: [], other: [] };
+  const viewer = likes.bind(clip, (state) => seen.viewer.push(state));
+  const card = likes.bind(clip, (state, error) => seen.card.push(error ? { ...state, error: error.name } : state));
+  likes.bind({ ...clip, id: "b" }, (state) => seen.other.push(state));
+  const [off, on] = [{ liked: false, count: 4 }, { liked: true, count: 5 }];
+  expect([seen.viewer, seen.card]).toEqual([[off], [off]]);
+  await viewer.toggle();
+  expect(setLike.mock.calls).toEqual([["a", true]]);
+  expect([seen.viewer.at(-1), seen.card.at(-1), seen.card[1]]).toEqual([on, on, on]);
+  setLike.mockRejectedValueOnce(Object.assign(new Error("x"), { name: "offline" }));
+  await card.toggle();
+  expect([seen.viewer.at(-1), seen.card.at(-1)]).toEqual([on, { ...on, error: "offline" }]);
+  // بطاقة أُزيلت لا تُحدَّث، ومن يُفتح لاحقاً يبدأ من الحالة الحالية لا من بيانات قديمة
+  viewer.release();
+  const count = seen.viewer.length;
+  await card.toggle();
+  expect([seen.viewer.length, seen.card.at(-1)]).toEqual([count, off]);
+  await card.toggle();
+  likes.bind(clip, (state) => seen.viewer.push(state));
+  expect(seen.viewer.at(-1)).toEqual(on);
+  expect(seen.other).toEqual([off]);
 });

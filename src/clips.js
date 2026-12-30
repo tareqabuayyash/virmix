@@ -207,6 +207,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
     loadMore,
     /** يحتسب مشاهدة المقطع أينما عُرض. الزائر لا يُحتسب. */
     watch: (video, id) => views?.watch(video, id),
+    likes: { bind: (item, render) => createBar.likes.bind(item, render) },
     comments: { list: (id) => createBar.comments.list(id), add: (id, text) => createBar.comments.add(id, text) },
     items: () => items,
     mine: () => mine,

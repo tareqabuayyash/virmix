@@ -12,16 +12,21 @@ let dialog, listeners, entries, publishCard, onClose, view;
 beforeEach(() => {
   initMixCut.mockClear();
   stop.mockClear();
-  publishCard = { close: { disabled: false }, file: { files: [] }, captionInput: { value: "" } };
   listeners = {};
   entries = [{ tab: "الكل" }];
   dialog = {
-    innerHTML: "", open: false, setAttribute() {},
+    root: null, open: false, setAttribute() {},
+    get innerHTML() { return this.root?.innerHTML ?? ""; },
+    replaceChildren(root = null) { this.root = root; },
     showModal() { this.open = true; }, close() { this.open = false; },
     addEventListener: (type, listener) => { listeners[type] = listener; },
-    querySelector: (selector) => selector === ".mixcut" ? { root: true } : publishCard[/data-publish="(\w+)"/.exec(selector)[1]]
   };
-  vi.stubGlobal("document", { createElement: () => dialog, body: { append() {} } });
+  // لكل مشغّل بطاقة نشر خاصة به، وpublishCard بطاقة الأحدث
+  const createRoot = () => {
+    const card = publishCard = { close: { disabled: false }, file: { files: [] }, captionInput: { value: "" } };
+    return { innerHTML: "", querySelector: (selector) => card[/data-publish="(\w+)"/.exec(selector)[1]] };
+  };
+  vi.stubGlobal("document", { createElement: (tag) => (tag === "dialog" ? dialog : createRoot()), body: { append() {} } });
   vi.stubGlobal("addEventListener", (type, listener) => { listeners[type] = listener; });
   vi.stubGlobal("history", {
     get state() { return entries.at(-1); },
@@ -96,19 +101,87 @@ it("الخلاصة تُحدَّث فقط إن نُشر مقطع أو أُخفي�
 });
 
 it("مسودة نشر المقطع: ملف أو وصف لم يُنشر يبقى بعد الرجوع، والفارغة تُغلق", () => {
-  view.setClient({});
-  for (const draft of [{ file: { files: [{}] } }, { captionInput: { value: "وصف" } }]) {
+  view.setClient({}, "u1");
+  for (const write of [(card) => card.file.files.push({}), (card) => { card.captionInput.value = "وصف"; }]) {
     view.open();
-    const empty = publishCard;
-    publishCard = { ...empty, ...draft };
+    const { root } = dialog;
+    const card = publishCard;
+    write(card);
     stop.mockClear();
     history.back();
-    expect([dialog.open, stop.mock.calls.length, dialog.innerHTML !== ""]).toEqual([false, 0, true]);
-    publishCard = empty;
+    expect([dialog.open, dialog.root, stop.mock.calls.length]).toEqual([false, null, 0]);
     view.open();
+    expect(dialog.root).toBe(root);
+    Object.assign(card, { file: { files: [] }, captionInput: { value: "" } });
     history.back();
-    expect([stop.mock.calls.length, dialog.innerHTML]).toEqual([1, ""]);
+    expect(stop).toHaveBeenCalledTimes(1);
   }
+});
+
+it("مع وجود مسودة، بطاقة مقطع في \"الكل\" تفتح المقطع نفسه، والمسودة تعود من التبويب", () => {
+  view.setClient({}, "u1");
+  view.open();
+  const { root } = dialog;
+  publishCard.captionInput.value = "وصف";
+  history.back();
+  view.open("clip-5");
+  expect(dialog.root).not.toBe(root);
+  expect(initMixCut.mock.calls.at(-1)[0].startId).toBe("clip-5");
+  history.back();
+  view.open();
+  expect(dialog.root).toBe(root);
+});
+
+it("الخروج أو تبديل الحساب يحذف المسودة فوراً، وتجديد الجلسة لا يمسها", () => {
+  for (const next of [null, "u2"]) {
+    view.setClient({}, "u1");
+    view.open();
+    const { root } = dialog;
+    publishCard.captionInput.value = "خاص";
+    history.back();
+    view.setClient({}, "u1");
+    stop.mockClear();
+    view.setClient({}, next);
+    expect(stop).toHaveBeenCalledTimes(1);
+    view.open();
+    expect(dialog.root).not.toBe(root);
+    history.back();
+  }
+  // والعرض مفتوح: يبدأ من جديد للحساب الجديد دون ما كُتب
+  view.open();
+  const { root } = dialog;
+  publishCard.captionInput.value = "خاص";
+  view.setClient({}, "u3");
+  expect([dialog.open, dialog.root === root, publishCard.captionInput.value]).toEqual([true, false, ""]);
+  expect(initMixCut.mock.calls.at(-1)[0].root).toBe(dialog.root);
+  expect(app).toContain("mixcutView.setClient(client, account?.userId ?? null)");
+});
+
+it("ضغطات متكررة على الرجوع قبل الإغلاق: خطوة واحدة فقط في السجل", () => {
+  let pending = 0;
+  history.back = () => { pending++; };
+  const arrive = () => { entries.pop(); listeners.popstate(); };
+  view.setClient({});
+  for (let round = 1; round <= 2; round++) {
+    view.open();
+    press('[data-mixcut="back"]');
+    press('[data-mixcut="back"]');
+    listeners.cancel({ target: dialog, preventDefault() {} });
+    expect(pending).toBe(round);
+    arrive();
+    expect([dialog.open, entries.length]).toEqual([false, 1]);
+  }
+});
+
+it("بعد تحديث الصفحة والعرض مفتوح: خطوة قديمة في السجل لا تمنع أول رجوع", () => {
+  entries.push({ mixcutView: "من قبل التحديث" });
+  view.setClient({});
+  view.open();
+  press('[data-mixcut="back"]');
+  expect([dialog.open, entries.length]).toEqual([false, 2]);
+  view.open();
+  const ids = entries.map(state => state.mixcutView);
+  expect(new Set(ids).size).toBe(ids.length);
 });
 
 it("الملف الشخصي يُفتح بعد إغلاق العرض، لا فوقه", () => {
