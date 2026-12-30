@@ -5,7 +5,7 @@ import {
 } from "../supabase/functions/mixcut/mixcut_sign_and_webhook";
 
 // قيم وهمية للاختبار فقط
-const config = { accountId: "mock-account", apiToken: "mock-token", webhookSecret: "mock-hook", allowedOrigins: ["https://virmix.app"], missing: [] };
+const config = { accountId: "mock-account", apiToken: "mock-token", webhookSecret: "mock-hook", cleanupSecret: "mock-cleanup-secret-of-32-characters", allowedOrigins: ["https://virmix.app"], missing: [] };
 const VIDEO = "0123456789abcdef0123456789abcdef";
 const KEY = "00000000-0000-4000-8000-0000000000a1";
 const MIXCUT = "00000000-0000-4000-8000-0000000000b1";
@@ -30,6 +30,8 @@ beforeEach(() => {
     reserveUpload: vi.fn(async () => ({ id: MIXCUT })),
     setVideo: vi.fn(async () => null),
     findProcessing: vi.fn(async (user: string) => (user === "user-1" ? VIDEO : null)),
+    claimDeletions: vi.fn(async () => []),
+    finishDeletion: vi.fn(async () => {}),
     applyWebhook: vi.fn(async () => "applied")
   };
   cloudflare = vi.fn(async (_url: string, { method }: RequestInit) => method === "POST"
@@ -177,4 +179,57 @@ it("سر ناقص: رد واضح مع CORS، والـ Webhook وحده يحتا�
   const noHook = make({ webhookSecret: "" });
   expect((await post("webhook", "{}", {}, noHook)).status).toBe(503);
   expect((await post("upload-intent", JSON.stringify(intent), signedIn(), noHook)).status).toBe(200);
+});
+
+const REFS = ["a", "b", "c"].map(letter => letter.repeat(32));
+const askCleanup = (secret: string | null = config.cleanupSecret, to = handler) =>
+  post("cleanup", "{}", secret === null ? {} : { "x-cleanup-secret": secret }, to);
+
+it("حذف الملفات: السر مطلوب، ودونه لا يُقرأ الطابور ولا تُستدعى Cloudflare", async () => {
+  for (const secret of [null, "", "wrong", `${config.cleanupSecret}x`]) expect((await askCleanup(secret)).status).toBe(401);
+  // جلسة مستخدم لا تكفي
+  expect((await post("cleanup", "{}", signedIn())).status).toBe(401);
+  for (const cleanupSecret of ["", "short"]) {
+    const response = await askCleanup(cleanupSecret, make({ cleanupSecret }));
+    expect([response.status, await response.json()]).toEqual([503, { error: "not_configured" }]);
+  }
+  expect(db.claimDeletions).not.toHaveBeenCalled();
+  expect(cloudflare).not.toHaveBeenCalled();
+});
+
+it("حذف الملفات: 200 و404 كلاهما اكتمال، والرد أعداد فقط", async () => {
+  db.claimDeletions.mockResolvedValue(REFS.slice(0, 2));
+  cloudflare.mockResolvedValueOnce(new Response(null, { status: 200 })).mockResolvedValueOnce(new Response("{}", { status: 404 }));
+  const response = await askCleanup();
+  expect(await response.json()).toEqual({ deleted: 2, failed: 0 });
+  expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  expect(calls("DELETE").map(([url]) => url)).toEqual(REFS.slice(0, 2).map(ref => `https://api.cloudflare.com/client/v4/accounts/mock-account/stream/${ref}`));
+  expect(db.finishDeletion.mock.calls).toEqual([[REFS[0], null], [REFS[1], null]]);
+});
+
+it("حذف الملفات: خطأ ملف لا يوقف غيره، وعطل الخدمة يوقف الدفعة ويؤجلها", async () => {
+  db.claimDeletions.mockResolvedValue(REFS);
+  cloudflare.mockResolvedValueOnce(new Response(null, { status: 500 })).mockResolvedValue(new Response(null, { status: 200 }));
+  expect(await (await askCleanup()).json()).toEqual({ deleted: 2, failed: 1 });
+  expect(db.finishDeletion.mock.calls[0]).toEqual([REFS[0], "provider_error"]);
+
+  for (const [status, code] of [[403, "provider_auth"], [429, "provider_busy"]] as const) {
+    cloudflare.mockClear();
+    db.finishDeletion.mockClear();
+    cloudflare.mockResolvedValue(new Response(null, { status }));
+    expect(await (await askCleanup()).json()).toEqual({ deleted: 0, failed: 3 });
+    expect(cloudflare).toHaveBeenCalledTimes(1);
+    expect(db.finishDeletion.mock.calls).toEqual(REFS.map(ref => [ref, code]));
+  }
+});
+
+it("حذف الملفات: مرجع تالف لا يصل إلى رابط Cloudflare", async () => {
+  db.claimDeletions.mockResolvedValue(["../webhook", ""]);
+  expect(await (await askCleanup()).json()).toEqual({ deleted: 0, failed: 2 });
+  expect(cloudflare).not.toHaveBeenCalled();
+});
+
+it("404 خطأ في فحص الحالة، ولا يُعامل كنجاح خارج الحذف", async () => {
+  cloudflare.mockResolvedValue(new Response("{}", { status: 404 }));
+  expect((await askStatus()).status).toBe(502);
 });

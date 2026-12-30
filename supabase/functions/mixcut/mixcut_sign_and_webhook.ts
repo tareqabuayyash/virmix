@@ -1,4 +1,5 @@
-// الطبقة الخلفية لـ MixCut على Cloudflare Stream: رابط الرفع، واستقبال Webhook، وفحص حالة مقطع يطلبه صاحبه.
+// الطبقة الخلفية لـ MixCut على Cloudflare Stream: رابط الرفع، واستقبال Webhook، وفحص حالة مقطع يطلبه صاحبه،
+// وحذف ملفات المقاطع المُزالة والحسابات المحذوفة.
 // فيديو مسجَّل فقط، لا بث مباشر. كل الاعتماديات تُحقن من index.ts، فيمكن اختبار الملف دون شبكة.
 
 const API = "https://api.cloudflare.com/client/v4/accounts";
@@ -22,6 +23,8 @@ export type Config = {
   apiToken: string;
   /** يعيده Cloudflare عند تسجيل رابط الـ Webhook. فارغ: يعمل النشر عبر فحص الحالة وحده. */
   webhookSecret: string;
+  /** يرسله مجدول Supabase مع طلب cleanup. فارغ أو أقصر من 32 محرفاً: المسار مغلق. */
+  cleanupSecret: string;
   allowedOrigins: string[];
   /** أسماء الأسرار الناقصة، لا قيمها. */
   missing: string[];
@@ -49,6 +52,7 @@ export function readConfig(env: (name: string) => string | undefined): Config {
     accountId: need("CLOUDFLARE_ACCOUNT_ID"),
     apiToken: need("CLOUDFLARE_STREAM_TOKEN"),
     webhookSecret: env("CLOUDFLARE_WEBHOOK_SECRET")?.trim() ?? "",
+    cleanupSecret: env("MIXCUT_CLEANUP_SECRET")?.trim() ?? "",
     allowedOrigins: parseOrigins(env("MIXCUT_ALLOWED_ORIGINS")?.trim() || DEFAULT_ORIGINS),
     missing
   };
@@ -61,6 +65,10 @@ export interface Database {
   setVideo(id: string, videoRef: string): Promise<string | null>;
   /** مرجع الفيديو إن كان المقطع لهذا المستخدم وما زال قيد المعالجة، وإلا null. */
   findProcessing(userId: string, id: string): Promise<string | null>;
+  /** يحجز ملفات حان حذفها ويعيد مراجعها. ما لا يُنهى يعود وحده بعد مهلة. */
+  claimDeletions(limit: number): Promise<string[]>;
+  /** error = null: حُذف الملف. غير ذلك رمز يُحفظ وتُعاد المحاولة لاحقاً. */
+  finishDeletion(videoRef: string, error: string | null): Promise<void>;
   applyWebhook(event: { eventId: string; videoRef: string; status: "ready" | "failed"; durationSec?: number }): Promise<string>;
 }
 
@@ -94,6 +102,7 @@ export function createHandler(deps: Dependencies) {
       if (route === "upload-intent") return json(await uploadIntent(request, deps), 200, cors);
       if (route === "status") return json(await checkStatus(request, deps), 200, cors);
       if (route === "webhook") return json(await webhook(request, deps), 200, {});
+      if (route === "cleanup") return json(await cleanup(request, deps), 200, {});
       throw new HttpError(404, "not_found");
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status, cors);
@@ -220,6 +229,53 @@ export async function validSignature(raw: string, header: string, secret: string
   return crypto.subtle.verify("HMAC", key, bytes, encode.encode(`${parts.time}.${raw}`));
 }
 
+// ---------- حذف الملفات ----------
+// يستدعيه مجدول Supabase كل بضع دقائق. قاعدة البيانات تحدد ما يُحذف، ولا يقبل الطلب مرجعاً من مرسله.
+
+const CLEANUP_BATCH = 10;
+/** عطل يخص الحساب أو الخدمة كلها: لا فائدة من تجربة بقية الدفعة الآن. */
+const STOPS_BATCH = ["provider_auth", "provider_busy", "provider_unreachable"];
+
+async function cleanup(request: Request, deps: Dependencies) {
+  if (deps.config.cleanupSecret.length < 32) {
+    console.error("mixcut: missing secrets MIXCUT_CLEANUP_SECRET");
+    throw new HttpError(503, "not_configured");
+  }
+  if (!await sameSecret(request.headers.get("x-cleanup-secret") ?? "", deps.config.cleanupSecret)) {
+    throw new HttpError(401, "invalid_secret");
+  }
+  let deleted = 0;
+  let failed = 0;
+  let stopped: string | null = null;
+  for (const videoRef of await deps.db.claimDeletions(CLEANUP_BATCH)) {
+    const error: string | null = stopped ?? await deleteVideo(videoRef, deps);
+    if (error && STOPS_BATCH.includes(error)) stopped = error;
+    // إن فشل الحفظ بعد حذف الملف: المحاولة التالية تجده 404 فتكتمل
+    await deps.db.finishDeletion(videoRef, error);
+    if (error) failed++;
+    else deleted++;
+  }
+  return { deleted, failed };
+}
+
+/** null: حُذف، أو لم يكن موجوداً. وإلا رمز الخطأ. */
+async function deleteVideo(videoRef: string, deps: Dependencies): Promise<string | null> {
+  if (!VIDEO_ID.test(videoRef)) return "invalid_ref";
+  try {
+    await cloudflare(deps, "DELETE", `/${videoRef}`, {}, [404]);
+    return null;
+  } catch (error) {
+    return error instanceof HttpError ? error.message : "unexpected";
+  }
+}
+
+/** تُقارن بصمتان بطول واحد، فلا يكشف زمن الرد طول السر أو بدايته. */
+async function sameSecret(given: string, expected: string): Promise<boolean> {
+  const digest = async (text: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  return a.reduce((difference, byte, i) => difference | (byte ^ b[i]!), 0) === 0;
+}
+
 // ---------- أدوات ----------
 
 /** https://developers.cloudflare.com/stream/faq/ : 413 تجاوز السعة المشتراة، و429 كثرة الفيديوهات قيد الترميز. */
@@ -227,7 +283,7 @@ const PROVIDER_ERRORS: Record<number, string> = {
   401: "provider_auth", 403: "provider_auth", 413: "provider_quota", 429: "provider_busy"
 };
 
-async function cloudflare(deps: Dependencies, method: string, path: string, headers: Record<string, string> = {}): Promise<Response> {
+async function cloudflare(deps: Dependencies, method: string, path: string, headers: Record<string, string> = {}, accepted: number[] = []): Promise<Response> {
   let response: Response;
   try {
     response = await deps.fetch(`${API}/${deps.config.accountId}/stream${path}`, {
@@ -238,7 +294,7 @@ async function cloudflare(deps: Dependencies, method: string, path: string, head
   } catch {
     throw new HttpError(502, "provider_unreachable");
   }
-  if (!response.ok) {
+  if (!response.ok && !accepted.includes(response.status)) {
     // أرقام أخطاء Cloudflare فقط: نص الرد قد يحوي بيانات الحساب
     const codes = (await response.text().catch(() => "")).match(/"code":\s*\d+/g)?.join(" ") ?? "";
     console.error("mixcut: cloudflare", method, response.status, codes);
@@ -248,8 +304,7 @@ async function cloudflare(deps: Dependencies, method: string, path: string, head
 }
 
 /** فشل الحذف لا يوقف الطلب. الرفع غير المكتمل ينتهي وحده لدى Cloudflare. */
-const remove = (videoRef: string, deps: Dependencies) =>
-  VIDEO_ID.test(videoRef) ? cloudflare(deps, "DELETE", `/${videoRef}`).then(() => {}, () => {}) : Promise.resolve();
+const remove = (videoRef: string, deps: Dependencies) => deleteVideo(videoRef, deps);
 
 async function readBody(request: Request): Promise<string> {
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) throw new HttpError(413, "body_too_large");
