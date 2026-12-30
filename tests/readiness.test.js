@@ -66,18 +66,22 @@ describe("PWA", () => {
   });
 });
 
-it("التبويب الواحد له تسمية واحدة في الفلاتر والشريط السفلي والقائمة", () => {
+it("الشريط السفلي أربعة تبويبات، والقائمة الجانبية تشملها بالتسمية نفسها، ولا شريط فلاتر", () => {
   const html = read("index.html");
-  const labels = (start, end) => Object.fromEntries(
-    [...html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)))
-      .matchAll(/data-tab="([^"]+)"[^>]*>(?:<svg.*?<\/svg>)?([^<]+)</g)].map(([, tab, label]) => [tab, label])
-  );
-  const chips = labels('id="chips"', "</div>");
-  const bottom = labels('id="bottomNav"', "</nav>");
-  const { الكل: home, ...side } = labels('id="sideNav"', "</nav>");
-  expect(home).toBe("الرئيسية");
-  expect(chips).toEqual({ الكل: "الكل", منشور: "المنشورات", ريلز: "MixCut", تحليلات: "التحليلات", محفوظ: "المحفوظات" });
-  expect({ ...chips, ...bottom, ...side }).toEqual({ ...chips, نقاش: "النقاشات", رسائل: "الرسائل", حسابي: "حسابي", إعدادات: "الإعدادات" });
+  const nav = (id) => html.slice(html.indexOf(`id="${id}"`), html.indexOf("</nav>", html.indexOf(`id="${id}"`)));
+  const items = (id) => [...nav(id).matchAll(/data-tab="([^"]+)"[^>]*>(<svg.*?<\/svg>)([^<]+)</g)].map(([, tab, icon, label]) => ({ tab, icon, label }));
+  const labels = (id) => Object.fromEntries(items(id).map(({ tab, label }) => [tab, label]));
+  const icon = (id, wanted) => items(id).find(({ tab }) => tab === wanted).icon;
+
+  expect(items("bottomNav").map(({ label }) => label)).toEqual(["الكل", "MixCut", "التحليلات", "الرسائل"]);
+  expect(labels("sideNav")).toEqual({
+    ...labels("bottomNav"), الكل: "الرئيسية", نقاش: "النقاشات", محفوظ: "المحفوظات", حسابي: "حسابي", إعدادات: "الإعدادات"
+  });
+  // أيقونة التبويب واحدة في الشريطين، ولا يتشارك تبويبان أيقونة
+  for (const { tab, icon: svg } of items("bottomNav")) expect(svg).toBe(icon("sideNav", tab));
+  expect(new Set(items("sideNav").map(({ icon: svg }) => svg)).size).toBe(items("sideNav").length);
+  expect(html).toContain('id="inboxView"');
+  expect(html).not.toMatch(/id="chips"|class="chip[ "]/);
 });
 
 it("كل الروابط الداخلية تشير إلى صفحات موجودة", () => {
@@ -149,7 +153,7 @@ it("قائمة الحساب تعيد استخدام المعالجات الحا�
   const html = read("index.html");
   const between = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
   const menu = between('id="accountMenu"', "</div>");
-  for (const hook of ['data-tab="حسابي"', "data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
+  for (const hook of ['data-tab="حسابي"', 'data-tab="محفوظ"', "data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
   const actions = between('class="identity-actions"', "</div>");
   expect(actions).toContain('id="openEditBtn"');
   expect(actions).not.toMatch(/data-later-open|data-tab|data-sign-out/);

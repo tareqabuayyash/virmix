@@ -38,6 +38,7 @@
   <!-- خارج الشريط العلوي: بعض متصفحات الهاتف تقص ما ينزل من حاوية overflow-x:clip -->
   <div class="post-menu account-menu" id="accountMenu" role="menu" aria-label="قائمة الحساب" hidden>
     <button class="post-menu-item pill-profile" id="accountProfile" data-tab="حسابي" type="button" role="menuitem" tabindex="-1">الصفحة الشخصية</button>
+    <button class="post-menu-item pill-saved" id="accountSaved" data-tab="محفوظ" type="button" role="menuitem" tabindex="-1">المحفوظات</button>
     <button class="post-menu-item pill-details" data-later-open type="button" role="menuitem" tabindex="-1" hidden>تفاصيل إضافية</button>
     <button class="post-menu-item pill-settings" data-tab="إعدادات" type="button" role="menuitem" tabindex="-1">الإعدادات</button>
     <button class="post-menu-item pill-out" data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</button>
@@ -50,9 +51,10 @@
       <nav class="nav-list" id="sideNav" aria-label="التنقل">
         <button class="nav-btn active" data-tab="الكل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>الرئيسية</button>
         <button class="nav-btn" data-tab="ريلز" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg>MixCut</button>
-        <button class="nav-btn" data-tab="نقاش" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M19 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v3l-4-3h-3"/></svg>النقاشات</button>
+        <button class="nav-btn" data-tab="نقاش" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7l-4 3.5V17H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M10 8.6a2 2 0 1 1 2.8 1.9c-.5.2-.8.6-.8 1.1v.2M12 14h.01"/></svg>النقاشات</button>
+        <button class="nav-btn" data-tab="تحليلات" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/></svg>التحليلات</button>
         <button class="nav-btn" data-tab="محفوظ" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>المحفوظات</button>
-        <button class="nav-btn" data-tab="رسائل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>الرسائل</button>
+        <button class="nav-btn" data-tab="رسائل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M19 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v3l-4-3h-3"/></svg>الرسائل</button>
         <button class="nav-btn" data-tab="حسابي" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>حسابي</button>
         <button class="nav-btn" data-tab="إعدادات" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>الإعدادات</button>
       </nav>
@@ -142,14 +144,6 @@
           </div>
           <p class="composer-status" id="composerStatus" role="status"></p>
         </div>
-      </div>
-
-      <div class="chips" id="chips">
-        <button class="chip active" data-tab="الكل" type="button">الكل</button>
-        <button class="chip" data-tab="منشور" type="button">المنشورات</button>
-        <button class="chip" data-tab="ريلز" type="button">MixCut</button>
-        <button class="chip" data-tab="تحليلات" type="button">التحليلات</button>
-        <button class="chip" data-tab="محفوظ" type="button">المحفوظات</button>
       </div>
 
       <section class="card" id="analyticsPanel" aria-labelledby="analyticsTitle" hidden>
@@ -332,9 +326,8 @@
   <nav class="bottom-nav" id="bottomNav">
     <button class="active" data-tab="الكل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>الكل</button>
     <button data-tab="ريلز" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg>MixCut</button>
-    <button data-tab="نقاش" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M19 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v3l-4-3h-3"/></svg>النقاشات</button>
-    <button data-tab="محفوظ" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>المحفوظات</button>
-    <button data-tab="رسائل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>الرسائل</button>
+    <button data-tab="تحليلات" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/></svg>التحليلات</button>
+    <button data-tab="رسائل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M19 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v3l-4-3h-3"/></svg>الرسائل</button>
   </nav>
 
   <!-- method=post: لو أُرسل نموذج دون JavaScript فلن تظهر كلمة السر في العنوان -->

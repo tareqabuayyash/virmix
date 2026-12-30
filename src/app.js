@@ -86,7 +86,6 @@ const toast = (msg) => {
 function syncNav() {
   const targets = [
     ...document.querySelectorAll("#sideNav .nav-btn"),
-    ...document.querySelectorAll("#chips .chip"),
     ...document.querySelectorAll("#bottomNav button")
   ];
   targets.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
@@ -356,7 +355,7 @@ document.addEventListener("click", (e) => {
   if (!nav) return;
   activeTab = nav.dataset.tab;
   renderFeed();
-  if (nav.matches("#homeBtn,#accountProfile,.author-link")) scrollTo({ top: 0 });
+  if (nav.matches("#homeBtn,#accountProfile,#accountSaved,.author-link")) scrollTo({ top: 0 });
 });
 
 document.getElementById("q").addEventListener("input", (e) => {
