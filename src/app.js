@@ -98,6 +98,8 @@ function renderHeader() {
   const hasPhoto = paintPhoto(document.getElementById("chipPhoto"), profileStore.get()?.avatarUrl);
   document.getElementById("chipInitial").textContent = hasPhoto ? "" : badge.initial ?? "";
   document.getElementById("chipIcon").toggleAttribute("hidden", hasPhoto || Boolean(badge.initial));
+  const { name } = loadProfile();
+  composer.setProfile({ name, avatarUrl: profileStore.get()?.avatarUrl, letter: badge.initial ?? name[0] });
   document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `قائمة الحساب: ${badge.name}` : "قائمة الحساب");
 }
 
@@ -214,13 +216,13 @@ function postHtml(p) {
 }
 
 /** نص أو صورة: يُحفظ على هذا الجهاز. يرمي إن امتلأت مساحة المتصفح. */
-function publishPost({ text, media, type }) {
+function publishPost({ text, media }) {
   const pf = loadProfile();
   const posts = loadPosts();
   posts.unshift({
     id: "p-" + Date.now(),
     author: pf.name,
-    type,
+    type: "منشور",
     text: text || "مشاركة وسائط",
     media,
     time: new Date().toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }),
