@@ -77,8 +77,9 @@ it("الشريط السفلي أربعة تبويبات، والقائمة ال�
   expect(labels("sideNav")).toEqual({
     ...labels("bottomNav"), الكل: "الرئيسية", نقاش: "النقاشات", محفوظ: "المحفوظات", حسابي: "حسابي", إعدادات: "الإعدادات"
   });
-  // الرسائل في الشريط السفلي بأيقونة الحوار، وتفتح صفحة الرسائل نفسها
-  expect(icon("bottomNav", "رسائل")).toBe(icon("sideNav", "نقاش"));
+  // أيقونة التبويب واحدة في الشريطين، ولا يتشارك تبويبان أيقونة
+  for (const { tab, icon: svg } of items("bottomNav")) expect(svg).toBe(icon("sideNav", tab));
+  expect(new Set(items("sideNav").map(({ icon: svg }) => svg)).size).toBe(items("sideNav").length);
   expect(html).toContain('id="inboxView"');
   expect(html).not.toMatch(/id="chips"|class="chip[ "]/);
 });
