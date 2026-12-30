@@ -1,9 +1,19 @@
+import { paintLoadedAvatar } from "../onboarding.js";
 import { createApi } from "./api.js";
 import { createFeed, createLike, sharedId, shareUrl, windowState } from "./core.js";
 import { setupModeration } from "./moderation.js";
 import { createPublishCard } from "./publish.js";
 import { MESSAGES, messageOf } from "./publisher.js";
+import { setupSheets } from "./sheets.js";
 import { attach, playback } from "./stream.js";
+
+/** الخادم لا يكشف صاحب المقطع لغيره، فهذا ما يُعرض ما لم يعرّفه authorOf. */
+const COMMUNITY = { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M", linked: false };
+const compact = (count) => count.toLocaleString("ar", { notation: "compact" });
+
+/** نص الوصف مع تمييز الكلمات المفتاحية (#وسم). عناصر نصية فقط، فلا يُفسَّر الوصف كـ HTML. */
+export const captionParts = (caption) =>
+  (caption ?? "").split(/(#[\p{L}\p{N}_]+)/u).filter(Boolean).map(text => ({ text, tag: /^#[\p{L}\p{N}_]+$/u.test(text) }));
 
 const UNAVAILABLE = "مقاطع MixCut غير مفعّلة على الموقع حالياً، فلا يمكن مشاهدة الفيديو أو رفعه الآن";
 
@@ -24,17 +34,18 @@ export function showUnavailable(root) {
 
 /**
  * startId: يبدأ منه العرض، ودونه من ?v= في الرابط أو من أول مقطع. watch(video, id): لاحتساب المشاهدة.
+ * authorOf(item): { name, avatarUrl, letter, linked }. onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها.
  * onChange: نُشر مقطع أو أُخفي، فما يعرضه غير هذا العرض صار قديماً.
- * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, onChange?: () => void }} options
+ * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, onChange?: () => void }} options
  */
-export function initMixCut({ client, root, cdnHost, startId = null, watch, onChange = () => {} }) {
+export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = () => COMMUNITY, onProfile, comments = null, onChange = () => {} }) {
   if (!cdnHost) {
     showUnavailable(root);
     return () => {};
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const player = setupFeed({ $, api, cdnHost, toast, startId, watch, onChange });
+  const player = setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, onChange });
   // البطاقة جزء من الصفحة: تحل محل المقاطع ما دامت مفتوحة، ثم تعود المقاطع إلى موضعها
   const publish = createPublishCard({
     root: $("publish"), api, toast, onPublished: player.showNew,
@@ -61,7 +72,7 @@ export function initMixCut({ client, root, cdnHost, startId = null, watch, onCha
 
 // ---------- التصفح والتشغيل ----------
 
-function setupFeed({ $, api, cdnHost, toast, startId, watch, onChange }) {
+function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, onChange }) {
   const list = $("feed");
   let feed = createFeed(api.feed);
   const cards = [];
@@ -73,6 +84,14 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, onChange }) {
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const moderation = setupModeration({ $, api, toast, messageOf, onHidden: hide, onBlocked: restart });
+  const sheets = setupSheets({
+    $, comments, onReport: (item) => moderate("report", item), onBlock: (item) => moderate("block", item)
+  });
+  async function moderate(action, item) {
+    cards[active]?.video?.pause();
+    await moderation[action](item);
+    if (!$(`${action}Dialog`).open) resume();
+  }
   // الصوت لا يستمر خلف نافذة الإبلاغ أو الحظر
   for (const name of ["reportDialog", "blockDialog"]) $(name).addEventListener("close", resume);
 
@@ -105,7 +124,6 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, onChange }) {
   function setMuted(value) {
     muted = value;
     $("sound").setAttribute("aria-pressed", String(!muted));
-    $("sound").textContent = muted ? "🔇" : "🔊";
     const video = cards[active]?.video;
     if (video) video.muted = muted;
   }
@@ -116,13 +134,46 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, onChange }) {
     const part = (name) => el.querySelector(`[data-part="${name}"]`);
     const card = { id: item.id, el, video: null, stream: null, setState };
     el.dataset.index = index;
-    part("caption").textContent = item.caption;
+    part("caption").append(...captionParts(item.caption).map(({ text, tag }) => {
+      if (!tag) return text;
+      const mark = document.createElement("b");
+      mark.textContent = text;
+      return mark;
+    }));
+
+    /** مقاطعي قد تُعرف بعد رسم البطاقة، فيُعاد مع كل ظهور. */
+    function showAuthor() {
+      const { name, avatarUrl, letter, linked } = authorOf(item);
+      part("author").textContent = name;
+      paintLoadedAvatar(part("avatar"), avatarUrl, letter);
+      part("profile").hidden = !linked || !onProfile;
+    }
+    function showExpand() {
+      const caption = part("caption");
+      if (!caption.classList.contains("open")) part("expand").hidden = caption.scrollHeight <= caption.clientHeight + 1;
+    }
+    function showComments() {
+      const count = compact(comments.list(item.id).length);
+      part("commentCount").textContent = count;
+      part("comment").setAttribute("aria-label", `تعليقات ${count}`);
+    }
+    showAuthor();
+    part("comment").hidden = !comments;
+    if (comments) showComments();
+    part("profile").addEventListener("click", () => onProfile());
+    part("expand").addEventListener("click", () => {
+      const open = part("caption").classList.toggle("open");
+      part("expand").setAttribute("aria-expanded", String(open));
+      part("expand").textContent = open ? "إخفاء الوصف" : "المزيد من الوصف";
+    });
 
     function setState(state) {
       if (state === "far") return unload();
       if (!card.video) mount();
       if (state === "near") return card.video.pause();
       part("error").hidden = true;
+      showAuthor();
+      showExpand();
       const { video } = card;
       card.stream ??= attach(video, urls.src, () => { part("error").hidden = false; });
       // قد يتجاوزه المستخدم قبل أن يجهز البث
@@ -168,7 +219,7 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, onChange }) {
 
     const showLike = ({ liked, count }, error) => {
       part("like").setAttribute("aria-pressed", String(liked));
-      const shown = count.toLocaleString("ar", { notation: "compact" });
+      const shown = compact(count);
       part("count").textContent = shown;
       part("like").setAttribute("aria-label", `إعجاب ${shown}`);
       if (error) toast(messageOf(error));
@@ -190,13 +241,8 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, onChange }) {
         if (error.name !== "AbortError") prompt("انسخ رابط المقطع:", url);
       }
     });
-    for (const action of ["report", "block"]) {
-      part(action).addEventListener("click", async () => {
-        card.video?.pause();
-        await moderation[action](item);
-        if (!$(`${action}Dialog`).open) resume();
-      });
-    }
+    part("comment").addEventListener("click", () => sheets.comments(item, showComments));
+    part("more").addEventListener("click", () => sheets.more(item));
     return card;
   }
 

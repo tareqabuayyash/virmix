@@ -72,7 +72,7 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
   }
 
   /** عنصر جديد للشريط. لا يعيد رسم الخلاصة، فلا يتحرك المقطع من مكانه. */
-  return function createBar(clip) {
+  function createBar(clip) {
     const entry = stateOf(clip);
     const el = document.createElement("div");
     el.className = "clip-bar";
@@ -132,5 +132,15 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
     entry.bars.add({ render });
     render();
     return el;
+  }
+
+  /** التعليقات نفسها لعرض MixCut. عدد البطاقة في الخلاصة يتحدث معها. */
+  createBar.comments = {
+    list: comments.list,
+    add(id, text) {
+      comments.add(id, { author: getName(), text });
+      clips.get(id)?.bars.forEach(bar => bar.render());
+    }
   };
+  return createBar;
 }

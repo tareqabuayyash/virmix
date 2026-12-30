@@ -61,7 +61,13 @@ const analytics = createAnalytics({
 
 /** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
 const mixcutView = createMixcutView({
-  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, onClose: (changed) => { if (changed) clips.refresh(); }
+  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, authorOf: (item) => authorOfClip(item),
+  onClose: (changed) => { if (changed) clips.refresh(); },
+  onProfile() {
+    activeTab = "حسابي";
+    renderFeed();
+    scrollTo({ top: 0 });
+  }
 });
 function openMixcut(id) {
   for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();

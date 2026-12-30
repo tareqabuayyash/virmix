@@ -95,6 +95,18 @@ it("الخلاصة تُحدَّث فقط إن نُشر مقطع أو أُخفي�
   expect(initMixCut).toHaveBeenCalledTimes(started);
 });
 
+it("الملف الشخصي يُفتح بعد إغلاق العرض، لا فوقه", () => {
+  const onProfile = vi.fn(() => expect(dialog.open).toBe(false));
+  view = createMixcutView({ cdnHost: "cdn", onClose, onProfile });
+  view.setClient({});
+  view.open();
+  initMixCut.mock.calls.at(-1)[0].onProfile();
+  expect([onProfile.mock.calls.length, entries.length]).toEqual([1, 1]);
+  view.open();
+  history.back();
+  expect(onProfile).toHaveBeenCalledTimes(1);
+});
+
 it("تبويب MixCut يفتح العرض دون تبديل التبويب الحالي، ولا بطاقة وسيطة", () => {
   expect(app + readFileSync("index.html", "utf8")).not.toMatch(/>فتح الصفحة<|تصفّح المقاطع ملء الشاشة/);
   const handler = app.slice(app.indexOf('closest("[data-tab]")'));
@@ -102,9 +114,9 @@ it("تبويب MixCut يفتح العرض دون تبديل التبويب ال�
   expect(handler.indexOf("return openMixcut()")).toBeLessThan(handler.indexOf("activeTab = nav.dataset.tab"));
 });
 
-it("العرض: زر رجوع 44 بكسل على الأقل، واللون العنابي، وتمرير عمودي", () => {
+it("العرض: أزرار 44 بكسل على الأقل، واللون العنابي، وتمرير عمودي", () => {
   const css = readFileSync("src/mixcut/mixcut.css", "utf8");
-  expect(css).toMatch(/\.mixcut-btn\{[^}]*min-width:44px;min-height:44px/);
-  expect(css).toContain("--mc-acc:#7a1638");
+  expect(css).toMatch(/\.mixcut-round\{[^}]*width:44px;height:44px/);
+  expect(css).toContain("--mc-acc:#80143e");
   expect(css).toMatch(/\.mixcut-feed\{[^}]*overflow-y:auto;scroll-snap-type:y mandatory/);
 });

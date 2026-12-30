@@ -13,10 +13,12 @@
   <!-- مقتطف MixCut: يمكن نقله كما هو إلى أي صفحة تستدعي initMixCut -->
   <main class="mixcut" id="mixcut">
     <header class="mixcut-bar">
-      <a class="mixcut-btn" data-mixcut="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع</a>
-      <h1>MixCut</h1>
-      <button class="mixcut-btn" data-mixcut="sound" type="button" aria-label="الصوت" aria-pressed="false">🔇</button>
-      <button class="mixcut-btn primary" data-mixcut="open" type="button">نشر مقطع</button>
+      <a class="mixcut-round" data-mixcut="back" href="./" aria-label="رجوع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <h1 dir="ltr">Mix<span>Cut</span></h1>
+      <div class="mixcut-tools">
+        <button class="mixcut-round" data-mixcut="sound" type="button" aria-label="الصوت" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="sound-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sound-off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg></button>
+        <button class="mixcut-round" data-mixcut="open" type="button" aria-label="نشر مقطع"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
     </header>
 
     <section class="publish-card" data-mixcut="publish" aria-label="نشر مقطع" hidden></section>
@@ -34,15 +36,48 @@
           <p>تعذّر تشغيل المقطع</p>
           <button class="mixcut-btn" data-part="retry" type="button">إعادة المحاولة</button>
         </div>
-        <p class="mixcut-caption" data-part="caption" dir="auto"></p>
+        <div class="mixcut-info">
+          <div class="mixcut-author">
+            <span class="mixcut-avatar" data-part="avatar" aria-hidden="true"></span>
+            <strong><bdi data-part="author"></bdi></strong>
+            <button data-part="profile" type="button" hidden>ملفي الشخصي</button>
+          </div>
+          <p class="mixcut-caption" data-part="caption" dir="auto"></p>
+          <button class="mixcut-expand" data-part="expand" type="button" aria-expanded="false" hidden>المزيد من الوصف</button>
+        </div>
         <div class="mixcut-actions">
-          <button data-part="like" type="button" aria-label="إعجاب" aria-pressed="false"><span aria-hidden="true">♥</span><span data-part="count">0</span></button>
-          <button data-part="share" type="button" aria-label="مشاركة"><span aria-hidden="true">↗</span></button>
-          <button data-part="report" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg><span>إبلاغ</span></button>
-          <button data-part="block" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M6.4 6.4l11.2 11.2"/></svg><span>حظر</span></button>
+          <button data-part="like" type="button" aria-label="إعجاب" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg><span data-part="count">0</span></button>
+          <button data-part="comment" type="button" aria-label="تعليقات" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 0 0-6.9 12L4 20l4.2-1A8 8 0 1 0 12 4z"/></svg><span data-part="commentCount">0</span></button>
+          <button data-part="share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg><span>مشاركة</span></button>
+          <button data-part="more" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" class="dots"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>المزيد</span></button>
         </div>
       </article>
     </template>
+
+    <dialog class="mixcut-dialog mixcut-sheet" data-mixcut="moreDialog" aria-label="خيارات المقطع">
+      <div class="mixcut-sheet-body">
+        <button class="mixcut-option" data-mixcut="moreReport" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>إبلاغ عن المقطع</button>
+        <button class="mixcut-option" data-mixcut="moreBlock" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M6.4 6.4l11.2 11.2"/></svg>حظر صاحب المقطع</button>
+        <button class="mixcut-btn" data-mixcut="closeMore" type="button">إغلاق</button>
+      </div>
+    </dialog>
+
+    <dialog class="mixcut-dialog mixcut-sheet" data-mixcut="commentsDialog" aria-label="التعليقات">
+      <div class="mixcut-sheet-body">
+        <div class="mixcut-sheet-head">
+          <h2>التعليقات</h2>
+          <button class="mixcut-btn" data-mixcut="closeComments" type="button">إغلاق</button>
+        </div>
+        <p class="mixcut-muted" data-mixcut="commentEmpty">لا تعليقات بعد</p>
+        <ul class="mixcut-comments" data-mixcut="commentList"></ul>
+        <form class="mixcut-comment-form" data-mixcut="commentForm">
+          <input data-mixcut="commentInput" type="text" maxlength="300" placeholder="اكتب تعليقاً..." aria-label="تعليق على المقطع" autocomplete="off" required />
+          <button class="mixcut-btn primary" type="submit">إرسال</button>
+        </form>
+        <p class="mixcut-alert" data-mixcut="commentError" role="alert"></p>
+        <p class="mixcut-muted">تعليقات المقاطع تُحفظ على هذا الجهاز فقط، ولا يراها غيرك بعد.</p>
+      </div>
+    </dialog>
 
     <dialog class="mixcut-dialog" data-mixcut="reportDialog" aria-label="الإبلاغ عن المقطع">
       <form data-mixcut="reportForm">

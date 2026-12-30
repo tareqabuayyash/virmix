@@ -5,14 +5,15 @@ import { initMixCut } from "./mixcut/mixcut.js";
 // المقتطف من الصفحة نفسها، فلا توجد نسخة ثانية تختلف عنها. العنصر div لأن الصفحة لها main
 const MARKUP = `<div class="mixcut">${/<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1]}</div>`;
 
-/** watch(video, id): يحتسب المشاهدة. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
-export function createMixcutView({ cdnHost, watch, onClose }) {
+/** watch وauthorOf وcomments كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
+export function createMixcutView({ cdnHost, watch, authorOf, comments, onProfile, onClose }) {
   let client = null;
   let dialog = null;
   /** null: لا مشغّل يعمل. */
   let stop = null;
   let startId = null;
   let changed = false;
+  let goToProfile = false;
 
   const isOpen = () => Boolean(dialog?.open);
 
@@ -38,7 +39,12 @@ export function createMixcutView({ cdnHost, watch, onClose }) {
   function start() {
     if (stop || !client || !isOpen()) return;
     stop = initMixCut({
-      client, cdnHost, startId, watch, root: dialog.querySelector(".mixcut"), onChange: () => { changed = true; }
+      client, cdnHost, startId, watch, authorOf, comments, root: dialog.querySelector(".mixcut"),
+      onChange: () => { changed = true; },
+      onProfile() {
+        goToProfile = true;
+        history.back();
+      }
     });
   }
 
@@ -52,6 +58,8 @@ export function createMixcutView({ cdnHost, watch, onClose }) {
     }
     onClose(changed);
     changed = false;
+    if (goToProfile) onProfile();
+    goToProfile = false;
   }
 
   return {
