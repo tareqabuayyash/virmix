@@ -45,6 +45,8 @@ Deno.serve(createHandler({
       console.error("mixcut: database findProcessing", error.code);
       throw new HttpError(503, "database_error");
     },
+    claimDeletions: (limit) => rpc("mixcut_claim_media_deletions", { p_limit: limit }),
+    finishDeletion: (videoRef, error) => rpc("mixcut_finish_media_deletion", { p_video_ref: videoRef, p_error: error }),
     applyWebhook: (event) => rpc("mixcut_apply_webhook", {
       p_event_id: event.eventId, p_provider: "cloudflare", p_video_ref: event.videoRef, p_status: event.status,
       p_duration_sec: event.durationSec ?? null

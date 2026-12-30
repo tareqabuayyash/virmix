@@ -9,7 +9,8 @@
 |---|---|
 | `supabase/migrations/20261226_mixcut_schema.sql` | الجداول والفهارس وRLS والدوال |
 | `supabase/migrations/20261228_mixcut_safety.sql` و`20270101_mixcut_moderation.sql` | الإبلاغ والحظر وحالة `removed` |
-| `supabase/functions/mixcut/mixcut_sign_and_webhook.ts` | توقيع الرفع واستقبال Webhook |
+| `supabase/migrations/20270105_media_deletion.sql` | طابور حذف ملفات الفيديو ودالتا معالجته |
+| `supabase/functions/mixcut/mixcut_sign_and_webhook.ts` | توقيع الرفع واستقبال Webhook وحذف الملفات |
 | `supabase/functions/mixcut/index.ts` | تشغيل الدالة وقراءة الأسرار |
 | `mixcut.html` | الصفحة، وداخل `<main>` المقتطف القابل للنقل |
 | `src/mixcut/mixcut.js` و`mixcut.css` | المشغّل والرفع والتنسيق |
@@ -41,6 +42,7 @@ node scripts/deploy-mixcut.mjs PROJECT_REF
 | `CLOUDFLARE_ACCOUNT_ID` | لوحة Cloudflare |
 | `CLOUDFLARE_STREAM_TOKEN` | رمز API بصلاحية Stream: Edit |
 | `CLOUDFLARE_WEBHOOK_SECRET` | يعيده Cloudflare عند تسجيل الـ Webhook، ويحفظه السكربت |
+| `MIXCUT_CLEANUP_SECRET` | تولّده أنت (قسم "حذف ملفات الفيديو"). دونه لا يُحذف أي ملف، ولا يتأثر الرفع |
 | `MIXCUT_ALLOWED_ORIGINS` | اختياري. الافتراضي `https://virmix.app`. عناوين `http://` تُرفض، فيلزم تفعيل Enforce HTTPS في GitHub Pages |
 
 Cloudflare يسمح برابط Webhook واحد لكل حساب، فيتوقف السكربت إن وجد رابطاً آخر.
@@ -64,10 +66,67 @@ const stop = initMixCut({ client, root, cdnHost: "customer-<CODE>.cloudflarestre
 - **نسبة الأبعاد** تُفحص في المتصفح وحده. الحجم والمدة يفرضهما Cloudflare، والمدة يعاد فحصها في الدالة.
 - **`views_count`** يزيد عبر `mixcut_record_view` (هجرة `20270104`) بعد 3 ثوانٍ من التشغيل، مرة لكل حساب ومقطع. تُحتسب مشاهدات الخلاصة والملف الشخصي للمسجّلين فقط، لا صفحة MixCut بعد. مقطع رائج جداً يحتاج تجميعاً بدل `UPDATE` لكل مشاهدة.
 - **الإشراف بعد النشر لا قبله:** المقطع يظهر للعامة فور انتهاء المعالجة. البلاغ يخفيه عن صاحب البلاغ وحده، وإزالته للجميع قرار يدوي (القسم التالي).
-- **المقطع المُزال** يبقى ملفه في Cloudflare. احذفه هناك إن كان مخالفاً، فمن يملك رابطه يستطيع فتحه.
+- **المقطع المُزال** يُحذف ملفه من Cloudflare خلال دقائق بعد إعداد المجدول (القسم التالي). قبل ذلك يفتحه من يملك رابطه.
 - **`processing` العالق:** رفع لم يكتمل يبقى كذلك، ويحتاج تنظيفاً دورياً للسجل وللفيديو في Cloudflare.
-- **حذف الحساب** يحذف السجلات، ويسجّل الملفات في `private.media_deletion_queue`. حذفها من Cloudflare يدوي حتى تُبنى مهمة دورية له.
+- **حذف الحساب** يحذف السجلات فوراً، وتُحذف ملفاته بالطريقة نفسها.
+- **ملفات المصدر القديم** (`provider` غير `cloudflare`) تبقى في الطابور ولا يعالجها أحد.
 - **روابط الفيديو عامة** لمن يعرفها. تقييدها يحتاج Signed URLs في Cloudflare Stream.
+
+## حذف ملفات الفيديو
+إزالة مقطع أو حذف حساب يسجّل ملفه في `private.media_deletion_queue`. مجدول في Supabase يستدعي مسار `cleanup` في الدالة كل 5 دقائق، فتحذف حتى 10 ملفات من Cloudflare.
+
+- **النجاح:** حُذف الملف، أو لم يكن موجوداً (404). يبقى سطره بتاريخ `deleted_at` دون هوية صاحبه.
+- **الفشل:** يُحفظ رمزه في `last_error`، وتُعاد المحاولة بعد 5 دقائق ثم ضعفها حتى مرة يومياً، دون توقف.
+- **الأمان:** لا يُحذف ملف مقطع `ready` أو `processing` ولو وُجد في الطابور. الطلب لا يحدد ما يُحذف، ويحتاج `MIXCUT_CLEANUP_SECRET`.
+
+### الإعداد (المالك، مرة واحدة)
+**الحذف نهائي، ويشمل ما أزلته سابقاً.** راجعه قبل البدء، وأعد ما تريد الاحتفاظ به إلى `ready`:
+
+```sql
+select id, caption, created_at from public.mixcuts where status = 'removed';
+```
+
+1. طبّق `20270105_media_deletion.sql` من SQL Editor، بعد `20270101` و`20270102`.
+2. فعّل إضافتي `pg_cron` و`pg_net` من Database ← Extensions.
+3. ولّد السر داخل Vault، فلا يمر بجهازك أو بسجل الأوامر:
+
+```sql
+select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'mixcut_cleanup_secret');
+```
+
+4. انسخ قيمته من صفحة Vault إلى Edge Functions ← Secrets باسم `MIXCUT_CLEANUP_SECRET`. لا ترسله لأحد.
+5. انشر الدالة:
+
+```bash
+npx supabase functions deploy mixcut --use-api --project-ref PROJECT_REF
+```
+
+6. شغّل المجدول من SQL Editor بعد وضع معرّف المشروع:
+
+```sql
+select cron.schedule('mixcut-media-cleanup', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://PROJECT_REF.supabase.co/functions/v1/mixcut/cleanup',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cleanup-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'mixcut_cleanup_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 60000
+  );
+$$);
+```
+
+### المتابعة
+```sql
+-- ما لم يُحذف بعد. attempts مرتفع مع last_error يعني عطلاً يحتاج مراجعة، مثل provider_auth لرمز ملغى
+select provider, video_ref, attempts, last_error, next_attempt_at from private.media_deletion_queue
+where deleted_at is null order by queued_at;
+-- ردود الدالة: 200 سليم، و401 سر مختلف، و503 سر ناقص أو عطل في قاعدة البيانات
+select status_code, content, created from net._http_response order by created desc limit 5;
+```
+
+لإيقاف الحذف: `select cron.unschedule('mixcut-media-cleanup');`
 
 ## مراجعة البلاغات
 من SQL Editor. البلاغات المفتوحة، الأقدم أولاً:
@@ -85,6 +144,8 @@ update public.mixcuts set status = 'removed' where id = 'MIXCUT_ID';
 update public.reports set status = 'actioned' where target_type = 'mixcut' and target_id = 'MIXCUT_ID';
 commit;
 ```
+
+**الإزالة تحذف ملف الفيديو نهائياً خلال دقائق.** يمكن التراجع بإعادة الحالة إلى `ready` قبل أول محاولة حذف فقط، وبعدها يظهر الخطأ `media_deletion_started`.
 
 لا يظهر لصاحب المقطع في الواجهة أنه أُزيل، فأعلِمه إن لزم.
 

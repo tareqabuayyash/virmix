@@ -1,3 +1,3 @@
-# الدالة تتحقق بنفسها: رمز الجلسة في upload-intent، وتوقيع Cloudflare في webhook (لا يحمل رمز جلسة)
+# الدالة تتحقق بنفسها: رمز الجلسة في upload-intent، وتوقيع Cloudflare في webhook، وسر المجدول في cleanup (لا يحمل رمز جلسة)
 [functions.mixcut]
 verify_jwt = false
