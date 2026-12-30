@@ -1,6 +1,8 @@
 import { initAccountMenu } from "./accountMenu.js";
 import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
+import { sharedId } from "./mixcut/core.js";
+import { createMixcutView } from "./mixcutView.js";
 import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
 import { initProfileLater } from "./profileLater.js";
@@ -56,6 +58,15 @@ const analytics = createAnalytics({
     return { ...totals, followers: follows?.followers ?? null };
   }
 });
+
+/** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
+const mixcutView = createMixcutView({
+  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, onClose: (changed) => { if (changed) clips.refresh(); }
+});
+function openMixcut(id) {
+  for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
+  mixcutView.open(id);
+}
 
 const loadPosts = () => {
   try {
@@ -137,11 +148,6 @@ function renderFeed() {
 
   const shown = matchClips(clips.items(), { tab: activeTab, query: queryText });
   const isClipTab = mixcutReady && ["الكل", "ريلز"].includes(activeTab);
-  const link = mixcutReady && activeTab === "ريلز" ? `
-    <div class="card later-card">
-      <div><strong>مقاطع MixCut</strong><p class="muted">تصفّح المقاطع ملء الشاشة</p></div>
-      <a class="btn sm ghost" href="./mixcut.html">فتح الصفحة</a>
-    </div>` : "";
   let state = "";
   if (isClipTab && clips.status === "loading") state = `<div class="card muted feed-state" role="status">جارٍ تحميل المقاطع…</div>`;
   else if (isClipTab && clips.status === "error") state = `<div class="card muted feed-state">تعذّر تحميل المقاطع. <button class="btn sm ghost" data-more-clips type="button">إعادة المحاولة</button></div>`;
@@ -149,7 +155,7 @@ function renderFeed() {
   else if (!list.length && !shown.length) state = `<div class="card muted feed-state">لا توجد عناصر مطابقة حالياً.</div>`;
 
   clips.mount(feed, () => {
-    feed.innerHTML = link + order(list, shown)
+    feed.innerHTML = order(list, shown)
       .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
   }, authorOfClip);
   clips.pauseHidden();
@@ -357,6 +363,8 @@ document.getElementById("feed").addEventListener("submit", (e) => {
 document.addEventListener("click", (e) => {
   const nav = e.target.closest("[data-tab]");
   if (!nav) return;
+  // MixCut غير مفعّل: يبقى التبويب قائمة عادية بمنشورات النوع القديمة
+  if (nav.dataset.tab === "ريلز" && mixcutReady) return openMixcut();
   activeTab = nav.dataset.tab;
   renderFeed();
   if (nav.matches("#homeBtn,#accountProfile,#accountSaved,.author-link")) scrollTo({ top: 0 });
@@ -365,6 +373,15 @@ document.addEventListener("click", (e) => {
     document.getElementById("analyticsPanel").scrollIntoView({ behavior, block: "start" });
   }
 });
+
+// بطاقة مقطع في الخلاصة تفتح العرض من المقطع نفسه. قبل معالج البطاقة، فلا يبدأ تشغيلان. وفتح الرابط في تبويب متصفح جديد يبقى كما هو
+document.getElementById("feed").addEventListener("click", (e) => {
+  const target = e.target.closest(".clip-play, .clip-open");
+  if (!target || !mixcutReady || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openMixcut(sharedId(new URL(target.closest(".clip").querySelector(".clip-open").href).search));
+}, true);
 
 document.getElementById("q").addEventListener("input", (e) => {
   queryText = e.target.value;
@@ -770,6 +787,7 @@ function onSession({ client, account: next }) {
   photos.close();
   composer.setAccount(account);
   clips.setClient(client, account?.userId ?? null);
+  mixcutView.setClient(client);
   analytics.setAccount(account, true);
   followCounts = NO_FOLLOWS;
   accountMenu.close();

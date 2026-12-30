@@ -13,7 +13,7 @@
   <!-- مقتطف MixCut: يمكن نقله كما هو إلى أي صفحة تستدعي initMixCut -->
   <main class="mixcut" id="mixcut">
     <header class="mixcut-bar">
-      <a class="mixcut-btn" href="./">رجوع</a>
+      <a class="mixcut-btn" data-mixcut="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع</a>
       <h1>MixCut</h1>
       <button class="mixcut-btn" data-mixcut="sound" type="button" aria-label="الصوت" aria-pressed="false">🔇</button>
       <button class="mixcut-btn primary" data-mixcut="open" type="button">نشر مقطع</button>
@@ -22,7 +22,7 @@
     <section class="publish-card" data-mixcut="publish" aria-label="نشر مقطع" hidden></section>
     <div class="mixcut-feed" data-mixcut="feed" tabindex="0" aria-label="مقاطع MixCut"></div>
     <div class="mixcut-notice" data-mixcut="notice" hidden>
-      <p data-mixcut="noticeText"></p>
+      <p data-mixcut="noticeText" role="status"></p>
       <button class="mixcut-btn primary" data-mixcut="reload" type="button" hidden>إعادة المحاولة</button>
     </div>
 

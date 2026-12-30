@@ -1,6 +1,6 @@
 /* كل القواعد تحت mixcut- كي لا تؤثر في صفحات VirMix الأخرى */
 body:has(> .mixcut){margin:0;background:#0b0409;overscroll-behavior:none}
-.mixcut{--mc-bg:#0b0409;--mc-card:#170912;--mc-txt:#fdf2f8;--mc-mut:#c490ae;--mc-acc:#be185d;--mc-line:rgba(244,114,182,.35);
+.mixcut{--mc-bg:#0b0409;--mc-card:#170912;--mc-txt:#fdf2f8;--mc-mut:#c490ae;--mc-acc:#7a1638;--mc-line:rgba(244,114,182,.35);
   position:relative;height:100dvh;overflow:hidden;background:var(--mc-bg);color:var(--mc-txt);
   font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.55}
 .mixcut *{box-sizing:border-box}
@@ -10,10 +10,19 @@ body:has(> .mixcut){margin:0;background:#0b0409;overscroll-behavior:none}
 .mixcut-bar{position:absolute;inset:0 0 auto;z-index:3;display:flex;align-items:center;gap:8px;
   padding:calc(10px + env(safe-area-inset-top)) 12px 24px;background:linear-gradient(rgba(0,0,0,.65),transparent)}
 .mixcut-bar h1{flex:1;margin:0;font-size:18px}
-.mixcut-btn{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--mc-line);border-radius:12px;
+.mixcut-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:6px 14px;border:1px solid var(--mc-line);border-radius:12px;
   background:rgba(23,9,18,.8);color:var(--mc-txt);font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer}
-.mixcut-btn.primary{background:var(--mc-acc);border-color:var(--mc-acc)}
+.mixcut-btn.primary{background:var(--mc-acc)}
+.mixcut-btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.mixcut :is(a,button):focus-visible{outline:2px solid #fff;outline-offset:2px}
+.mixcut-tap:focus-visible{outline-offset:-4px}
 .mixcut-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* فوق الصفحة الرئيسية: نافذة بحجم الشاشة، والصفحة خلفها ثابتة في موضعها */
+.mixcut-view{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow-y:auto;overscroll-behavior:contain;background:#0b0409}
+.mixcut-view::backdrop{background:#0b0409}
+html:has(.mixcut-view[open]){overflow:hidden}
+@media(max-width:340px){.mixcut-bar{gap:6px;padding-inline:8px}.mixcut-bar .mixcut-btn{padding-inline:10px}}
 
 .mixcut-feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 .mixcut-feed::-webkit-scrollbar{display:none}
