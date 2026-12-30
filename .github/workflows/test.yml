@@ -1,0 +1,40 @@
+name: Tests
+
+# منفصل عن deploy.yml: لا ينشر، ولا يحتاج أسراراً، ومجموعة تزامنه لا تلغي النشر
+on:
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "tests-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      # دون إعدادات Supabase: يبني الوضع المحلي، ويكشف أخطاء البناء قبل الدمج
+      - name: Build
+        run: npm run build
