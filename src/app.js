@@ -355,7 +355,7 @@ document.addEventListener("click", (e) => {
   if (!nav) return;
   activeTab = nav.dataset.tab;
   renderFeed();
-  if (nav.matches("#homeBtn,#accountProfile,.author-link")) scrollTo({ top: 0 });
+  if (nav.matches("#homeBtn,#accountProfile,#accountSaved,.author-link")) scrollTo({ top: 0 });
 });
 
 document.getElementById("q").addEventListener("input", (e) => {

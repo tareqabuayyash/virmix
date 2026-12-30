@@ -152,7 +152,7 @@ it("قائمة الحساب تعيد استخدام المعالجات الحا�
   const html = read("index.html");
   const between = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
   const menu = between('id="accountMenu"', "</div>");
-  for (const hook of ['data-tab="حسابي"', "data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
+  for (const hook of ['data-tab="حسابي"', 'data-tab="محفوظ"', "data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
   const actions = between('class="identity-actions"', "</div>");
   expect(actions).toContain('id="openEditBtn"');
   expect(actions).not.toMatch(/data-later-open|data-tab|data-sign-out/);
