@@ -17,7 +17,7 @@
 .topbar .search input:focus{outline:0;box-shadow:0 0 0 3px rgba(255,255,255,.4)}
 .topbar .search:focus-within::before{background:var(--acc)}
 .topbar .btn.sm{min-height:44px;padding-inline:18px;border-radius:var(--radius-pill);font-size:13.5px}
-.topbar .profile-chip{min-height:44px;transition:background .15s}
+.topbar .profile-chip{justify-content:center;min-width:44px;min-height:44px;transition:background .15s}
 .topbar .chip-avatar{width:34px;height:34px}
 @media(min-width:921px){.topbar .profile-chip{max-width:320px}}
 

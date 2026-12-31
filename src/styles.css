@@ -23,6 +23,7 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 #loginBtn:hover{background:var(--tint)}
 .profile-chip{display:flex;align-items:center;gap:8px;max-width:180px;padding:3px;padding-inline-end:12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .profile-chip:hover,.profile-chip.active{background:rgba(255,255,255,.26)}
+#chipShort{display:none}
 .profile-chip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip-avatar{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;background:#fff;color:var(--brand)}
 .nav-icon[hidden],#chipInitial:empty{display:none}
@@ -199,7 +200,9 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 }
 @media(max-width:480px){
   .layout{padding:0 10px}
-  .profile-chip bdi{max-width:64px}
+  /* الهاتف: الاسم الأول كاملاً. النقاط لاسم من كلمة واحدة طويلة جداً فقط */
+  #chipLabel{display:none}
+  #chipShort{display:block;max-width:80px}
   /* مع زر الدخول لا يتسع الشريط للاسم أيضاً */
   #loginBtn:not([hidden])~.account .profile-chip bdi{display:none}
   #loginBtn:not([hidden])~.account .profile-chip{padding:3px}
@@ -213,7 +216,7 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
   .bottom-nav button{padding-inline:7px}
 }
 @media(max-width:359px){
-  #chipLabel{display:none}
+  #chipShort{display:none}
   .profile-chip{padding:3px}
 }
 
