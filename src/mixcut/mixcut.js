@@ -1,3 +1,4 @@
+import { createSoundPref, playWithSound } from "../lib/soundPref.js";
 import { paintLoadedAvatar } from "../onboarding.js";
 import { createApi } from "./api.js";
 import { createFeed, createLike, sharedId, shareUrl, windowState } from "./core.js";
@@ -40,19 +41,20 @@ export function showUnavailable(root) {
 /**
  * startId: يبدأ منه العرض، ودونه من ?v= في الرابط أو من أول مقطع. watch(video, id): لاحتساب المشاهدة.
  * authorOf(item): { name, avatarUrl, letter, linked }. onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها.
+ * sound: من createSoundPref، مشترك مع الصفحة.
  * likes: { bind(item, render) } حالة إعجاب مشتركة مع الصفحة. دونها حالة مستقلة لهذا العرض.
  * saves: { has(id), toggle(item) }، ودونها يختفي زر الحفظ.
  * onChange: نُشر مقطع أو أُخفي، فما يعرضه غير هذا العرض صار قديماً.
- * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, onChange?: () => void }} options
+ * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, sound?: { on: boolean, set: Function }, onChange?: () => void }} options
  */
-export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onProfile, comments = null, saves = null, likes = null, onChange = () => {} }) {
+export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onProfile, comments = null, saves = null, likes = null, sound = createSoundPref(localStorage), onChange = () => {} }) {
   if (!cdnHost) {
     showUnavailable(root);
     return () => {};
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const player = setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, onChange });
+  const player = setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, onChange });
   // البطاقة جزء من الصفحة: تحل محل المقاطع ما دامت مفتوحة، ثم تعود المقاطع إلى موضعها
   const publish = createPublishCard({
     root: $("publish"), api, toast, onPublished: player.showNew,
@@ -79,14 +81,13 @@ export function initMixCut({ client, root, cdnHost, startId = null, watch, autho
 
 // ---------- التصفح والتشغيل ----------
 
-function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, onChange }) {
+function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, onChange }) {
   const list = $("feed");
   let feed = createFeed(api.feed);
   const cards = [];
   let active = -1;
   /** التغذية التي يجري جلب صفحة منها الآن. */
   let loading = null;
-  let muted = true;
   // من يطلب تقليل الحركة يشغّل بنفسه
   let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -117,22 +118,33 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile
   }
 
   async function play(video) {
-    video.muted = muted;
-    try {
-      await video.play();
-    } catch (error) {
-      // المتصفح يمنع الصوت قبل تفاعل المستخدم: نعود إلى الكتم بدل التوقف
-      if (error.name !== "NotAllowedError" || muted) return;
-      setMuted(true);
-      video.play().catch(() => {});
-    }
+    await playWithSound(video, sound.on);
+    showSound();
   }
 
-  function setMuted(value) {
-    muted = value;
-    $("sound").setAttribute("aria-pressed", String(!muted));
+  /** الزر يعرض ما يُسمع فعلاً: التفضيل قد يكون "صوت" والمتصفح منعه. */
+  function showSound() {
     const video = cards[active]?.video;
-    if (video) video.muted = muted;
+    $("sound").setAttribute("aria-pressed", String(video && !video.paused ? !video.muted : sound.on));
+  }
+
+  function toggleSound() {
+    const video = cards[active]?.video;
+    sound.set($("sound").getAttribute("aria-pressed") !== "true");
+    if (video) {
+      // التشغيل من جديد داخل النقرة نفسها يسمح به المتصفح
+      if (sound.on && !video.paused) return void play(video);
+      video.muted = !sound.on;
+    }
+    showSound();
+  }
+
+  /** منع المتصفح الصوت قبل تفاعل المستخدم: أول نقرة في العرض تعيده، وزر الصوت له معالجه. */
+  function restoreSound(event) {
+    const video = cards[active]?.video;
+    if (!video || !sound.on || !video.muted || event.target.closest('[data-mixcut="sound"]')) return;
+    video.muted = false;
+    showSound();
   }
 
   function createCard(item, index) {
@@ -369,11 +381,12 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile
   };
   const onOnline = () => { if (!feed.done && active >= cards.length - 3) loadMore(); };
 
-  $("sound").addEventListener("click", () => setMuted(!muted));
+  $("sound").addEventListener("click", toggleSound);
+  root.addEventListener("click", restoreSound);
   $("reload").addEventListener("click", loadMore);
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("online", onOnline);
-  setMuted(true);
+  showSound();
   start();
 
   return {
@@ -384,6 +397,7 @@ function setupFeed({ $, api, cdnHost, toast, startId, watch, authorOf, onProfile
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       removeEventListener("online", onOnline);
+      root.removeEventListener("click", restoreSound);
       cards.forEach((card) => {
         card.setState("far");
         card.release();

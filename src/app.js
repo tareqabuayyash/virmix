@@ -1,6 +1,7 @@
 import { initAccountMenu } from "./accountMenu.js";
 import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
+import { createSoundPref } from "./lib/soundPref.js";
 import { sharedId } from "./mixcut/core.js";
 import { createMixcutView } from "./mixcutView.js";
 import { initComposer } from "./composer.js";
@@ -45,9 +46,11 @@ let gated = false;
 
 const mixcutConfig = readMixcutConfig(import.meta.env);
 const mixcutReady = Boolean(mixcutConfig);
+/** تفضيل صوت واحد لمعاينة الخلاصة وعرض MixCut. */
+const sound = createSoundPref(localStorage);
 const clips = createClips({
   cdnHost: mixcutConfig?.cdnHost, storage: localStorage, onChange: () => renderFeed(),
-  toast: (message) => toast(message), getName: () => loadProfile().name
+  toast: (message) => toast(message), getName: () => loadProfile().name, sound
 });
 
 const analytics = createAnalytics({
@@ -61,8 +64,11 @@ const analytics = createAnalytics({
 
 /** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
 const mixcutView = createMixcutView({
-  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, likes: clips.likes, authorOf: (item) => authorOfClip(item),
-  onClose: (changed) => { if (changed) clips.refresh(); },
+  cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, likes: clips.likes, sound, authorOf: (item) => authorOfClip(item),
+  onClose(changed) {
+    clips.preview.resume();
+    if (changed) clips.refresh();
+  },
   onProfile() {
     activeTab = "حسابي";
     renderFeed();
@@ -71,6 +77,8 @@ const mixcutView = createMixcutView({
 });
 function openMixcut(id) {
   for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
+  clips.preview.suspend();
+  sound.requestByOpening();
   mixcutView.open(id);
 }
 
