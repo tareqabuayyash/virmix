@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createCommunityFeed, extrasHtml, linkHtml, stateHtml } from "../src/communityFeed.js";
+import { createCommunityFeed, extrasHtml, imageLink, linkHtml, stateHtml } from "../src/communityFeed.js";
 import { createModeration } from "../src/lib/moderation.js";
 import { serverRef } from "../src/lib/postSafety.js";
 import { visibilityOf } from "../src/lib/posts.js";
@@ -127,6 +127,113 @@ it("القائمة لمنشور المجتمع إبلاغ وحظر على الخ
   expect(app).toContain('if (shown) return act === "report" ? reportPost(shown) : act === "block" ? blockAuthor(shown) : undefined;');
   expect(app).toContain("postPrefs.filter(moderation.filter(community.posts()))");
   expect(readFileSync("src/home.css", "utf8")).toMatch(/\.community-link\{[^}]*max-width:100%[^}]*overflow-wrap:anywhere/);
+});
+
+describe("الصورة الخارجية بطلب القارئ", () => {
+  const link = "https://img.test/a.jpg?x=1";
+
+  it("قبل الطلب: زر وتنبيه ورابط، ولا أي عنصر يحمّل الصورة", () => {
+    const html = extrasHtml({ link });
+    expect(html).not.toMatch(/<img|src=|background|<link|<source|srcset/);
+    expect(html).toMatch(/data-community="image" type="button" aria-expanded="false">إظهار الصورة</);
+    expect(html).toContain("يتصل جهازك");
+    expect(html).toContain("فتح رابط خارجي");
+  });
+
+  it("بعد الطلب: الصورة دون إرسال عنوان الصفحة، والرابط باقٍ، وزر للإخفاء", () => {
+    const html = extrasHtml({ link }, { imageState: "shown" });
+    expect(html.match(/<img /g)).toHaveLength(1);
+    expect(html).toMatch(/src="https:\/\/img\.test\/a\.jpg\?x=1"[^>]*referrerpolicy="no-referrer"/);
+    expect(html).toMatch(/aria-expanded="true">إخفاء الصورة</);
+    expect(html).toContain("فتح رابط خارجي");
+  });
+
+  it("ما ليس رابط صورة https صريحاً يبقى رابطاً، حتى لو طُلب إظهاره", () => {
+    for (const each of ["http://a.test/x.jpg", "https://a.test/x.svg", "https://a.test/page", "https://u:p@a.test/x.jpg", "https://youtu.be/abc", "javascript:x.jpg", "data:image/png;base64,AA", "x", null]) {
+      expect(imageLink(each)).toBeNull();
+      expect(extrasHtml({ link: each }, { imageState: "shown" })).not.toContain("<img");
+    }
+    expect(extrasHtml({ link: 'https://a.test/"onload="x.png' }, { imageState: "shown" })).not.toContain('"onload="x');
+  });
+
+  it("صورة لم تُحمَّل: رسالة دون إعادة طلب مع كل رسم، وضغطة جديدة تعيد المحاولة", async () => {
+    const [post] = [toPublicPost(row(1, { media_url: link }))];
+    const feed = createCommunityFeed({ onChange() {} });
+    feed.setSource({ page: async () => ({ posts: [post], next: null }) });
+    await feed.refresh();
+    feed.imageFailed(post.id);
+    expect(feed.image(post.id)).toBeNull();
+    feed.toggleImage(post.id);
+    feed.imageFailed(post.id);
+    const html = extrasHtml(post, { imageState: feed.image(post.id).state });
+    expect(html).toContain("remote failed");
+    expect(html).not.toContain("<img");
+    feed.toggleImage(post.id);
+    feed.toggleImage(post.id);
+    expect(feed.image(post.id).state).toBe("shown");
+  });
+
+  it("الصورة المرفوعة: زر دون تنبيه خارجي، وتُجلب بعد الضغط فقط، وتُحرَّر عند الإخفاء والحظر", async () => {
+    expect(extrasHtml({ hasImage: true })).toMatch(/إظهار الصورة</);
+    expect(extrasHtml({ hasImage: true })).not.toMatch(/<img|يتصل جهازك/);
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: vi.fn(() => "blob:x"), revokeObjectURL: vi.fn() }));
+    const post = toPublicPost(row(1, { has_image: true, client_id: "p-1700000000001" }));
+    expect(post.imagePath).toBe(`${B}/p-1700000000001.jpg`);
+    const image = vi.fn(async () => "blob");
+    const feed = createCommunityFeed({ onChange() {} });
+    feed.setSource({ page: async () => ({ posts: [post], next: null }), image });
+    await feed.refresh();
+    expect(image).not.toHaveBeenCalled();
+    const loading = feed.toggleImage(post.id);
+    expect(feed.image(post.id)).toEqual({ state: "loading" });
+    await loading;
+    expect(feed.image(post.id)).toEqual({ state: "shown", url: "blob:x" });
+    expect(extrasHtml(post, { imageState: "shown", imageUrl: "blob:x" })).toMatch(/<img src="blob:x" alt="صورة المنشور"/);
+    feed.toggleImage(post.id);
+    expect([feed.image(post.id), URL.revokeObjectURL.mock.calls.length]).toEqual([null, 1]);
+    // حُظر صاحبها أثناء التحميل
+    const late = feed.toggleImage(post.id);
+    feed.drop(() => true);
+    await late;
+    expect([feed.image(post.id), URL.createObjectURL.mock.calls.length]).toEqual([null, 1]);
+    vi.unstubAllGlobals();
+  });
+
+  it("رفض الخادم للصورة المرفوعة رسالة، والطلب بمسارها نفسه", async () => {
+    const download = vi.fn(async () => ({ error: { message: "Object not found" } }));
+    const source = createPublicPosts({ storage: { from: (bucket) => ({ download: (path) => download(bucket, path) }) } }, A);
+    await expect(source.image({ imagePath: "a/b.jpg" })).rejects.toMatchObject({ code: "failed" });
+    expect(download).toHaveBeenCalledWith("post-images", "a/b.jpg");
+    const post = toPublicPost(row(1, { has_image: true }));
+    const feed = createCommunityFeed({ onChange() {} });
+    feed.setSource({ page: async () => ({ posts: [post], next: null }), image: source.image });
+    await feed.refresh();
+    await feed.toggleImage(post.id);
+    expect(feed.image(post.id)).toEqual({ state: "failed" });
+  });
+
+  it("لكل منشور وحده، ولا يبقى لمحظور أو بعد الخروج أو لمنشور مجهول", async () => {
+    const [one, two] = [1, 2].map(n => toPublicPost(row(n, { media_url: link, author_id: n === 1 ? B : C })));
+    const onChange = vi.fn();
+    const feed = createCommunityFeed({ onChange });
+    const source = { page: async () => ({ posts: [one, two], next: null }) };
+    feed.setSource(source);
+    await feed.refresh();
+    expect([one, two].map(({ id }) => feed.image(id))).toEqual([null, null]);
+    feed.toggleImage(one.id);
+    expect([one, two].map(({ id }) => feed.image(id)?.state)).toEqual(["shown", undefined]);
+    feed.toggleImage(one.id);
+    expect(feed.image(one.id)).toBeNull();
+    feed.drop(ref => ref.authorId === B);
+    onChange.mockClear();
+    feed.toggleImage(one.id);
+    feed.toggleImage("s-غريب");
+    expect([feed.image(one.id), feed.image("s-غريب"), onChange.mock.calls.length]).toEqual([null, null, 0]);
+    feed.toggleImage(two.id);
+    feed.setSource(null);
+    feed.toggleImage(two.id);
+    expect(feed.image(two.id)).toBeNull();
+  });
 });
 
 describe("الطلب نفسه على Postgres", () => {

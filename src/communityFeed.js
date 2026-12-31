@@ -23,12 +23,40 @@ export function linkHtml(link) {
   } catch { return ""; }
 }
 
-/** ما بعد نص المنشور. الصور في مجلد خاص، والإعجاب والتعليق على منشورات الآخرين لا مكان لهما على الخادم بعد. */
-export function extrasHtml({ link, hasImage, clip, sharesPost }) {
+/** رابط صورة صريح عبر https، أو null. SVG مستبعد، وما لا يُعرف نوعه يبقى رابطاً. */
+export function imageLink(link) {
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" && !url.username && /\.(jpe?g|png|webp|gif|avif)$/i.test(url.pathname) ? url : null;
+  } catch { return null; }
+}
+
+/**
+ * الصورة بطلب القارئ لكل منشور وحده. قبل الضغط لا يوجد أي عنصر يحمل رابطها.
+ * host: موقع خارجي، أو null لصورة مرفوعة إلى VirMix. src: ما يُعرض عند الظهور.
+ */
+function imageHtml({ src, host }, state) {
+  const shown = Boolean(state);
+  const box = {
+    loading: '<div class="media-box remote" role="status" aria-label="جارٍ تحميل الصورة"></div>',
+    failed: '<div class="media-box remote failed"></div>',
+    shown: src && `<div class="media-box remote"><img src="${esc(src)}" alt="${host ? `صورة من ${esc(host)}` : "صورة المنشور"}" referrerpolicy="no-referrer" onload="this.parentElement.classList.add('loaded')" /></div>`
+  }[state] ?? "";
+  return `<div class="community-image">
+      <button class="btn sm ghost" data-community="image" type="button" aria-expanded="${shown}">${shown ? "إخفاء الصورة" : "إظهار الصورة"}</button>
+      ${!shown && host ? `<p class="muted">من موقع خارجي. عند إظهارها يتصل جهازك بـ <bdi dir="ltr">${esc(host)}</bdi>، فيعرف عنوانه.</p>` : ""}
+      ${box}
+    </div>`;
+}
+
+/** ما بعد نص المنشور. الإعجاب والتعليق على منشورات الآخرين لا مكان لهما على الخادم بعد. */
+export function extrasHtml({ link, hasImage, clip, sharesPost }, { imageState = null, imageUrl = null } = {}) {
+  const image = imageLink(link);
   const parts = [
     clip && `<button class="btn sm ghost" data-act="source" data-source="${esc(clip)}" type="button">فتح المقطع المشارَك في MixCut</button>`,
     sharesPost && '<p class="muted">يشارك منشوراً لا يُعرض هنا.</p>',
-    hasImage && '<p class="muted">فيه صورة لا تظهر للآخرين بعد.</p>',
+    hasImage && imageHtml({ src: imageUrl, host: null }, imageState),
+    !hasImage && image && imageHtml({ src: image.href, host: image.hostname }, imageState),
     link && linkHtml(link)
   ].filter(Boolean).join("");
   return `<div class="community-extras">${parts}</div>`;
@@ -43,6 +71,27 @@ export function createCommunityFeed({ onChange }) {
   let status = "signedOut";
   // رد سبق تبديل الحساب أو طلباً أحدث يُهمل
   let turn = 0;
+  /** منشورات طلب القارئ إظهار صورتها: { state, url }، وstate: loading أو shown أو failed. في الذاكرة فقط، ولهذه الجلسة وحدها. */
+  const revealed = new Map();
+
+  function conceal(id) {
+    const { url } = revealed.get(id) ?? {};
+    if (url) URL.revokeObjectURL(url);
+    return revealed.delete(id);
+  }
+
+  /** الصورة المرفوعة تُجلب بجلسة القارئ، والخادم يقرر (20270111). */
+  async function fetchImage(post) {
+    const from = source;
+    const mark = { state: "loading" };
+    revealed.set(post.id, mark);
+    onChange();
+    const blob = await from.image(post).catch(() => null);
+    // أُخفيت أو حُظر صاحبها أو خرج المستخدم أثناء التحميل
+    if (revealed.get(post.id) !== mark) return;
+    revealed.set(post.id, blob ? { state: "shown", url: URL.createObjectURL(blob) } : { state: "failed" });
+    onChange();
+  }
 
   async function load(after) {
     if (!source) return;
@@ -73,6 +122,7 @@ export function createCommunityFeed({ onChange }) {
     find: (id) => posts.find(post => post.id === id),
     /** next = null: زائر. waiting: جلسة محفوظة لم يكتمل تحميلها. */
     setSource(value, { waiting = false } = {}) {
+      [...revealed.keys()].forEach(conceal);
       turn++;
       source = value;
       posts = [];
@@ -82,6 +132,27 @@ export function createCommunityFeed({ onChange }) {
     /** عند فتح التبويب، فيختفي ما أُزيل أو حُظر صاحبه منذ آخر فتح. */
     refresh: () => load(null),
     more: () => (next ? load(next) : undefined),
-    drop(matches) { posts = posts.filter(post => !matches(serverRef(post))); }
+    /** { state, url } أو null. */
+    image: (id) => revealed.get(id) ?? null,
+    /** محاولة واحدة لكل ضغطة: إعادة رسم القائمة لا تعيد الاتصال بموقع لم يستجب. */
+    imageFailed(id) {
+      if (revealed.get(id)?.state !== "shown") return;
+      conceal(id);
+      revealed.set(id, { state: "failed" });
+      onChange();
+    },
+    toggleImage(id) {
+      const post = posts.find(each => each.id === id);
+      if (!post) return undefined;
+      if (!conceal(id)) {
+        if (post.hasImage) return fetchImage(post);
+        revealed.set(id, { state: "shown" });
+      }
+      return onChange();
+    },
+    drop(matches) {
+      posts = posts.filter(post => !matches(serverRef(post)));
+      for (const id of [...revealed.keys()]) if (!posts.some(post => post.id === id)) conceal(id);
+    }
   };
 }
