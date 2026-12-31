@@ -185,7 +185,7 @@ it("المزامنة تطلب منشورات صاحب الحساب وحده: RLS
 it("الخصوصية والشروط تصفان الخيارين كما يعملان، وما لم يكتمل", () => {
   for (const page of ["privacy", "terms"]) {
     const text = readFileSync(`public/${page}.html`, "utf8");
-    for (const part of ['"أنا فقط"', '"الجميع"', "قيد الاستكمال"]) expect(text).toContain(part);
+    for (const part of ['"أنا فقط"', '"الجميع"', '"المجتمع"', "يدوياً"]) expect(text).toContain(part);
     expect(text).not.toMatch(/لا يراها (غيرك بعد|مستخدم آخر\. يُحذف)/);
   }
 });
