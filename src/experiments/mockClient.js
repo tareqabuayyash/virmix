@@ -22,7 +22,8 @@ export function createMockClient() {
   const answers = {
     mixcut_feed: ({ p_before_id: before }) => (before ? [] : clips.filter(clip => !hidden.has(clip.id))),
     mixcut_get: ({ p_id: wanted }) => clips.filter(clip => clip.id === wanted),
-    mixcut_mine: () => [],
+    mixcut_mine: () => [{ id: OWN_CLIP, status: "ready", caption: "", likes_count: 0, created_at: "2027-01-01T00:00:00Z" }],
+    mixcut_record_view: () => false,
     mixcut_set_like({ p_mixcut_id: wanted, p_liked: liked }) {
       const clip = clips.find(each => each.id === wanted);
       Object.assign(clip, { liked_by_me: liked, likes_count: liked ? 1 : 0 });
@@ -39,6 +40,12 @@ export function createMockClient() {
     rpc: (name, args = {}) => ({
       abortSignal: async () => (answers[name] ? { data: answers[name](args), error: null, status: 200 } : { data: null, error: { message: "lab_only" }, status: 400 })
     }),
+    // mixcut_cards: قراءة المحفوظ. لا تُستخدم هنا إلا إن حُفظ مقطع
+    from: () => {
+      const query = { select: () => query, in: (_column, ids) => { query.ids = ids; return query; }, order: () => query };
+      query.abortSignal = async () => ({ data: clips.filter(clip => query.ids.includes(clip.id)), error: null });
+      return query;
+    },
     // النشر والرفع ممنوعان في المختبر
     functions: {
       invoke: async () => ({ data: null, error: { message: "lab", context: new Response(JSON.stringify({ error: "not_configured" }), { status: 503 }) } })

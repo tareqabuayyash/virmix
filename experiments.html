@@ -37,15 +37,30 @@
     </section>
 
     <section class="lab-card" aria-labelledby="lab-mixcut-title">
-      <h2 id="lab-mixcut-title">MixCut على عرض الهاتف</h2>
-      <p class="lab-note">المشغّل الحقيقي بمقاطع تُرسم داخل المتصفح. المقطع الرابع يفشل أول مرة لتجربة "إعادة المحاولة".</p>
+      <h2 id="lab-mixcut-title">الجولة 1: الخلاصة وMixCut على الهاتف</h2>
+      <p class="lab-note">الخلاصة وصندوق النشر وMixCut بوحدات الموقع نفسها، بمقاطع تُرسم داخل المتصفح. المقطع الرابع هو مقطع الأعطال.</p>
+      <div class="lab-row" role="group" aria-label="النسخة">
+        <button type="button" data-set="variant" value="now" aria-pressed="true">الموقع الآن</button>
+        <button type="button" data-set="variant" value="calm" aria-pressed="false">محافظة</button>
+        <button type="button" data-set="variant" value="bold" aria-pressed="false">جريئة</button>
+      </div>
+      <p class="lab-note" data-lab="about" aria-live="polite"></p>
       <div class="lab-row" role="group" aria-label="العرض">
-        <button type="button" data-width="300" aria-pressed="false">300</button>
-        <button type="button" data-width="375" aria-pressed="true">375</button>
-        <button type="button" data-width="430" aria-pressed="false">430</button>
+        <button type="button" data-width="300" data-height="640" aria-pressed="false">300</button>
+        <button type="button" data-width="375" data-height="812" aria-pressed="true">375</button>
+        <button type="button" data-width="430" data-height="932" aria-pressed="false">430</button>
         <button type="button" data-lab="reload">إعادة التحميل</button>
       </div>
-      <div class="lab-stage" tabindex="0" role="region" aria-label="إطار الهاتف"><iframe data-lab="phone" title="MixCut بعرض الهاتف" src="./experiments-mixcut.html" width="375" height="720" allow="autoplay; clipboard-write; web-share"></iframe></div>
+      <div class="lab-row" role="group" aria-label="سياسة الصوت في المتصفح">
+        <button type="button" data-set="policy" value="off" aria-pressed="true">الصوت مسموح</button>
+        <button type="button" data-set="policy" value="first" aria-pressed="false">ممنوع قبل لمسة</button>
+        <button type="button" data-set="policy" value="strict" aria-pressed="false">سفاري الصارم</button>
+      </div>
+      <div class="lab-row" role="group" aria-label="عطل المقطع الرابع">
+        <button type="button" data-set="fail" value="once" aria-pressed="true">يفشل مرة</button>
+        <button type="button" data-set="fail" value="always" aria-pressed="false">يفشل دائماً</button>
+      </div>
+      <div class="lab-stage" tabindex="0" role="region" aria-label="إطار الهاتف"><iframe data-lab="phone" title="شاشة هاتف تجريبية" src="./experiments-mixcut.html" width="375" height="812" allow="autoplay; clipboard-write; web-share"></iframe></div>
     </section>
 
     <section class="lab-card" aria-labelledby="lab-cards-title">

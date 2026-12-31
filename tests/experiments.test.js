@@ -60,3 +60,21 @@ it("المعاينة في إطار بلا تنفيذ أو شبكة", () => {
   expect(doc).toContain("default-src 'none'");
   expect(doc).not.toContain("</style><script>");
 });
+
+it("النسختان طبقة منفصلة: أصنافهما ببادئة خاصة، ولا أثر لهما في نسخة الموقع", () => {
+  const css = read("src/experiments/variants.css").replace(/\/\*[^]*?\*\//g, "");
+  const classes = new Set([...css.matchAll(/\.([a-z][\w-]*)/g)].map(([, name]) => name));
+  for (const name of classes) expect(name).toMatch(/^(lab|vx|mixcut)-/);
+  // كل قاعدة على صنف من الموقع مقيّدة بنسخة، فاختيار "الموقع الآن" يعرضه كما هو
+  for (const [, selector] of css.matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) {
+    if (/\.mixcut-/.test(selector)) expect(selector).toMatch(/data-variant="(calm|bold)"|\.vx-retrying/);
+  }
+  expect(css).toMatch(/prefers-reduced-motion:reduce/);
+  expect(read("src/experiments/variants.js")).toMatch(/if \(name === "now"\) return;/);
+});
+
+it("إطار الهاتف يشغّل وحدات الموقع نفسها، وكود الموقع لا يعرف المختبر", () => {
+  const frame = read("src/experiments/mixcutFrame.js");
+  for (const module of ["../clips.js", "../composer.js", "../mixcutView.js", "../lib/soundPref.js"]) expect(frame).toContain(`from "${module}"`);
+  for (const file of ["src/app.js", "src/clips.js", "src/composer.js", "src/mixcutView.js", "src/feedPreview.js", "src/mixcut/mixcut.js"]) expect(read(file)).not.toContain("experiments");
+});

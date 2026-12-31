@@ -40,12 +40,30 @@ showPref();
 
 // ---------- إطار الهاتف ----------
 
+const ABOUT = {
+  now: "كما في الموقع: الفيديو يملأ الشاشة وتُقص جوانبه على الهواتف الطويلة.",
+  calm: "الفيديو كامل دون قص، والوصف في المساحة تحته. اللمسة التي تعيد الصوت لا توقف الفيديو، والعطل العابر يُعاد تلقائياً مرة واحدة.",
+  bold: "الفيديو كامل فوق خلفية مموّهة من صورته، ولمستان للإعجاب، وصوت يدخل بالتدريج، وأزرار تهدأ بعد 3 ثوانٍ."
+};
+const setup = { variant: "now", policy: "off", fail: "once" };
+/** replace: تغيير الخيارات لا يضيف خطوات إلى سجل الرجوع. */
+const loadPhone = () => $("phone").contentWindow.location.replace(`./experiments-mixcut.html?${new URLSearchParams(setup)}`);
+const press = (group, chosen) => group.forEach(each => each.setAttribute("aria-pressed", String(each === chosen)));
+
+document.querySelectorAll("[data-set]").forEach(button => button.addEventListener("click", () => {
+  setup[button.dataset.set] = button.value;
+  press(document.querySelectorAll(`[data-set="${button.dataset.set}"]`), button);
+  $("about").textContent = ABOUT[setup.variant];
+  loadPhone();
+}));
 const widths = document.querySelectorAll("[data-width]");
 widths.forEach(button => button.addEventListener("click", () => {
   $("phone").width = button.dataset.width;
-  widths.forEach(each => each.setAttribute("aria-pressed", String(each === button)));
+  $("phone").height = button.dataset.height;
+  press(widths, button);
 }));
-$("reload").addEventListener("click", () => $("phone").contentWindow.location.reload());
+$("reload").addEventListener("click", loadPhone);
+$("about").textContent = ABOUT.now;
 
 // ---------- البطاقات ----------
 

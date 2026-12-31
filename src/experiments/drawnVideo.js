@@ -20,11 +20,15 @@ function paint(canvas, ref, seconds) {
 }
 const makeCanvas = () => Object.assign(document.createElement("canvas"), { width: 360, height: 640 });
 
-export function installDrawnVideo() {
+/**
+ * fail: "once" أو "always" لمقطع الأعطال.
+ * policy: "off"، أو "first" (الصوت ممنوع قبل أول لمسة)، أو "strict" (كل تشغيل بالصوت يحتاج لمسة قريبة، كما قد يفعل سفاري).
+ */
+export function installDrawnVideo({ fail = "once", policy = "off" } = {}) {
   const media = HTMLMediaElement.prototype;
   const src = Object.getOwnPropertyDescriptor(media, "src");
   const poster = Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, "poster");
-  const { load } = media;
+  const { load, play } = media;
   const running = new Map();
   let failOnce = true;
   let audio = null;
@@ -49,7 +53,7 @@ export function installDrawnVideo() {
     set(url) {
       const ref = refOf(url);
       if (!ref) return void src.set.call(this, url);
-      if (ref === BROKEN_REF && failOnce) {
+      if (ref === BROKEN_REF && (fail === "always" || failOnce)) {
         failOnce = false;
         return void src.set.call(this, "data:video/mp4,lab");
       }
@@ -74,6 +78,27 @@ export function installDrawnVideo() {
       poster.set.call(this, canvas.toDataURL("image/jpeg", 0.7));
     }
   });
+  // صور البطاقات تُكتب عبر innerHTML: تُستبدل قبل أن يطلبها المتصفح، فلا يخرج طلب إلى الشبكة
+  const markup = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  Object.defineProperty(Element.prototype, "innerHTML", {
+    ...markup,
+    set(html) {
+      markup.set.call(this, String(html).replace(/https:\/\/lab\.invalid\/([0-9a-f]{32})\/thumbnails[^"]*/g, (_all, ref) => {
+        const canvas = makeCanvas();
+        paint(canvas, ref, 0);
+        return canvas.toDataURL("image/jpeg", 0.7);
+      }));
+    }
+  });
+
+  let touched = -Infinity;
+  for (const type of ["pointerup", "keydown"]) addEventListener(type, () => { touched = performance.now(); }, true);
+  media.play = function () {
+    const allowed = policy === "off" || (policy === "first" ? touched > 0 : performance.now() - touched < 1000);
+    if (!this.muted && !allowed) return Promise.reject(new DOMException("lab: sound blocked", "NotAllowedError"));
+    return play.call(this);
+  };
+
   // المشغّل يستدعي load بعد إفراغ المصدر: هنا يتوقف الرسم والنغمة
   media.load = function () {
     running.get(this)?.();

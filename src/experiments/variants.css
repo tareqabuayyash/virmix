@@ -1,0 +1,33 @@
+/* إطار الهاتف في المختبر، ثم النسختان. كل الأصناف تبدأ بـ lab- أو vx- */
+.lab-ribbon{margin:0;padding:6px 12px;background:#fdf6e7;color:#5c4400;font-size:12.5px;font-weight:700;text-align:center}
+#feedView{padding:12px}
+.lab-open{display:block;width:100%;min-height:44px;margin-bottom:14px}
+
+/* ===== محافظة: الفيديو كاملاً من الأعلى، والوصف في المساحة تحته حين توجد ===== */
+[data-variant="calm"] .mixcut-frame video{object-fit:contain;object-position:top}
+[data-variant="calm"] .mixcut-card{background:linear-gradient(#0b0409 60%,#1c0a13)}
+
+/* ===== جريئة: الفيديو كاملاً في الوسط، وحوله صورته مموّهة بدل السواد ===== */
+[data-variant="bold"] .mixcut-frame video{position:relative;object-fit:contain}
+[data-variant="bold"] .mixcut-card::before{content:"";position:absolute;inset:-40px;background:var(--vx-poster) center/cover;filter:blur(28px) brightness(.55)}
+[data-variant="bold"] .mixcut-frame{position:relative}
+[data-variant="bold"] :is(.mixcut-actions,.mixcut-info,.mixcut-bar){transition:opacity .5s}
+[data-variant="bold"] .vx-idle :is(.mixcut-actions,.mixcut-info){opacity:.45}
+[data-variant="bold"] [data-part="like"][aria-pressed="true"] svg{animation:vx-pop .35s ease-out}
+.vx-heart{position:absolute;z-index:2;margin:-60px 0 0 -44px;color:#e05a80;font-size:96px;line-height:1;pointer-events:none;animation:vx-burst .8s ease-out forwards}
+@keyframes vx-pop{40%{transform:scale(1.35)}}
+@keyframes vx-burst{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.1);opacity:1}100%{transform:translateY(-60px) scale(1);opacity:0}}
+
+/* ===== المشترك ===== */
+.vx-hint{position:absolute;z-index:4;inset-block-start:calc(66px + env(safe-area-inset-top));inset-inline:0;width:fit-content;margin:0 auto;padding:7px 16px;border-radius:20px;background:rgba(18,14,17,.72);color:#fff;font-size:13.5px;font-weight:600;pointer-events:none}
+.vx-hint:empty{display:none}
+/* رسالة الفشل في الوسط، والأزرار الجانبية والوصف يبقيان فوقها ويعملان */
+:is([data-variant="calm"],[data-variant="bold"]) .mixcut-error{align-content:center;gap:10px;padding-inline:76px;text-align:center}
+:is([data-variant="calm"],[data-variant="bold"]) .mixcut-error p{margin:0;font-weight:700}
+:is([data-variant="calm"],[data-variant="bold"]) .mixcut-error .mixcut-btn{min-width:150px}
+/* علامة التشغيل لا تظهر خلف أزرار الخطأ */
+:is([data-variant="calm"],[data-variant="bold"]) .mixcut-card:has([data-part="error"]:not([hidden])) .mixcut-tap::after{display:none}
+.vx-retrying .mixcut-error>*{visibility:hidden}
+.vx-retrying .mixcut-error::after{content:"";grid-area:1/1;width:34px;height:34px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:vx-spin .8s linear infinite}
+@keyframes vx-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){[data-variant] *,[data-variant] *::after{animation:none!important;transition:none!important}}
