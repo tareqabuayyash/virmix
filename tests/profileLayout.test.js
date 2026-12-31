@@ -47,6 +47,8 @@ describe("بطاقة الملف", () => {
     expect([...tabs.matchAll(/data-profile-tab="([^"]+)"/g)].map(([, tab]) => tab)).toEqual(PROFILE_TABS);
     expect(tabs).toContain('data-tab="رسائل"');
     expect(tabs.match(/aria-pressed="true"/g)).toHaveLength(1);
+    // المؤشر للتبويب النشط وحده
+    expect(read("src/profileCard.css").match(/\.profile-tabs[^{]*::(?:before|after)\{/g)).toEqual(['.profile-tabs button[aria-pressed="true"]::after{']);
   });
   it("ملفك لا يعرض المتابعة أو الصداقة أو الرسالة", () => {
     expect(card).not.toMatch(/متابعة<|إضافة صداقة|إرسال رسالة/);

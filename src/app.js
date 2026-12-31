@@ -397,7 +397,7 @@ document.addEventListener("click", (e) => {
   // الشعار يعود إلى الرئيسية كاملة، لا إلى نتائج بحث سابق
   if (nav.id === "homeBtn") document.getElementById("q").value = queryText = "";
   renderFeed();
-  if (nav.matches("#homeBtn,#profileBtn,#profileSavedBtn,.author-link")) scrollTo({ top: 0 });
+  if (nav.matches("#homeBtn,#profileBtn,.author-link")) scrollTo({ top: 0 });
   if (activeTab === ANALYTICS_TAB) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     document.getElementById("analyticsPanel").scrollIntoView({ behavior, block: "start" });

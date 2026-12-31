@@ -22,8 +22,8 @@
 @media(min-width:921px){.topbar .profile-chip{max-width:320px}}
 
 /* ---------- القائمة الجانبية ---------- */
-.side-left{position:sticky;top:80px;padding:var(--s2)}
-.side-left .nav-list{gap:2px}
+.side-left{position:sticky;top:80px;padding:var(--s3)}
+.side-left .nav-list{gap:var(--s1)}
 /* حجم واحد للأيقونات والخط. الوزن لا يتغير مع التنشيط، فلا تتحرك الأسماء */
 .side-left .nav-btn{min-height:44px;padding:8px 12px;gap:12px;border-radius:10px;font-size:14.5px;font-weight:600;transition:background .15s,color .15s}
 .side-left .nav-icon{width:22px;height:22px;flex:none}
