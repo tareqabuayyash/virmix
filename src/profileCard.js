@@ -7,7 +7,7 @@ import { esc } from "./lib/text.js";
 
 const TEXT = {
   ar: {
-    follow: "متابعة", following: "متابَع", add: "إضافة صديق", pending: "قيد الانتظار", accept: "قبول الصداقة", friends: "أصدقاء", message: "إرسال رسالة",
+    follow: "متابعة", following: "متابَع", add: "إضافة صداقة", pending: "قيد الانتظار", accept: "قبول الصداقة", friends: "أصدقاء", message: "إرسال رسالة",
     close: "إغلاق", decline: "رفض الطلب", report: "إبلاغ عن الحساب", incoming: "أرسل إليك طلب صداقة",
     unfriend: (name) => `إزالة ${name} من الأصدقاء؟`,
     unavailable: "المتابعة والصداقة غير متاحتين بعد",
@@ -77,7 +77,7 @@ export function planAction(action, state, graph, id) {
 
 /**
  * يرسم البطاقة داخل root.
- * person: { id, name, bio?, avatarUrl?, stats? }. stats: { followers, following, posts }، والغائب منها يظهر "—".
+ * person: { id, name, bio?, avatarUrl?, stats? }. stats: { posts, friends, followers }، والغائب منها يظهر "—".
  * viewerId: صاحب الجلسة. على ملفه نفسه لا تظهر المتابعة أو الرسالة أو الإبلاغ.
  * graph: خدمة socialGraph.js. دونها (الوضع المحلي) تبقى المتابعة والصداقة معطّلتين.
  */
@@ -97,11 +97,10 @@ export async function renderProfileCard(root, { person, viewerId = null, graph =
         <div class="avatar" aria-hidden="true"></div>
         <h2 id="personName"><bdi>${esc(person.name)}</bdi></h2>
         ${person.bio ? `<p class="person-bio" dir="auto">${esc(person.bio)}</p>` : ""}
-        <div class="brand-rule" aria-hidden="true">VirMix</div>
-        <dl class="identity-stats">${statsHtml(person.stats ?? {}, { lang })}</dl>
         <div class="person-actions"${isOwn ? " hidden" : ""}></div>
         <p class="person-note muted" role="status"></p>
         <button class="link-btn person-decline" data-card="decline" type="button" hidden>${t.decline}</button>
+        <dl class="identity-stats">${statsHtml(person.stats ?? {}, { lang })}</dl>
         ${isOwn ? "" : `<button class="link-btn person-report" data-card="report" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg>${t.report}</button>`}
       </div>
     </article>`;

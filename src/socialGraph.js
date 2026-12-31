@@ -86,8 +86,10 @@ export function createSocialGraph({ client, userId }) {
   /** أعداد صاحب الحساب نفسه. RLS لا تسمح بقراءة متابعات غيره. */
   async function getFollowCounts() {
     const count = (column) => run(client.from("follows").select("*", { count: "exact", head: true }).eq(column, userId));
-    const [followers, following] = await Promise.all([count("following_id"), count("follower_id")]);
-    return { followers: followers ?? 0, following: following ?? 0 };
+    const friendships = client.from("friendships").select("*", { count: "exact", head: true })
+      .eq("status", "accepted").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
+    const [followers, following, friends] = await Promise.all([count("following_id"), count("follower_id"), run(friendships)]);
+    return { followers: followers ?? 0, following: following ?? 0, friends: friends ?? 0 };
   }
 
   return { getFollowCounts, getRelationshipState, toggleFollow, sendFriendRequest, acceptFriendRequest, cancelOrRemoveFriend };
