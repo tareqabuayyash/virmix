@@ -47,7 +47,8 @@ it("امتلاء المساحة يصل إلى اللوحة، فلا تُغلق �
   const full = { getItem: () => "[]", setItem: vi.fn(() => { throw new Error("quota"); }) };
   expect(() => createPostStore(full, () => []).save([])).toThrow("quota");
   const sheet = read("src/repostSheet.js");
-  expect(sheet.indexOf("current.onPublish(")).toBeLessThan(sheet.indexOf("dialog.close();"));
+  // الفشل يُظهر الخطأ ويعيد قبل أي إغلاق أو رسالة نجاح
+  expect(sheet).toMatch(/await job\.onPublish\([^]*?catch \{[^}]*setState\("error"\);[^}]*return;\n  \}[^]*?setState\("done"\)/);
 });
 
 it("إشارة المصدر: صاحب المقطع لا يُذكر إلا لمقطع المستخدم نفسه", () => {
@@ -68,4 +69,16 @@ it("لا نافذة مشاركة للنظام في أي ملف، وكل أزرا
   for (const text of ["نشر في ملفي", "نسخ الرابط", 'aria-label="إغلاق"', 'aria-label="خيارات أخرى"']) expect(sheet).toContain(text);
   expect(read("src/repost.css")).toMatch(/\.repost-publish\{[^}]*background:var\(--r-brand\)/);
   for (const page of ["index.html", "mixcut.html"]) expect(read(page)).toContain("./src/repost.css");
+});
+
+it("اللوحة: معاينة 9:16 من صورة العنصر، وحالات داخلها، وزر النشر ظاهر دائماً", () => {
+  const css = read("src/repost.css");
+  const sheet = read("src/repostSheet.js");
+  expect(css).toMatch(/\.repost-thumb\.clip\{aspect-ratio:9\/16/);
+  expect(css).toMatch(/\.repost-sheet\{[^}]*safe-area-inset-bottom[^}]*background:#fff/);
+  expect(css).toMatch(/\.repost-foot\{position:sticky;bottom:0/);
+  expect(css).toMatch(/\.repost-sheet textarea\{[^}]*font-size:16px/);
+  for (const text of ["جارٍ النشر…", "نُشر في ملفك", "إعادة المحاولة", 'role="alert"', 'role="status"']) expect(sheet).toContain(text);
+  // المعاينة صورة فقط: لا مشغّل ثانٍ ولا مصدر بث هنا
+  expect(sheet).not.toMatch(/<video|createElement\("video"\)|\.m3u8|attach\(/);
 });
