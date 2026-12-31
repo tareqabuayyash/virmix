@@ -610,7 +610,7 @@ const NO_FOLLOWS = { followers: 0, following: 0, friends: 0 };
 let followCounts = NO_FOLLOWS;
 
 const showcase = createShowcase(document.getElementById("showcase"), {
-  open: (id) => openMixcut(id), poster: (clip) => clips.poster(clip), viewsText
+  open: (id) => openMixcut(id), retry: clips.retryMine, poster: (clip) => clips.poster(clip), viewsText
 });
 
 function renderProfilePage() {
@@ -638,7 +638,7 @@ function renderProfilePage() {
     posts, clips: clips.mine(), savedPosts: visiblePosts.filter(({ saved: kept }) => kept), savedClips: clips.saved()
   });
   // مع "الكل" وحده: تبويب MixCut يعرض المقاطع كلها أصلاً
-  showcase.render(profileTab === "الكل" ? clips.mine() : []);
+  showcase.render(clips.mine(), profileTab === "الكل" ? clips.mineStatus : null);
   // المقاطع وحدها شبكة، والمنشورات بعرض البطاقة
   const grid = profileTab === "ريلز" && items.every(({ clip }) => clip);
   const list = document.getElementById("profileClips");

@@ -5,7 +5,7 @@ import { esc } from "./lib/text.js";
 export const SHOWCASE_MAX = 12;
 /** ما يظهر قبل "عرض الكل": صفان على الهاتف وصف على الشاشة الواسعة. */
 export const SHOWCASE_FIRST = 6;
-/** أقل من هذا يكرر القائمة تحته بلا فائدة. */
+/** أقل من هذا يكرر القائمة تحته بلا فائدة، فتظهر رسالة قصيرة مكانه. */
 export const SHOWCASE_MIN = 3;
 
 /** الأكثر مشاهدة، ثم إعجاباً، ثم الأحدث. */
@@ -15,6 +15,8 @@ export function pickShowcase(clips) {
     .sort((a, b) => b.views - a.views || b.likes - a.likes || (b.createdAt ?? 0) - (a.createdAt ?? 0))
     .slice(0, SHOWCASE_MAX).map(({ clip }) => clip);
 }
+
+const moreText = (rest) => (rest === 1 ? "عرض مقطع آخر" : rest === 2 ? "عرض مقطعين آخرين" : `عرض ${rest} مقاطع أخرى`);
 
 /** poster(clip): رابط الصورة. viewsText(count): نص المشاهدات. */
 export function showcaseHtml(picked, { expanded, poster, viewsText }) {
@@ -27,39 +29,58 @@ export function showcaseHtml(picked, { expanded, poster, viewsText }) {
         ${clip.views_count > 0 ? `<span class="showcase-views">${views}</span>` : ""}
       </button></li>`;
   }).join("");
-  return `<div class="showcase-head"><h3 id="showcaseTitle">مقاطع مختارة</h3><p class="muted">الأكثر مشاهدة</p></div>
-    <ul class="showcase-grid" id="showcaseGrid">${tiles}</ul>
-    ${picked.length > SHOWCASE_FIRST ? `<button class="btn sm ghost" data-showcase-toggle type="button" aria-expanded="${expanded}" aria-controls="showcaseGrid">${expanded ? "عرض أقل" : `عرض المقاطع المختارة كلها (${picked.length})`}</button>` : ""}`;
+  const rest = picked.length - SHOWCASE_FIRST;
+  return `<ul class="showcase-grid" id="showcaseGrid">${tiles}</ul>
+    ${rest > 0 ? `<button class="btn sm ghost showcase-more" data-showcase-act="toggle" type="button" aria-expanded="${expanded}" aria-controls="showcaseGrid"><span>${expanded ? "عرض أقل" : moreText(rest)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` : ""}`;
 }
 
-/** root: قسم فارغ في الصفحة. open(id): يفتح المقطع في MixCut. */
-export function createShowcase(root, { open, poster, viewsText }) {
+/** ما يظهر بدل المقاطع. count: عدد المنشور منها. */
+export function showcaseStateHtml(status, count = 0) {
+  if (status === "loading") {
+    return `<div class="showcase-grid showcase-loading" aria-hidden="true">${"<span></span>".repeat(SHOWCASE_FIRST)}</div><p class="sr-only" role="status">جارٍ تحميل مقاطعك</p>`;
+  }
+  if (status === "error") {
+    return `<p class="showcase-note" role="status">تعذّر تحميل مقاطعك. تحقق من الاتصال.</p>
+      <button class="btn sm ghost showcase-more" data-showcase-act="retry" type="button">إعادة المحاولة</button>`;
+  }
+  const have = ["لا مقاطع منشورة بعد.", "لديك مقطع واحد.", "لديك مقطعان."][count];
+  return `<p class="showcase-note">${have} انشر ${SHOWCASE_MIN} مقاطع أو أكثر ليظهر هنا الأكثر مشاهدة.</p>`;
+}
+
+/** root: قسم فارغ في الصفحة. open(id): يفتح المقطع في MixCut. retry: يعيد طلب المقاطع. */
+export function createShowcase(root, { open, retry, poster, viewsText }) {
   let expanded = false;
-  let picked = [];
+  let clips = [];
+  let status = null;
   let shown = "";
 
   function paint() {
-    root.hidden = !picked.length;
-    const html = picked.length ? showcaseHtml(picked, { expanded, poster, viewsText }) : "";
+    root.hidden = !status;
+    const picked = pickShowcase(clips);
+    const body = !status ? "" : picked.length ? showcaseHtml(picked, { expanded, poster, viewsText }) : showcaseStateHtml(status, clips.length);
     // الصفحة تُرسم كثيراً: لا تُبنى الصور ولا يضيع التركيز دون تغيير
-    if (html === shown) return;
-    shown = html;
-    root.innerHTML = html;
+    if (body === shown) return;
+    shown = body;
+    root.innerHTML = body && `<div class="showcase-head"><h3 id="showcaseTitle">مقاطع مختارة</h3><p class="muted">${picked.length ? "الأكثر مشاهدة • " : ""}قسم لك وحدك</p></div>${body}`;
   }
 
   root.addEventListener("click", ({ target }) => {
     const clip = target.closest("[data-showcase]");
     if (clip) return open(clip.dataset.showcase);
-    if (!target.closest("[data-showcase-toggle]")) return;
+    const act = target.closest("[data-showcase-act]")?.dataset.showcaseAct;
+    if (act === "retry") return retry();
+    if (act !== "toggle") return;
     expanded = !expanded;
     paint();
-    root.querySelector("[data-showcase-toggle]").focus({ preventScroll: true });
+    root.querySelector("[data-showcase-act]").focus({ preventScroll: true });
     if (!expanded) root.scrollIntoView({ block: "nearest" });
   });
 
   return {
-    render(clips) {
-      picked = pickShowcase(clips);
+    /** nextStatus: loading أو ready أو error، أو null لإخفاء القسم. */
+    render(nextClips, nextStatus) {
+      clips = nextClips;
+      status = nextStatus;
       paint();
     }
   };
