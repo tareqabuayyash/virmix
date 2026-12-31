@@ -18,6 +18,7 @@ import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { createPostStore, visibilityOf } from "./lib/posts.js";
 import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
+import { createPostSafety, SAFETY_ERRORS, serverRef } from "./lib/postSafety.js";
 import { createRemotePosts } from "./lib/remotePosts.js";
 import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf } from "./lib/reposts.js";
 import { openRepostSheet } from "./repostSheet.js";
@@ -441,7 +442,8 @@ function postAction({ act, option, postId }) {
 }
 
 /** منشورات الحساب لها معرّف صاحبها. القديمة ومنشورات الزائر بلا معرّف، فيُعرف صاحبها باسمه: الحالي، أو اسمه زائراً، أو الاسم الافتراضي قبل اختيار اسم. */
-const isOwn = (post) => post.owner ? post.owner === postOwner() : [loadProfile().name, profileStore.guest().name, defaultProfile.name]
+const isOwn = (post) => serverRef(post) ? serverRef(post).authorId === postOwner()
+  : post.owner ? post.owner === postOwner() : [loadProfile().name, profileStore.guest().name, defaultProfile.name]
   .some(name => name && isSameName(post.author, name));
 
 function muteHint(until) {
@@ -863,15 +865,56 @@ reportDialog.addEventListener("close", () => {
 });
 
 // لا يحظر المستخدم اسمه، وإلا اختفت منشوراته
-const canBlock = (post) => !isOwn(post) && !isSameName(post.author, loadProfile().name);
+const canBlock = (post) => !isOwn(post) && (serverRef(post) !== null || !isSameName(post.author, loadProfile().name));
+
+/** إجراء على الخادم أولاً: لا يُخفى شيء ولا يُقال إنه نجح قبل رده. يعيد true إن نجح. */
+async function onServer(action) {
+  try {
+    if (!account) throw Object.assign(new Error(), { code: "not_authenticated" });
+    await action(createPostSafety(account.client));
+    return true;
+  } catch (error) {
+    toast(SAFETY_ERRORS[error.code] ?? SAFETY_ERRORS.failed);
+    return false;
+  }
+}
+/** الخادم يحجبها من الآن، فتُزال النسخة المعروضة. */
+function dropServerPosts(matches) {
+  savePosts(loadPosts().filter(post => !(serverRef(post) && matches(serverRef(post)))));
+  renderFeed();
+}
+async function blockServerAuthor(post) {
+  const { authorId } = serverRef(post);
+  if (!(await onServer(safety => safety.block(authorId)))) return;
+  dropServerPosts(ref => ref.authorId === authorId);
+  document.dispatchEvent(new Event("virmix:blocked"));
+  toast(`حُظر ${post.author}. التراجع من "الرسائل"`);
+}
+function reportServerPost(post) {
+  const { id } = serverRef(post);
+  openReport({
+    title: "الإبلاغ عن منشور",
+    note: "يصل البلاغ ونسخة من المنشور إلى فريق VirMix، ويختفي المنشور عندك. لا نُعلم صاحبه. الحظر يشمل الرسائل بينكما أيضاً.",
+    name: post.author,
+    canBlock: true,
+    async onSend({ reason, block }) {
+      if (!(await onServer(safety => safety.report(id, reason)))) return;
+      dropServerPosts(ref => ref.id === id);
+      if (block) return blockServerAuthor(post);
+      toast("وصل بلاغك، وأُخفي المنشور");
+    }
+  });
+}
 
 function blockAuthor(post) {
+  if (serverRef(post)) return blockServerAuthor(post);
   moderation.block(post.author);
   renderFeed();
   toast(`حُظر ${post.author}. التراجع من "الإعدادات"`);
 }
 
 function reportPost(post) {
+  if (serverRef(post)) return reportServerPost(post);
   openReport({
     title: "الإبلاغ عن منشور",
     note: "المنشورات محفوظة على هذا الجهاز، فيُخفى المنشور ويُحفظ البلاغ هنا فقط ولا يصل إلى فريق VirMix.",

@@ -188,6 +188,9 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     if (chat) guard(() => block(chat));
   });
 
+  // حظر من خارج الرسائل: قائمة المحظورين والمحادثات تتحدث دون إعادة فتح الصفحة
+  document.addEventListener("virmix:blocked", () => renderList());
+
   $("inboxBlockedList").addEventListener("click", (e) => {
     const button = e.target.closest("[data-unblock-peer]");
     if (button) guard(async () => {

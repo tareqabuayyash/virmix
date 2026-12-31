@@ -37,7 +37,16 @@ from public.reports where status = 'open' order by created_at;
 بعد المعالجة غيّر `status` إلى `actioned` أو `dismissed`. لإيقاف حساب استخدم Ban user من Authentication ← Users. **ابدأ ببلاغات `minor_safety`.**
 
 - [ ] حدّد مدة الاحتفاظ بالبلاغات بعد إغلاقها، واكتبها في سياسة الخصوصية. لا يوجد حذف تلقائي لها.
-- [ ] المنشورات محلية، فالإبلاغ والحظر عليها على الجهاز فقط. عند نقلها إلى الخادم أضفها إلى جدول `reports`.
+- [ ] المنشورات العامة: طبّق `20270109_post_safety.sql` مع `20270108`، ثم جرّب الإبلاغ والحظر والإزالة بحسابين تجريبيين. `target_id` في البلاغ هو معرّف المنشور. لإزالته عن الجميع وإغلاق بلاغاته:
+
+```sql
+begin;
+update public.posts set removed_at = now() where id = 'POST_ID';
+update public.reports set status = 'actioned' where target_type = 'post' and target_id = 'POST_ID';
+commit;
+```
+
+للاستعادة: `update public.posts set removed_at = null where id = 'POST_ID';`. وصورة المنشور في Storage ← `post-images`، ومسارها في `snapshot`.
 - [ ] قبل تفعيل MixCut: طبّق `20270101_mixcut_moderation.sql`، وجرّب الإبلاغ والحظر والإزالة بحسابين تجريبيين ([MIXCUT.md](MIXCUT.md)).
 
 ## البريد الحي
