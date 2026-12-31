@@ -69,7 +69,7 @@
           <span class="brand-name">VirMix</span>
         </button>
         <div class="account">
-          <button class="profile-chip" id="profileBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenu">
+          <button class="profile-chip" id="profileBtn" data-tab="حسابي" type="button">
             <span class="chip-avatar" id="chipPhoto" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
             <bdi id="chipLabel">حسابي</bdi>
           </button>
@@ -79,9 +79,7 @@
   </header>
   <!-- خارج الشريط العلوي: بعض متصفحات الهاتف تقص ما ينزل من حاوية overflow-x:clip -->
   <div class="post-menu account-menu" id="accountMenu" role="menu" aria-label="قائمة الحساب" data-nosnippet hidden>
-    <button class="post-menu-item pill-profile" id="accountProfile" data-tab="حسابي" type="button" role="menuitem" tabindex="-1">الصفحة الشخصية</button>
-    <button class="post-menu-item pill-saved" id="accountSaved" data-tab="محفوظ" type="button" role="menuitem" tabindex="-1">المحفوظات</button>
-    <button class="post-menu-item pill-details" data-later-open type="button" role="menuitem" tabindex="-1" hidden>تفاصيل إضافية</button>
+    <button class="post-menu-item pill-details" data-later-open type="button" role="menuitem" tabindex="-1" hidden>تفاصيل حسابي</button>
     <button class="post-menu-item pill-settings" data-tab="إعدادات" type="button" role="menuitem" tabindex="-1">الإعدادات</button>
     <button class="post-menu-item pill-out" data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</button>
   </div>
@@ -256,6 +254,7 @@
     <section id="profilePage" data-nosnippet aria-label="الصفحة الشخصية" hidden>
       <article class="card identity">
         <div class="cover" id="idCover">
+          <button class="identity-menu" id="accountMenuBtn" type="button" aria-label="خيارات الحساب" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
           <button class="photo-btn" data-photo-pick="cover" type="button" aria-label="إضافة صورة الغلاف"><svg class="photo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3.5 15.5 4-3.5 2.5 2 4.5-4.5 2 1.8"/><circle class="badge" cx="17.5" cy="17.5" r="5"/><path class="badge-line add" d="M17.5 15v5M15 17.5h5"/><path class="badge-line edit" d="m15.4 19.6.4-1.8 2.9-2.9 1.4 1.4-2.9 2.9z"/></svg></button>
         </div>
         <div class="identity-body">
@@ -268,6 +267,7 @@
           <div id="idBio" dir="auto"></div>
           <div class="identity-actions">
             <button class="btn pill-edit" id="openEditBtn" type="button" aria-controls="profileEdit">تعديل الملف الشخصي</button>
+            <button class="btn ghost pill-saved" id="profileSavedBtn" data-tab="محفوظ" type="button">المحفوظات</button>
             <button class="btn ghost pill-in" id="profileLoginBtn" data-auth-open="signIn" type="button" hidden>تسجيل الدخول</button>
           </div>
           <dl class="identity-stats" id="idStats"></dl>

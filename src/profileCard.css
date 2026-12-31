@@ -15,6 +15,11 @@
 .identity .avatar-wrap{margin-top:-57px}
 .identity .avatar{width:114px;height:114px;border-width:7px;font-size:42px}
 .avatar-wrap .photo-btn{bottom:-3px;inset-inline-end:-3px}
+/* خيارات الحساب: مقابل زر صورة الغلاف، بالشكل نفسه */
+.identity-menu{position:absolute;top:12px;inset-inline-start:12px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1.5px solid rgba(255,255,255,.85);border-radius:50%;background:rgba(20,10,16,.64);color:#fff;cursor:pointer}
+.identity-menu:hover{background:rgba(20,10,16,.82)}
+.identity-menu:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.identity-menu svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 #idUsername{text-align:center}
 #idBio{max-width:100%;color:var(--mut);overflow-wrap:anywhere}
 .identity-actions{justify-content:center;width:100%;padding-top:var(--s3)}

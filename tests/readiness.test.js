@@ -153,19 +153,25 @@ it("قائمة الحساب تعيد استخدام المعالجات الحا�
   const html = read("index.html");
   const between = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
   const menu = between('id="accountMenu"', "</div>");
-  for (const hook of ['data-tab="حسابي"', 'data-tab="محفوظ"', "data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
+  for (const hook of ["data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
   const actions = between('class="identity-actions"', "</div>");
   expect(actions).toContain('id="openEditBtn"');
-  expect(actions).not.toMatch(/data-later-open|data-tab|data-sign-out/);
+  expect(actions).not.toMatch(/data-later-open|data-tab="إعدادات"|data-sign-out/);
+  // مدخل المحفوظات على الهاتف: الشريط السفلي والقائمة لا يعرضانها
+  expect(actions).toMatch(/id="profileSavedBtn" data-tab="محفوظ" type="button">المحفوظات</);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
 });
 
-it("قائمة الحساب خارج الشريط العلوي وحاويات القص، وأول عناصرها الصفحة الشخصية", () => {
+it("قائمة الحساب خارج الشريط العلوي وحاويات القص: تفاصيل حسابي ثم الإعدادات ثم الخروج", () => {
   const html = read("index.html");
   expect(html.indexOf('id="accountMenu"')).toBeGreaterThan(html.indexOf("</header>"));
   expect(html.indexOf('id="accountMenu"')).toBeLessThan(html.indexOf("<main"));
-  expect(html.slice(html.indexOf('id="accountMenu"')).match(/<button[^>]*>([^<]+)</)[1]).toBe("الصفحة الشخصية");
+  const items = html.slice(html.indexOf('id="accountMenu"'), html.indexOf("</div>", html.indexOf('id="accountMenu"')));
+  expect([...items.matchAll(/<button[^>]*>([^<]+)</g)].map(([, label]) => label)).toEqual(["تفاصيل حسابي", "الإعدادات", "تسجيل الخروج"]);
+  expect(html).not.toContain("تفاصيل إضافية");
+  // المحفوظات باقية في القائمة الجانبية
+  expect(html.slice(html.indexOf('id="sideNav"'))).toMatch(/data-tab="محفوظ"/);
   const layer = (css, selector) => Number(new RegExp(`${selector.replace(".", "\\.")}\\{[^}]*z-index:(\\d+)`).exec(css)[1]);
   const menu = layer(read("src/home.css"), ".post-menu");
   for (const selector of [".topbar", ".bottom-nav"]) expect(menu).toBeGreaterThan(layer(read("src/styles.css"), selector));
@@ -179,4 +185,17 @@ it("اسم الناشر رابط لصاحبه فقط، ومقطع الآخرين
   expect(others).toContain("linked: false");
   expect(own).toContain("linked: true");
   expect(read("src/clips.js")).not.toMatch(/user_id|owner_id/);
+});
+
+it("شريحة الحساب تنقل إلى الصفحة الشخصية مباشرة، والقائمة من زر خيارات داخلها", () => {
+  const html = read("index.html");
+  const tag = (id) => new RegExp(`<button[^>]*id="${id}"[^>]*>`).exec(html)[0];
+  expect(tag("profileBtn")).toContain('data-tab="حسابي"');
+  expect(tag("profileBtn")).not.toMatch(/aria-haspopup|aria-controls|aria-expanded/);
+  expect(tag("accountMenuBtn")).toMatch(/aria-label="خيارات الحساب" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenu"/);
+  expect(html.indexOf('id="accountMenuBtn"')).toBeGreaterThan(html.indexOf('id="profilePage"'));
+  expect(html.indexOf('id="accountMenuBtn"')).toBeLessThan(html.indexOf('id="settingsPage"'));
+  expect(read("src/accountMenu.js")).toContain('getElementById("accountMenuBtn")');
+  // لا معالج يشير إلى عنصر حُذف
+  for (const file of ["src/app.js", "src/accountMenu.js", "src/profileLater.js", "src/auth.js"]) expect(read(file)).not.toMatch(/accountProfile|accountSaved/);
 });
