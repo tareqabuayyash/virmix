@@ -199,3 +199,10 @@ it("شريحة الحساب تنقل إلى الصفحة الشخصية مباش
   // لا معالج يشير إلى عنصر حُذف
   for (const file of ["src/app.js", "src/accountMenu.js", "src/profileLater.js", "src/auth.js"]) expect(read(file)).not.toMatch(/accountProfile|accountSaved/);
 });
+
+it("واجهة واحدة: هيدر وقائمة جانبية وشريط سفلي وخلاصة، كل منها مرة، والمنشورات في عمود قراءة على الكمبيوتر", () => {
+  const html = read("index.html");
+  for (const mark of ["<header", "<main", 'id="sideNav"', 'id="bottomNav"', 'id="feedView"', 'id="feed"']) expect(html.split(mark)).toHaveLength(2);
+  expect(html).not.toContain("<iframe");
+  expect(read("src/home.css")).toMatch(/@media\(min-width:921px\)\{\s*#feed,#homeComposer,#laterCard\{max-width:640px;margin-inline:auto\}/);
+});
