@@ -108,9 +108,11 @@ html:has(.mixcut-view[open]){overflow:hidden}
 /* المشاركة: لوحة صغيرة عائمة فوق أسفل الشاشة */
 .mixcut-dialog.mixcut-share{width:min(380px,calc(100% - 24px));margin-bottom:var(--mc-bottom);border-width:1px;border-radius:20px}
 .mixcut-share .mixcut-sheet-body{padding:12px 16px 16px}
-.mixcut-share-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mixcut .mixcut-share-options .mixcut-option{flex-direction:column;justify-content:center;gap:8px;min-height:92px;padding:10px;font-size:14px}
-.mixcut .mixcut-share-options .mixcut-option:first-child{background:var(--mc-acc)}
+.mixcut-share-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mixcut .mixcut-share-options .mixcut-option{justify-content:center;gap:8px;height:58px;padding:0 8px;border:1px solid var(--mc-line);background:#2b2429;font-size:14.5px;font-weight:700;white-space:nowrap}
+.mixcut .mixcut-share-options .mixcut-option:hover{background:#383036}
+.mixcut .mixcut-share-options .mixcut-option:first-child{border-color:var(--mc-acc);background:var(--mc-acc)}
+.mixcut .mixcut-share-options .mixcut-option:first-child:hover{border-color:#971b4b;background:#971b4b}
 .mixcut-option .dots{stroke-width:3.2}
 .mixcut .mixcut-option{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border:0;border-radius:14px;background:rgba(255,255,255,.07);color:var(--mc-txt);font-size:15px;font-weight:600;cursor:pointer}
 .mixcut-option:hover{background:rgba(255,255,255,.13)}
