@@ -283,6 +283,17 @@
 
       <div id="profileComposer"></div>
 
+      <div class="card later-card" id="adoptCard" hidden>
+        <div>
+          <strong>منشورات على هذا الجهاز فقط: <span id="adoptCount"></span></strong>
+          <p class="muted">احفظها في حسابك لتظهر على كل أجهزتك. تبقى خاصة بك.</p>
+        </div>
+        <div class="settings-row">
+          <button class="btn sm" id="adoptNow" type="button">حفظ في حسابي</button>
+          <button class="btn sm ghost" id="adoptLater" type="button">ليس الآن</button>
+        </div>
+      </div>
+
       <section id="profileClips" aria-label="محتوى الملف" aria-live="polite"></section>
 
       <form class="card form-card" id="profileEdit" hidden>
@@ -353,7 +364,7 @@
       <p class="settings-group">إجراءات لا يمكن التراجع عنها</p>
       <section class="card settings-card" aria-labelledby="deleteAccountTitle">
         <h3 id="deleteAccountTitle">حذف الحساب</h3>
-        <p class="muted">يحذف حسابك ورسائلك من خادم VirMix نهائياً. منشوراتك على هذا الجهاز لا تتأثر، ولها القسم التالي.</p>
+        <p class="muted">يحذف حسابك ورسائلك من خادم VirMix نهائياً. ومنه منشوراتك المحفوظة في حسابك. نسخة هذا الجهاز لها القسم التالي.</p>
         <button class="btn sm ghost danger" id="deleteAccountBtn" type="button" hidden>حذف حسابي نهائياً</button>
         <p class="muted" id="deleteAccountSignedOut">سجّل الدخول لحذف حسابك من هنا، أو اطّلع على <a href="./delete-account.html">الطرق الأخرى</a>.</p>
       </section>
@@ -531,6 +542,7 @@
           <li>الملف الشخصي والبلاغات وقائمة الحظر</li>
           <li>الرسائل المحفوظة هنا، مع تسجيل الخروج</li>
         </ul>
+        <p class="muted">ما حُفظ في حسابك يبقى فيه، ويعود عند تسجيل الدخول.</p>
       </div>
       <label class="check"><input type="checkbox" id="wipeConfirm" /> <span>أفهم أن الحذف نهائي</span></label>
       <div class="report-actions">
@@ -548,6 +560,7 @@
         <strong>يُحذف فوراً:</strong>
         <ul>
           <li>بريدك وحسابك وملفك على الخادم</li>
+          <li>منشوراتك المحفوظة في حسابك وصورها</li>
           <li>كل رسائلك، فتختفي من محادثات الطرف الآخر</li>
           <li>قائمة الحظر</li>
         </ul>
@@ -556,7 +569,7 @@
           <li>البلاغات ونص المحتوى المُبلَّغ عنه، دون ربطها بحسابك</li>
           <li>النسخ الاحتياطية والسجلات التقنية لدى مزوّد الخدمة، مدة محدودة</li>
         </ul>
-        <strong>لا يتأثر:</strong> منشوراتك المحفوظة على هذا الجهاز.
+        <strong>لا يتأثر:</strong> نسخة منشوراتك على هذا الجهاز.
       </div>
       <label for="deletePassword">1. كلمة السر</label>
       <input id="deletePassword" type="password" dir="ltr" autocomplete="current-password" aria-describedby="deleteError" />

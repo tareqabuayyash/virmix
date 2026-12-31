@@ -15,11 +15,11 @@ export function repostOf(post) {
 export const sourceOf = (post) => repostOf(post) ?? { kind: "post", id: post.id };
 
 /** إعجاباته وتعليقاته له وحده، تبدأ من الصفر، وما للأصل يبقى كما هو. */
-export function createRepost({ source, comment = "", author, now = Date.now() }) {
+export function createRepost({ source, comment = "", author, owner, now = Date.now() }) {
   return {
     id: `p-${now}`, author, type: "منشور", text: [...comment.trim()].slice(0, MAX_REPOST_COMMENT).join(""), media: "",
     time: new Date(now).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }),
-    likes: 0, liked: false, saved: false, comments: [], repost: { kind: source.kind, id: source.id }
+    likes: 0, liked: false, saved: false, comments: [], owner, repost: { kind: source.kind, id: source.id }
   };
 }
 

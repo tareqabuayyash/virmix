@@ -1,0 +1,150 @@
+// مزامنة منشورات الحساب بين الجهاز والخادم. الجهاز أولاً: النشر والحذف فوريان، والخادم يلحق بهما.
+// على المنشور المحلي: owner = معرّف صاحبه، وsynced = وصل إلى الخادم. دون owner: منشور قديم أو لزائر، لا يُرفع إلا بموافقة صاحبه.
+import { repostOf } from "./reposts.js";
+
+const UPLOADABLE = /^p-\d{13}$/;
+const LOCAL_IMAGE = /^data:image\/jpeg;base64,/;
+const KINDS = ["منشور", "نقاش", "ريلز"];
+const deletesKey = (userId) => `virmix_post_deletes_v1:${userId}`;
+
+export const isUploadable = ({ id }) => UPLOADABLE.test(id);
+const timeOf = ({ id }) => Number(/^p-(\d+)$/.exec(id)?.[1] ?? 0);
+
+export function toRow(post) {
+  const source = repostOf(post);
+  const hasImage = LOCAL_IMAGE.test(post.media ?? "");
+  return {
+    client_id: post.id, kind: KINDS.includes(post.type) ? post.type : KINDS[0], body: post.text ?? "",
+    media_url: !hasImage && /^https?:\/\//i.test(post.media ?? "") ? post.media : null, has_image: hasImage,
+    repost_clip: source?.kind === "clip" ? source.id : null, repost_post: source?.kind === "post" ? source.id : null
+  };
+}
+
+/** الإعجاب والحفظ والتعليق على المنشور تبقى على الجهاز، فتبدأ من الصفر على جهاز جديد. */
+export function fromRow(row, { userId, author }) {
+  const post = {
+    id: row.client_id, author, type: row.kind, text: row.body, media: row.media_url ?? "",
+    time: new Date(timeOf({ id: row.client_id })).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" }),
+    likes: 0, liked: false, saved: false, comments: [], owner: userId, synced: true
+  };
+  if (row.has_image) post.image = true;
+  if (row.repost_clip) post.repost = { kind: "clip", id: row.repost_clip };
+  if (row.repost_post) post.repost = { kind: "post", id: row.repost_post };
+  return post;
+}
+
+/** لا يُحذف منشور محلي لمجرد غيابه عن الخادم: الغائب يُرفع من جديد، وسجل الحذف وحده يحذف. */
+export function mergePosts(posts, { rows, deleted, pending, userId, author }) {
+  const gone = new Set(deleted);
+  const server = new Set(rows.map(({ client_id: id }) => id));
+  const mine = (post) => post.owner === userId;
+  const kept = posts.filter(post => !(mine(post) && gone.has(post.id))).map((post) => {
+    if (mine(post) || !post.owner) {
+      if (server.has(post.id)) return { ...post, owner: userId, synced: true };
+      if (mine(post) && post.synced) return { ...post, synced: false };
+    }
+    return post;
+  });
+  const local = new Set(kept.filter(mine).map(({ id }) => id));
+  const added = rows.filter(({ client_id: id }) => !local.has(id) && !gone.has(id) && !pending.includes(id))
+    .map(row => fromRow(row, { userId, author }));
+  return added.length ? [...kept, ...added].sort((a, b) => timeOf(b) - timeOf(a)) : kept;
+}
+
+const toBlob = (dataUrl) => new Blob([Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(",") + 1)), char => char.charCodeAt(0))], { type: "image/jpeg" });
+
+/** store: { load, save }. onChange: تغيّرت المنشورات أو الحالة. */
+export function createPostSync({ store, storage, getName, onChange }) {
+  let account = null;
+  let status = "off";
+  let running = false;
+  let again = false;
+
+  const readDeletes = (userId) => {
+    try {
+      const ids = JSON.parse(storage.getItem(deletesKey(userId)));
+      return Array.isArray(ids) ? ids.filter(id => UPLOADABLE.test(id)) : [];
+    } catch { return []; }
+  };
+  const writeDeletes = (userId, ids) => storage.setItem(deletesKey(userId), JSON.stringify(ids));
+  const change = (id, next) => store.save(store.load().flatMap(post => (post.id === id ? next(post) : [post])));
+
+  async function upload(remote, post) {
+    const row = toRow(post);
+    await remote.add(row);
+    if (row.has_image) await remote.addImage(post.id, toBlob(post.media));
+  }
+
+  async function pass(current) {
+    const { userId, remote } = current;
+    const stale = () => account !== current;
+    for (const id of readDeletes(userId)) {
+      await remote.remove(id);
+      writeDeletes(userId, readDeletes(userId).filter(each => each !== id));
+      if (stale()) return;
+    }
+    // الأقدم أولاً، فإن توقف النقل عند الحد اليومي يكمل من حيث وصل
+    const waiting = store.load().filter(post => post.owner === userId && !post.synced && isUploadable(post)).reverse();
+    for (const post of waiting) {
+      if (readDeletes(userId).includes(post.id)) continue;
+      try {
+        await upload(remote, post);
+        if (stale()) return;
+        change(post.id, latest => [{ ...latest, synced: true }]);
+      } catch (error) {
+        if (stale()) return;
+        if (error.code === "deleted") change(post.id, () => []);
+        // منشور لا يقبله الخادم يبقى على الجهاز، ولا يوقف غيره
+        else if (error.code !== "invalid") throw error;
+      }
+    }
+    const { rows, deleted } = await remote.list();
+    if (stale()) return;
+    store.save(mergePosts(store.load(), { rows, deleted, pending: readDeletes(userId), userId, author: getName() }));
+  }
+
+  async function sync() {
+    if (!account || status === "unavailable") return;
+    if (running) {
+      again = true;
+      return;
+    }
+    running = true;
+    do {
+      again = false;
+      const current = account;
+      if (!current) break;
+      let next = "synced";
+      try { await pass(current); } catch (error) { next = error.code === "unavailable" ? "unavailable" : "error"; }
+      if (account === current) {
+        status = next;
+        onChange();
+      } else again = Boolean(account);
+    } while (again);
+    running = false;
+  }
+
+  return {
+    get status() { return status; },
+    /** next: { userId, remote } أو null للزائر. */
+    setAccount(next) {
+      account = next;
+      status = next ? "syncing" : "off";
+      return sync();
+    },
+    sync,
+    /** يُستدعى مع حذف المنشور من الجهاز. منشور لم يصل قد يكون رفعه جارياً، فيُسجَّل أيضاً. */
+    remove(post) {
+      if (!post.owner || !isUploadable(post)) return;
+      writeDeletes(post.owner, [...new Set([...readDeletes(post.owner), post.id])]);
+      sync();
+    },
+    /** بموافقة المستخدم: منشورات الجهاز السابقة تصبح لحسابه وتُرفع. */
+    adopt(ids) {
+      if (!account) return;
+      const { userId } = account;
+      store.save(store.load().map(post => (!post.owner && ids.includes(post.id) ? { ...post, owner: userId, synced: false } : post)));
+      return sync();
+    }
+  };
+}
