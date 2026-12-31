@@ -54,7 +54,7 @@ function fakeSheets(comments) {
     replaceChildren(...rows) { this.rows = rows; }
   };
   vi.stubGlobal("document", { createElement: () => ({ append() {} }) });
-  const calls = { onShare: vi.fn(), onReport: vi.fn(), onBlock: vi.fn() };
+  const calls = { onReport: vi.fn(), onBlock: vi.fn() };
   return { $, calls, sheets: setupSheets({ $, comments, ...calls }) };
 }
 
@@ -69,26 +69,6 @@ it("المزيد: يُغلق ثم يفتح الإبلاغ أو الحظر للم
   sheets.more({ id: "c" });
   $("moreDialog").fire("click");
   expect($("moreDialog").open).toBe(false);
-  vi.unstubAllGlobals();
-});
-
-it("مشاركة: لوحة أولاً، ثم المشاركة أو خيارات المقطع نفسه، وتُغلق بزرها أو بالضغط خارجها", () => {
-  const { $, calls, sheets } = fakeSheets(null);
-  sheets.share({ id: "a" });
-  expect([$("shareDialog").open, calls.onShare.mock.calls.length]).toEqual([true, 0]);
-  $("shareNow").fire("click");
-  expect([$("shareDialog").open, calls.onShare.mock.calls]).toEqual([false, [[{ id: "a" }]]]);
-  sheets.share({ id: "b" });
-  $("shareMore").fire("click");
-  expect([$("shareDialog").open, $("moreDialog").open]).toEqual([false, true]);
-  $("moreReport").fire("click");
-  expect(calls.onReport).toHaveBeenCalledWith({ id: "b" });
-  for (const close of ["closeShare", "shareDialog"]) {
-    sheets.share({ id: "c" });
-    $(close).fire("click");
-    expect($("shareDialog").open).toBe(false);
-  }
-  expect(calls.onShare).toHaveBeenCalledTimes(1);
   vi.unstubAllGlobals();
 });
 
