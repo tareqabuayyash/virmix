@@ -1,6 +1,6 @@
 import { initAccountMenu } from "./accountMenu.js";
 import { createAnalytics } from "./analytics.js";
-import { createClips, matchClips } from "./clips.js";
+import { createClips, matchClips, viewsText } from "./clips.js";
 import { createCommunityFeed, extrasHtml, linkHtml, stateHtml } from "./communityFeed.js";
 import { createSoundPref } from "./lib/soundPref.js";
 import { sharedId } from "./mixcut/core.js";
@@ -27,11 +27,12 @@ import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf }
 import { openRepostSheet } from "./repostSheet.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
-import { profileBadge, statsHtml } from "./lib/profile.js";
+import { profileBadge, shortName, statsHtml } from "./lib/profile.js";
 import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
+import { createShowcase } from "./profileShowcase.js";
 import { createVisibilityMenu, visibilityHtml } from "./visibilityMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
 import { parseMedia, sharePreview } from "./lib/media.js";
@@ -150,6 +151,7 @@ function syncNav() {
 function renderHeader() {
   const badge = profileBadge(profileStore.get());
   document.getElementById("chipLabel").textContent = badge.label;
+  document.getElementById("chipShort").textContent = shortName(badge.label);
   const hasPhoto = paintPhoto(document.getElementById("chipPhoto"), profileStore.get()?.avatarUrl);
   document.getElementById("chipInitial").textContent = hasPhoto ? "" : badge.initial ?? "";
   document.getElementById("chipIcon").toggleAttribute("hidden", hasPhoto || Boolean(badge.initial));
@@ -607,6 +609,10 @@ const NO_FOLLOWS = { followers: 0, following: 0, friends: 0 };
 /** آخر أعداد معروفة لصاحب الحساب. صفر للزائر، أو إن تعذّرت القراءة. */
 let followCounts = NO_FOLLOWS;
 
+const showcase = createShowcase(document.getElementById("showcase"), {
+  open: (id) => openMixcut(id), poster: (clip) => clips.poster(clip), viewsText
+});
+
 function renderProfilePage() {
   const saved = profileStore.get();
   const { initial } = profileBadge(saved);
@@ -631,6 +637,8 @@ function renderProfilePage() {
   const items = profileItems(profileTab, {
     posts, clips: clips.mine(), savedPosts: visiblePosts.filter(({ saved: kept }) => kept), savedClips: clips.saved()
   });
+  // مع "الكل" وحده: تبويب MixCut يعرض المقاطع كلها أصلاً
+  showcase.render(profileTab === "الكل" ? clips.mine() : []);
   // المقاطع وحدها شبكة، والمنشورات بعرض البطاقة
   const grid = profileTab === "ريلز" && items.every(({ clip }) => clip);
   const list = document.getElementById("profileClips");

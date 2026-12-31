@@ -55,6 +55,23 @@
 @media(max-width:600px){.identity .cover,.person-card .cover{height:128px}.identity-body{--gap:var(--s4)}}
 @media(min-width:600px){.profile-tabs button{flex-direction:row;gap:8px;min-height:62px;font-size:14px}}
 
+/* ---------- مقاطع مختارة ---------- */
+.showcase{padding:var(--s4);border-radius:20px}
+.showcase-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 var(--s3);margin-bottom:var(--s3)}
+#profilePage .showcase h3,.showcase-head p{margin:0}
+#profilePage .showcase h3{font-size:17px;font-weight:800}
+/* شبكة لا شريط: لا تمرير أفقي، وكل الصور ظاهرة */
+.showcase-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--s2);margin:0;padding:0;list-style:none}
+@media(max-width:600px){.showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.showcase-clip{position:relative;display:block;width:100%;aspect-ratio:9/16;padding:0;overflow:hidden;border:0;border-radius:12px;background:var(--brand-deep);color:#fff;font:inherit;cursor:pointer}
+.showcase-clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.showcase-clip svg{position:absolute;top:50%;left:50%;width:36px;height:36px;padding:8px;border-radius:50%;background:var(--brand);fill:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(20,10,16,.35)}
+.showcase-clip:hover svg{background:var(--brand-deep)}
+.showcase-clip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+/* خلفية داكنة ثابتة: النص مقروء فوق أي صورة */
+.showcase-views{position:absolute;inset-inline:0;bottom:0;padding:16px 6px 6px;background:linear-gradient(transparent,rgba(20,10,16,.82) 45%);font-size:12px;font-weight:700;line-height:1.5;text-align:center;overflow-wrap:anywhere}
+.showcase>.btn{width:100%;min-height:44px;margin-top:var(--s3)}
+
 /* ---------- بطاقة شخص آخر ---------- */
 .person-dialog{width:min(400px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:20px;background:var(--card);color:var(--txt);box-shadow:var(--depth)}
 .person-dialog::backdrop{background:rgba(42,29,35,.5)}
