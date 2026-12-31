@@ -14,7 +14,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     base: "./",
     envPrefix: ENV_NAMES,
-    build: { target: "es2022", rolldownOptions: { input: ["index.html", "mixcut.html"] } },
+    build: { target: "es2022", rolldownOptions: { input: ["index.html", "mixcut.html", "experiments.html", "experiments-mixcut.html"] } },
     plugins: [{
       name: "virmix-static",
       apply: "build",

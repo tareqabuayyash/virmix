@@ -1,0 +1,49 @@
+/* مختبر التجارب وحده. لا يُحمَّل في صفحات الموقع */
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);line-height:1.7}
+.lab-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:calc(8px + env(safe-area-inset-top)) max(var(--s4),env(safe-area-inset-right)) 8px max(var(--s4),env(safe-area-inset-left));background:var(--brand);color:#fff}
+.lab-back{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:var(--radius-pill);background:#fff;color:var(--brand);font-weight:800;text-decoration:none}
+.lab-badge{padding:4px 14px;border:1px dashed rgba(255,255,255,.7);border-radius:var(--radius-pill);font-size:14px}
+.lab-main{display:grid;gap:var(--s4);max-width:860px;margin:0 auto;padding:var(--s5) var(--s4) 60px}
+.lab-main>*{min-width:0}
+h1{margin:0;font-size:22px}
+h2{margin:0;color:var(--brand);font-size:17px}
+.lab-note{margin:0;color:var(--mut);font-size:13.5px}
+.lab-card{display:grid;gap:var(--s3);padding:var(--s4);border:1px solid var(--edge);border-radius:16px;background:var(--card);box-shadow:var(--depth-low)}
+.lab-card>*{min-width:0}
+.lab-row{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.lab-row button{min-width:44px;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--txt);font-size:14px;font-weight:600;cursor:pointer}
+.lab-row button:hover{background:var(--tint);border-color:var(--brand)}
+.lab-row button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.lab-check{display:flex;align-items:center;gap:var(--s2);min-height:44px;font-size:14px;cursor:pointer}
+.lab-check input{width:20px;height:20px;flex:none;accent-color:var(--brand)}
+.lab-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s2);margin:0}
+.lab-facts div{padding:var(--s3);border-radius:12px;background:var(--field)}
+.lab-facts dt{color:var(--mut);font-size:12.5px}
+.lab-facts dd{margin:0;font-weight:700}
+.lab-stage{overflow-x:auto;padding:var(--s3);border-radius:14px;background:var(--field)}
+.lab-stage iframe{display:block;margin:0 auto;border:0;border-radius:22px;background:#0b0409;box-shadow:0 0 0 6px #1a1519}
+.lab-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--s4)}
+.fx-card{display:block;width:100%;height:150px;padding:0;border:0;background:none;color:inherit;text-align:center;perspective:800px}
+button.fx-card{cursor:pointer}
+.fx-face{display:grid;place-content:center;gap:4px;height:100%;padding:var(--s4);border:1px solid var(--edge);border-radius:18px;background:var(--field);font-size:13.5px}
+.fx-face strong{color:var(--brand);font-size:18px}
+.fx-lift .fx-face,.fx-press .fx-face,.fx-inner{transition:transform .25s,box-shadow .25s}
+.fx-lift:hover .fx-face{transform:translateY(-6px);box-shadow:0 14px 28px -14px rgba(122,22,56,.5)}
+.fx-inner{position:relative;display:block;height:100%;transform-style:preserve-3d}
+.fx-inner .fx-face{position:absolute;inset:0;backface-visibility:hidden}
+.fx-reverse{background:var(--brand);color:#fff;transform:rotateY(180deg)}
+.fx-reverse strong{color:#fff}
+.fx-flip[aria-pressed="true"] .fx-inner{transform:rotateY(180deg)}
+.fx-press:active .fx-face{transform:scale(.95)}
+.lab-editors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:var(--s3)}
+.lab-editors label{font-weight:700;font-size:13.5px}
+.lab-editors textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--field);font:16px/1.5 ui-monospace,monospace;resize:vertical}
+.lab-issues{margin:0;padding:10px 30px;border-radius:12px;background:var(--warn-bg);font-size:13.5px}
+.lab-issues[data-ok="true"]{background:var(--field);color:var(--ok)}
+.lab-preview{width:100%;height:280px;border:1px solid var(--edge);border-radius:14px;background:#fff}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.lab-back:focus-visible{outline-color:#fff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* على الهاتف نفسه: الإطار بعرض الشاشة كاملاً، فيظهر عرض 375 دون قص */
+@media(max-width:480px){.lab-stage{margin-inline:calc(-2*var(--s4) - 1px);padding:0;border-radius:0}.lab-stage iframe{border-radius:0;box-shadow:none}}

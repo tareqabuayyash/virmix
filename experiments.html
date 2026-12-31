@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#831843" />
+  <title>مختبر تجارب | VirMix</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" vite-ignore />
+  <link rel="stylesheet" href="./src/theme.css" />
+  <link rel="stylesheet" href="./src/experiments/page.css" />
+</head>
+<body>
+  <header class="lab-bar">
+    <a class="lab-back" href="./">→ الرئيسية</a>
+    <strong class="lab-badge">🧪 مختبر تجارب</strong>
+  </header>
+  <main class="lab-main">
+    <h1>مختبر تجارب VirMix</h1>
+    <p class="lab-note">صفحة معزولة: لا تتصل بـ Supabase أو Cloudflare، ولا تغيّر حسابك أو إعدادات الموقع. كل المقاطع والنصوص هنا تجريبية.</p>
+
+    <section class="lab-card" aria-labelledby="lab-sound-title">
+      <h2 id="lab-sound-title">ذاكرة الصوت</h2>
+      <p class="lab-note">المنطق نفسه في الموقع، على نسخة تفضيل خاصة بالمختبر.</p>
+      <dl class="lab-facts">
+        <div><dt>في المختبر</dt><dd data-lab="pref"></dd></div>
+        <div><dt>في الموقع (قراءة فقط)</dt><dd data-lab="site"></dd></div>
+        <div><dt>نتيجة آخر تشغيل</dt><dd data-lab="result" aria-live="polite">لم يُشغَّل بعد</dd></div>
+      </dl>
+      <div class="lab-row">
+        <button type="button" data-sound="play">تشغيل بالتفضيل الحالي</button>
+        <button type="button" data-sound="toggle">تبديل الصوت</button>
+        <button type="button" data-sound="open">محاكاة فتح MixCut</button>
+        <button type="button" data-sound="forget">نسيان التفضيل</button>
+      </div>
+      <label class="lab-check"><input type="checkbox" data-lab="block" /> محاكاة منع المتصفح للصوت (NotAllowedError)</label>
+    </section>
+
+    <section class="lab-card" aria-labelledby="lab-mixcut-title">
+      <h2 id="lab-mixcut-title">MixCut على عرض الهاتف</h2>
+      <p class="lab-note">المشغّل الحقيقي بمقاطع تُرسم داخل المتصفح. المقطع الرابع يفشل أول مرة لتجربة "إعادة المحاولة".</p>
+      <div class="lab-row" role="group" aria-label="العرض">
+        <button type="button" data-width="300" aria-pressed="false">300</button>
+        <button type="button" data-width="375" aria-pressed="true">375</button>
+        <button type="button" data-width="430" aria-pressed="false">430</button>
+        <button type="button" data-lab="reload">إعادة التحميل</button>
+      </div>
+      <div class="lab-stage" tabindex="0" role="region" aria-label="إطار الهاتف"><iframe data-lab="phone" title="MixCut بعرض الهاتف" src="./experiments-mixcut.html" width="375" height="720" allow="autoplay; clipboard-write; web-share"></iframe></div>
+    </section>
+
+    <section class="lab-card" aria-labelledby="lab-cards-title">
+      <h2 id="lab-cards-title">بطاقات وحركات</h2>
+      <div class="lab-cards">
+        <article class="fx-card fx-lift"><div class="fx-face"><strong>رفع</strong><span>ترتفع عند المرور أو التركيز</span></div></article>
+        <button class="fx-card fx-flip" type="button" aria-pressed="false" data-lab="flip"><span class="fx-inner"><span class="fx-face"><strong>قلب</strong><span>اضغط لقلبها</span></span><span class="fx-face fx-reverse" aria-hidden="true"><strong>الوجه الثاني</strong><span>اضغط للعودة</span></span></span></button>
+        <button class="fx-card fx-press" type="button"><span class="fx-face"><strong>ضغط</strong><span>تنكمش مع اللمس</span></span></button>
+      </div>
+    </section>
+
+    <section class="lab-card" aria-labelledby="lab-snippet-title">
+      <h2 id="lab-snippet-title">تجربة كرت من Uiverse</h2>
+      <p class="lab-note">الصق HTML وCSS. المعاينة في إطار معزول دون JavaScript أو شبكة، والفحص يكشف المعرّفات المتعارضة والأرقام الثابتة.</p>
+      <div class="lab-editors">
+        <label>HTML <textarea data-lab="html" dir="ltr" spellcheck="false" rows="7"></textarea></label>
+        <label>CSS <textarea data-lab="css" dir="ltr" spellcheck="false" rows="7"></textarea></label>
+      </div>
+      <ul class="lab-issues" data-lab="issues" aria-live="polite"></ul>
+      <iframe class="lab-preview" data-lab="preview" title="معاينة الكرت" sandbox=""></iframe>
+    </section>
+  </main>
+  <script type="module" src="./src/experiments/page.js"></script>
+</body>
+</html>
