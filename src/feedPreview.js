@@ -1,12 +1,11 @@
 // معاينة المقاطع داخل الخلاصة: المقطع الظاهر وحده يعمل، والضغط عليه يفتح MixCut كما كان.
 import { playWithSound } from "./lib/soundPref.js";
 import { attach } from "./mixcut/stream.js";
+import { addSoundButton } from "./soundButton.js";
 
 const VISIBLE = 0.6;
 /** تمرير سريع لا يبدأ تحميل كل ما يمر به. */
 const SETTLE_MS = 250;
-
-const SOUND_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5M21 9.5l-5 5"/></svg>`;
 
 /** من يطلب تقليل الحركة أو توفير البيانات تبقى له الصورة وزر التشغيل. */
 export const previewAllowed = () =>
@@ -123,11 +122,7 @@ export function createFeedPreview({ sound, watch }) {
   return {
     add(frame, { urls, id }) {
       if (!observer) listen();
-      const toggle = document.createElement("button");
-      Object.assign(toggle, { type: "button", className: "clip-sound", innerHTML: SOUND_ICON, hidden: true });
-      toggle.setAttribute("aria-label", "الصوت");
-      toggle.addEventListener("click", () => toggleSound(frame));
-      frame.append(toggle);
+      const toggle = addSoundButton(frame, () => toggleSound(frame));
       cards.set(frame, { urls, id, toggle, ratio: 0 });
       observer.observe(frame);
     },

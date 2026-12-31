@@ -1,12 +1,13 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
 import { createClipActions } from "./clipActions.js";
+import { createClipPlayer } from "./clipPlayer.js";
 import { createFeedPreview } from "./feedPreview.js";
 import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
 import { createApi } from "./mixcut/api.js";
 import { createFeed, shareUrl } from "./mixcut/core.js";
-import { attach, playback } from "./mixcut/stream.js";
+import { playback } from "./mixcut/stream.js";
 import { paintLoadedAvatar } from "./onboarding.js";
 
 /** التبويبات التي تعرض المقاطع. "ريلز" هو اسم تبويب MixCut الداخلي. */
@@ -121,7 +122,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
   }
 
   function pauseOthers(video) {
-    for (const { player } of cards.values()) if (player.video && player.video !== video) player.video.pause();
+    for (const { player } of cards.values()) if (player?.video && player.video !== video) player.video.pause();
   }
 
   function createCard(clip) {
@@ -152,41 +153,9 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
     el.querySelector("[data-bar]").replaceWith(createBar(clip));
     const frame = el.querySelector(".clip-frame");
     const button = el.querySelector(".clip-play");
-    const player = { video: null, stream: null };
     // صورة لم تُجهَّز بعد: تبقى الخلفية وزر التشغيل
     button.querySelector("img").addEventListener("error", (e) => e.target.remove());
-
-    function stop() {
-      player.stream?.stop();
-      if (player.video) {
-        player.video.removeAttribute("src");
-        player.video.load();
-        player.video.remove();
-      }
-      player.video = player.stream = null;
-      button.hidden = false;
-    }
-    button.addEventListener("click", () => {
-      el.querySelector(".clip-error").textContent = "";
-      const video = document.createElement("video");
-      Object.assign(video, { controls: true, playsInline: true, loop: true, poster: urls.poster });
-      const fail = () => {
-        if (player.video !== video) return;
-        stop();
-        el.querySelector(".clip-error").textContent = "تعذّر تشغيل المقطع. اضغط لإعادة المحاولة";
-      };
-      video.addEventListener("play", () => pauseOthers(video));
-      video.addEventListener("error", () => { if (video.getAttribute("src")) fail(); });
-      button.hidden = true;
-      frame.append(video);
-      player.video = video;
-      views?.watch(video, clip.id);
-      player.stream = attach(video, urls.src, fail);
-      // المتصفح قد يمنع التشغيل التلقائي بعد انتظار التحميل: تبقى أزرار الفيديو ظاهرة
-      player.stream.ready.then(() => { if (player.video === video) video.play().catch(() => {}); }, () => {});
-      video.focus();
-    });
-    return { el, frame, urls, player, stop };
+    return { el, frame, urls, button, player: null };
   }
 
   /** place يفصل بطاقة الخلاصة عن بطاقة الملف للمقطع نفسه. */
@@ -195,7 +164,13 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
     if (!cards.has(key)) {
       const created = createCard(clip);
       cards.set(key, created);
-      if (place === "feed") preview.add(created.frame, { urls: created.urls, id: clip.id });
+      const { frame, urls, button } = created;
+      if (place === "feed") preview.add(frame, { urls, id: clip.id });
+      else created.player = createClipPlayer({
+        frame, button, urls, sound, onPlay: pauseOthers,
+        onStart: (video) => views?.watch(video, clip.id),
+        onError: (text) => { created.el.querySelector(".clip-error").textContent = text; }
+      });
     }
     const { el } = cards.get(key);
     paintLoadedAvatar(el.querySelector(".mini-ava"), avatarUrl, letter);
@@ -235,7 +210,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
     /** null: لا اتصال بالخادم بعد. الزائر دون حساب يرى المقاطع العامة. */
     setClient(nextClient, nextUserId) {
       if (nextClient === client && nextUserId === userId) return;
-      for (const { stop } of cards.values()) stop();
+      for (const { player } of cards.values()) player?.stop();
       preview.reset();
       cards.clear();
       client = nextClient;
@@ -256,20 +231,20 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
     },
     /** يستبدل كل عنصر data-clip ببطاقته. إعادة الرسم لا توقف فيديو يعمل. */
     mount(root, render, authorOf) {
-      const playing = [...cards.values()].map(({ player }) => player.video).filter(video => video && !video.paused);
+      const playing = [...cards.values()].map(({ player }) => player).filter(player => player?.video && !player.video.paused);
       render();
       const byId = new Map([...saved, ...items, ...mine].map(clip => [clip.id, clip]));
       for (const slot of root.querySelectorAll("[data-clip]")) {
         const clip = byId.get(slot.dataset.clip);
         slot.replaceWith(card(root.id, clip, authorOf(clip)));
       }
-      for (const video of playing) if (video.offsetParent && video.paused) video.play().catch(() => {});
+      for (const { video, play } of playing) if (video.offsetParent && video.paused) play();
       preview.sync();
     },
     preview: { suspend: preview.suspend, resume: preview.resume },
     /** تبويب آخر مفتوح: الصوت لا يستمر من بطاقة مخفية. */
     pauseHidden() {
-      for (const { player } of cards.values()) if (player.video && !player.video.offsetParent) player.video.pause();
+      for (const { player } of cards.values()) if (player?.video && !player.video.offsetParent) player.video.pause();
     }
   };
 }

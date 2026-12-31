@@ -5,7 +5,11 @@
 .topbar{box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 2px 10px -4px rgba(74,16,44,.5)}
 .topbar .topbar-in{min-height:64px;padding-block:8px}
 .topbar .brand{font-weight:800;font-size:21px;letter-spacing:0}
-.topbar .logo{width:40px;height:40px;border-radius:12px;font-size:20px}
+/* شعار التطبيق نفسه (public/icon.svg) في دائرة بارتفاع البحث. الحرف النصي مخفي بصرياً خلفه */
+.topbar .logo{width:42px;height:42px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='none' stroke-width='72' stroke-linecap='round'%3E%3Cpath stroke='%23d6457f' d='M368 164 256 352'/%3E%3Cpath stroke='%23831843' d='M144 164 256 352'/%3E%3C/svg%3E") center/34px no-repeat;font-size:0;transition:transform .15s,box-shadow .15s}
+.topbar .brand{min-width:44px;min-height:44px;justify-content:center;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+.topbar .brand:hover .logo{box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+.topbar .brand:active .logo{transform:scale(.92)}
 .topbar .search{position:relative;max-width:440px}
 .topbar .search::before{content:"";position:absolute;inset-inline-start:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);background:var(--mut);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
 .topbar .search input{height:42px;padding-inline:40px 14px;font-size:14px;transition:box-shadow .15s}
@@ -170,6 +174,8 @@
 .clip-play:focus-visible{outline-offset:-4px}
 /* معاينة تعمل: الفيديو تحت زر التشغيل الشفاف، وزر الصوت فوقه في الزاوية */
 .previewing .clip-play>*{opacity:0}
+/* متوقف: تبقى لقطته الحالية لا صورة البداية */
+.clip-started .clip-play img{display:none}
 .clip-sound{position:absolute;top:8px;inset-inline-end:8px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(18,14,17,.6);color:#fff;cursor:pointer}
 .clip-sound[hidden]{display:none}
 .clip-sound:hover{background:rgba(18,14,17,.8)}
