@@ -320,7 +320,7 @@ function postHtml(p) {
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
       ${!p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
-      ${serverRef(p) ? extrasHtml(p, { imageState: community.imageState(p.id) }) : actionsHtml(p, commentsHtml)}
+      ${serverRef(p) ? extrasHtml(p, { imageState: community.image(p.id)?.state, imageUrl: community.image(p.id)?.url }) : actionsHtml(p, commentsHtml)}
     </article>
   `;
 }

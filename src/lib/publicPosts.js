@@ -4,7 +4,7 @@ import { safeAvatarUrl } from "./avatar.js";
 const TIMEOUT_MS = 10000;
 export const PAGE_SIZE = 20;
 /** removed_at من 20270109: طلبه يفشل قبلها، فلا تُعرض منشورات الآخرين دون الحظر والإبلاغ والإزالة. */
-const COLUMNS = "id,author_id,kind,body,media_url,has_image,repost_clip,repost_post,visibility,removed_at,created_at";
+const COLUMNS = "id,author_id,client_id,kind,body,media_url,has_image,repost_clip,repost_post,visibility,removed_at,created_at";
 const NOT_INSTALLED = ["42703", "42P01", "PGRST205", "42501"];
 const NO_NAME = "مستخدم";
 
@@ -18,7 +18,7 @@ async function run(query) {
 export function toPublicPost(row, profile) {
   return {
     id: `s-${row.id}`, author: profile?.display_name?.trim() || NO_NAME, avatarUrl: safeAvatarUrl(profile?.avatar_url),
-    type: row.kind, text: row.body, link: row.media_url, hasImage: row.has_image,
+    type: row.kind, text: row.body, link: row.media_url, hasImage: row.has_image, imagePath: `${row.author_id}/${row.client_id}.jpg`,
     clip: row.repost_clip, sharesPost: Boolean(row.repost_post),
     time: new Date(row.created_at).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" }),
     synced: true, visibility: "public", server: { id: row.id, authorId: row.author_id }
@@ -27,6 +27,12 @@ export function toPublicPost(row, profile) {
 
 export function createPublicPosts(client, userId) {
   return {
+    /** الصورة المرفوعة، بجلسة القارئ. ترمي إن لم يسمح الخادم، أو قبل 20270111. */
+    async image({ imagePath }) {
+      const { data, error } = await client.storage.from("post-images").download(imagePath);
+      if (error) throw Object.assign(new Error("image"), { code: "failed" });
+      return data;
+    },
     /** after: { created_at, id } لآخر صف وصل، أو null للأحدث. يعيد { posts, next }، وnext = null في الآخر. */
     async page(after = null) {
       let query = client.from("posts").select(COLUMNS).eq("visibility", "public").is("removed_at", null).neq("author_id", userId)
