@@ -181,3 +181,11 @@ it("المزامنة تطلب منشورات صاحب الحساب وحده: RLS
   expect(await createRemotePosts(client(true), A).list()).toMatchObject({ canShare: false });
   await expect(createRemotePosts(client(false), A).setVisibility(pid(1), "public")).rejects.toMatchObject({ code: "failed" });
 });
+
+it("الخصوصية والشروط تصفان الخيارين كما يعملان، وما لم يكتمل", () => {
+  for (const page of ["privacy", "terms"]) {
+    const text = readFileSync(`public/${page}.html`, "utf8");
+    for (const part of ['"أنا فقط"', '"الجميع"', "قيد الاستكمال"]) expect(text).toContain(part);
+    expect(text).not.toMatch(/لا يراها (غيرك بعد|مستخدم آخر\. يُحذف)/);
+  }
+});
