@@ -5,10 +5,47 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#831843" />
   <link rel="manifest" href="./manifest.json" vite-ignore />
-  <meta name="description" content="VirMix: مساحة عربية لليوميات والنقاشات والمقاطع القصيرة." />
+  <meta name="description" content="اكتشف VirMix، منصة التواصل الاجتماعي العربية التي تجمع مقاطع الفيديو القصيرة والمنشورات والنقاشات والتواصل مع الأصدقاء في مساحة واحدة." />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <link rel="canonical" href="https://virmix.app/" />
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" vite-ignore />
+  <link rel="icon" href="./favicon-96.png" sizes="96x96" type="image/png" vite-ignore />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" vite-ignore />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" vite-ignore />
-  <title>VirMix — منصة الشباب</title>
+  <title>VirMix | منصة التواصل الاجتماعي العربية</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="VirMix" />
+  <meta property="og:locale" content="ar_AR" />
+  <meta property="og:title" content="VirMix | منصة التواصل الاجتماعي العربية" />
+  <meta property="og:description" content="اكتشف VirMix، منصة التواصل الاجتماعي العربية التي تجمع مقاطع الفيديو القصيرة والمنشورات والنقاشات والتواصل مع الأصدقاء في مساحة واحدة." />
+  <meta property="og:url" content="https://virmix.app/" />
+  <meta property="og:image" content="https://virmix.app/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="VirMix | منصة التواصل الاجتماعي العربية" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://virmix.app/#organization",
+        "name": "VirMix",
+        "url": "https://virmix.app/",
+        "logo": { "@type": "ImageObject", "url": "https://virmix.app/icon-512.png", "width": 512, "height": 512 }
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://virmix.app/#website",
+        "name": "VirMix",
+        "url": "https://virmix.app/",
+        "inLanguage": "ar",
+        "publisher": { "@id": "https://virmix.app/#organization" }
+      }
+    ]
+  }
+  </script>
   <link rel="stylesheet" href="./src/styles.css" />
   <link rel="stylesheet" href="./src/home.css" />
   <link rel="stylesheet" href="./src/profileCard.css" />
@@ -18,8 +55,10 @@
   <link rel="stylesheet" href="./src/mixcut/publish.css" />
 </head>
 <body>
+  <!-- data-nosnippet: نصوص الواجهة ورسائلها لا تصلح وصفاً في نتائج البحث. لا أثر له في الصفحة نفسها، ويعمل على div وsection وspan فقط -->
   <header class="topbar">
-    <div class="topbar-in">
+    <h1 class="page-title">VirMix، منصة التواصل الاجتماعي العربية</h1>
+    <div class="topbar-in" data-nosnippet>
       <div class="search">
         <input id="q" type="search" placeholder="ابحث في VirMix" aria-label="ابحث في المنشورات" />
       </div>
@@ -39,7 +78,7 @@
     </div>
   </header>
   <!-- خارج الشريط العلوي: بعض متصفحات الهاتف تقص ما ينزل من حاوية overflow-x:clip -->
-  <div class="post-menu account-menu" id="accountMenu" role="menu" aria-label="قائمة الحساب" hidden>
+  <div class="post-menu account-menu" id="accountMenu" role="menu" aria-label="قائمة الحساب" data-nosnippet hidden>
     <button class="post-menu-item pill-profile" id="accountProfile" data-tab="حسابي" type="button" role="menuitem" tabindex="-1">الصفحة الشخصية</button>
     <button class="post-menu-item pill-saved" id="accountSaved" data-tab="محفوظ" type="button" role="menuitem" tabindex="-1">المحفوظات</button>
     <button class="post-menu-item pill-details" data-later-open type="button" role="menuitem" tabindex="-1" hidden>تفاصيل إضافية</button>
@@ -47,7 +86,7 @@
     <button class="post-menu-item pill-out" data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</button>
   </div>
 
-  <p class="net-banner" id="netBanner" role="status" hidden>لا يوجد اتصال بالإنترنت. منشوراتك على هذا الجهاز متاحة، والرسائل تُحفظ حتى تعود الشبكة.</p>
+  <div class="net-banner" id="netBanner" role="status" data-nosnippet hidden>لا يوجد اتصال بالإنترنت. منشوراتك على هذا الجهاز متاحة، والرسائل تُحفظ حتى تعود الشبكة.</div>
 
   <main class="layout">
     <aside class="card side-left">
@@ -69,7 +108,7 @@
       </nav>
     </aside>
 
-    <section class="card" id="onboardingPage" aria-labelledby="onboardingTitle" hidden>
+    <section class="card" id="onboardingPage" data-nosnippet aria-labelledby="onboardingTitle" hidden>
       <div id="onboardingWait">
         <h2>لحظة من فضلك</h2>
         <p class="muted" id="onboardingWaitText" role="status">جارٍ تجهيز حسابك…</p>
@@ -103,7 +142,7 @@
       <p class="onboarding-out"><button class="link-btn" data-sign-out type="button" hidden>تسجيل الخروج</button></p>
     </section>
 
-    <section id="feedView">
+    <section id="feedView" data-nosnippet>
       <div class="card later-card" id="laterCard" hidden>
         <div>
           <strong>إكمال الملف لاحقاً</strong>
@@ -178,7 +217,7 @@
       </div>
     </section>
 
-    <section class="card" id="inboxView" aria-label="الرسائل" hidden>
+    <section class="card" id="inboxView" data-nosnippet aria-label="الرسائل" hidden>
       <div id="inboxList">
         <div class="inbox-head">
           <strong>الرسائل</strong>
@@ -214,7 +253,7 @@
       </div>
     </section>
 
-    <section id="profilePage" aria-label="الصفحة الشخصية" hidden>
+    <section id="profilePage" data-nosnippet aria-label="الصفحة الشخصية" hidden>
       <article class="card identity">
         <div class="cover" id="idCover">
           <button class="photo-btn" data-photo-pick="cover" type="button" aria-label="إضافة صورة الغلاف"><svg class="photo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 18H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3.5"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3.5 15.5 4-3.5 2.5 2 4.5-4.5 2 1.8"/><circle class="badge" cx="17.5" cy="17.5" r="5"/><path class="badge-line add" d="M17.5 15v5M15 17.5h5"/><path class="badge-line edit" d="m15.4 19.6.4-1.8 2.9-2.9 1.4 1.4-2.9 2.9z"/></svg></button>
@@ -258,7 +297,7 @@
 
     </section>
 
-    <section id="settingsPage" aria-labelledby="settingsTitle" hidden>
+    <section id="settingsPage" data-nosnippet aria-labelledby="settingsTitle" hidden>
       <h2 id="settingsTitle">الإعدادات</h2>
 
       <p class="settings-group">الحساب</p>
@@ -321,6 +360,7 @@
     </section>
 
     <aside class="card side-right" id="launchCard" hidden>
+      <div data-nosnippet>
       <strong style="display:block;margin-bottom:6px">حالة الإطلاق</strong>
       <div class="right-item">
         <div style="font-weight:700">1. واجهة الويب (GitHub Pages)</div>
@@ -333,6 +373,7 @@
       <div class="right-item">
         <button class="btn sm ghost" style="width:100%" id="resetDemoBtn" type="button">إعادة تعيين الترحيب</button>
       </div>
+      </div>
     </aside>
   </main>
 
@@ -344,6 +385,8 @@
   </nav>
 
   <!-- method=post: لو أُرسل نموذج دون JavaScript فلن تظهر كلمة السر في العنوان -->
+  <!-- النوافذ كلها داخل غلاف واحد، دون تعديل أي منها -->
+  <div data-nosnippet>
   <dialog class="auth-screen" id="authScreen" aria-label="VirMix">
     <div class="auth-top">
       <button class="link-btn" id="authBack" data-i18n="back" type="button" hidden>رجوع</button>
@@ -533,8 +576,9 @@
       </div>
     </form>
   </dialog>
+  </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" data-nosnippet></div>
 
   <script type="module" src="./src/app.js"></script>
 </body>

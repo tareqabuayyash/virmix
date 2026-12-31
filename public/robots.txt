@@ -1,0 +1,5 @@
+# لا حجب هنا عمداً: Google يحتاج ملفات assets لعرض الصفحة، وoffline.html ممنوعة من الفهرسة بوسم noindex داخلها.
+User-agent: *
+Allow: /
+
+Sitemap: https://virmix.app/sitemap.xml

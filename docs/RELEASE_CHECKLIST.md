@@ -19,6 +19,12 @@
 - [ ] تابع بريد التواصل، ونفّذ طلبات الحذف خلال 30 يوماً. الحذف من Supabase: ‏Authentication ← Users، ويحذف الرسائل والملف الشخصي تلقائياً.
 - [ ] عند تفعيل MixCut أضف Cloudflare Stream والمقاطع والإعجابات إلى سياسة الخصوصية.
 
+## الظهور في Google
+- [ ] أضف `virmix.app` إلى [Search Console](https://search.google.com/search-console) وأثبت ملكيته بسجل DNS، ثم أرسل `https://virmix.app/sitemap.xml`.
+- [ ] اطلب فهرسة الصفحة الرئيسية من "فحص عنوان URL". تحديث العنوان والوصف في النتائج يقرره Google، وقد يستغرق أياماً أو أسابيع.
+- نص جديد في `index.html` خارج `data-nosnippet` قد يظهر في النتائج. الوسم يعمل على `div` و`section` و`span` فقط، ويفحصه `tests/seo.test.js`.
+- صفحة عامة جديدة تحتاج عنواناً ووصفاً ورابطاً معتمداً (canonical) وسطراً في `public/sitemap.xml`.
+
 ## الإشراف
 - [ ] طبّق هجرة `20261227` وفق [SUPABASE_SETUP.md](SUPABASE_SETUP.md)، وجرّب البنود الخاصة بها.
 - [ ] راجع البلاغات بانتظام. الجديد منها في SQL Editor:

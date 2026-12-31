@@ -40,6 +40,8 @@
 .bottom-nav button.active .nav-icon{fill:var(--tint);stroke-width:2.1}
 
 /* ---------- منطقة الخلاصة ---------- */
+/* عنوان الصفحة لقارئ الشاشة ومحركات البحث: الشعار في الشريط يعرض الاسم نفسه بصرياً */
+.page-title{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #feedView{width:100%;min-width:0}
 #feedView .card,#feedView .post{border-radius:16px;box-shadow:0 1px 3px rgba(74,16,44,.07)}
 
