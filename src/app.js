@@ -15,7 +15,7 @@ import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
 import { clipTotals } from "./lib/analytics.js";
 import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
-import { createPostStore } from "./lib/posts.js";
+import { createPostStore, visibilityOf } from "./lib/posts.js";
 import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
 import { createRemotePosts } from "./lib/remotePosts.js";
@@ -275,6 +275,15 @@ function paintSharers(root) {
   }
 }
 
+const VISIBILITY = {
+  public: ["منشور عام", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.4 5 12.6 0 18M12 3c-5 5.4-5 12.6 0 18"/>'],
+  friends: ["مخصص للأصدقاء", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18.2 14.4a6.5 6.5 0 0 1 3.3 5.6"/>']
+};
+function visibilityHtml(post) {
+  const [label, shape] = VISIBILITY[visibilityOf(post)];
+  return `<span class="post-visibility" role="img" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${shape}</svg></span>`;
+}
+
 function postHtml(p) {
   const commentsHtml = (p.comments || []).map(c =>
     `<div class="c-item"><strong>${esc(c.author)}:</strong> ${esc(c.text)}</div>`
@@ -287,7 +296,7 @@ function postHtml(p) {
           <div class="mini-ava"${repostOf(p) && isOwn(p) ? " data-sharer" : ""}>${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
             <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
-            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
+            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)} ${visibilityHtml(p)}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}
         </div>

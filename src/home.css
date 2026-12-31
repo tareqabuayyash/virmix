@@ -69,6 +69,9 @@
 :is(#feedView,#profileClips) .post{margin-bottom:14px;padding:var(--s4) var(--s4) 6px}
 :is(#feedView,#profileClips) .post-head{align-items:flex-start;margin-bottom:10px}
 :is(#feedView,#profileClips) .post-author{gap:var(--s3);min-width:0}
+/* مستوى الرؤية في سطر التاريخ. z-index: فوق زر صاحب المنشور الشفاف، فيظهر title */
+.post-visibility{position:relative;z-index:1;display:inline-block;margin-inline-start:2px;color:var(--mut);vertical-align:-2px}
+.post-visibility svg{display:block;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* زر شفاف فوق الصورة والاسم معاً، فتبقى بنيتهما كما هي */
 .post-author{position:relative}
 .author-link{position:absolute;inset:-4px;padding:0;border:0;border-radius:12px;background:none;cursor:pointer}

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { imageOf } from "../src/lib/media.js";
-import { createPostStore } from "../src/lib/posts.js";
+import { createPostStore, visibilityOf } from "../src/lib/posts.js";
 import { profileItems } from "../src/lib/profileContent.js";
 import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf } from "../src/lib/reposts.js";
 
@@ -91,4 +91,15 @@ it("رأس المشاركة: صورة من شارك وحده، والأصل ال
   for (const root of ["feed", "list"]) expect(app).toContain(`paintSharers(${root});`);
   const embedded = app.slice(app.indexOf("function repostHtml("), app.indexOf("const sharerAvatars"));
   expect(embedded).not.toMatch(/data-sharer|avatarUrl/);
+});
+
+it("أيقونة الرؤية: عام أو الأصدقاء، والقديم والغائب وغير المعروف عام", () => {
+  expect(visibilityOf({ visibility: "friends" })).toBe("friends");
+  for (const visibility of ["public", undefined, null, "", "private", 5, {}, "constructor"]) expect(visibilityOf({ visibility })).toBe("public");
+  expect([visibilityOf(null), visibilityOf(undefined)]).toEqual(["public", "public"]);
+  const app = read("src/app.js");
+  for (const label of ["منشور عام", "مخصص للأصدقاء"]) expect(app).toContain(`["${label}"`);
+  expect(app).toContain('role="img" aria-label="${label}" title="${label}"');
+  // رأس واحد للعادي والمشترك، فالأيقونة مرة واحدة
+  expect(app.match(/\$\{visibilityHtml\(p\)\}/g)).toHaveLength(1);
 });
