@@ -160,3 +160,10 @@ it("العرض والخلاصة يتشاركان التفضيل نفسه، ول�
   expect(app).toMatch(/preview\.suspend\(\);\s+sound\.requestByOpening\(\);\s+mixcutView\.open/);
   expect(readFileSync("src/mixcut/mixcut.js", "utf8")).not.toMatch(/setMuted|let muted/);
 });
+
+it("اللمسة التي تعيد الصوت في MixCut لا توقف الفيديو", () => {
+  const code = readFileSync("src/mixcut/mixcut.js", "utf8");
+  const tap = code.slice(code.indexOf('part("tap").addEventListener'));
+  expect(tap.indexOf("if (soundBlocked(card.video)) return;")).toBeGreaterThan(0);
+  expect(tap.indexOf("if (soundBlocked(card.video)) return;")).toBeLessThan(tap.indexOf("card.video.pause()"));
+});
