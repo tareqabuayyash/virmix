@@ -139,6 +139,9 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
     showSound();
   }
 
+  /** طلب المستخدم الصوت ومنعه المتصفح، فالمقطع يعمل مكتوماً. */
+  const soundBlocked = (video) => sound.on && video.muted && !video.paused;
+
   /** منع المتصفح الصوت قبل تفاعل المستخدم: أول نقرة في العرض تعيده، وزر الصوت له معالجه. */
   function restoreSound(event) {
     const video = cards[active]?.video;
@@ -244,6 +247,8 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
 
     part("tap").addEventListener("click", () => {
       if (!card.video) return;
+      // اللمسة التي تعيد الصوت (restoreSound) لا توقف الفيديو معها
+      if (soundBlocked(card.video)) return;
       paused = !card.video.paused;
       if (paused) card.video.pause();
       else play(card.video);

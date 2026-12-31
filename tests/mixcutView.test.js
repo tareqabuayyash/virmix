@@ -7,12 +7,13 @@ vi.mock("../src/mixcut/mixcut.js", () => ({ initMixCut }));
 const { createMixcutView } = await import("../src/mixcutView.js");
 
 const app = readFileSync("src/app.js", "utf8");
-let dialog, listeners, entries, publishCard, onClose, view;
+let covers, dialog, listeners, entries, publishCard, onClose, view;
 
 beforeEach(() => {
   initMixCut.mockClear();
   stop.mockClear();
   listeners = {};
+  covers = [];
   entries = [{ tab: "الكل" }];
   dialog = {
     root: null, open: false, setAttribute() {},
@@ -24,9 +25,9 @@ beforeEach(() => {
   // لكل مشغّل بطاقة نشر خاصة به، وpublishCard بطاقة الأحدث
   const createRoot = () => {
     const card = publishCard = { close: { disabled: false }, file: { files: [] }, captionInput: { value: "" } };
-    return { innerHTML: "", querySelector: (selector) => card[/data-publish="(\w+)"/.exec(selector)[1]] };
+    return { innerHTML: "", remove() { covers.splice(covers.indexOf(this), 1); }, querySelector: (selector) => card[/data-publish="(\w+)"/.exec(selector)[1]] };
   };
-  vi.stubGlobal("document", { createElement: (tag) => (tag === "dialog" ? dialog : createRoot()), body: { append() {} } });
+  vi.stubGlobal("document", { createElement: (tag) => (tag === "dialog" ? dialog : createRoot()), body: { append: (el) => { if (el.className === "mixcut-shield") covers.push(el); } } });
   vi.stubGlobal("addEventListener", (type, listener) => { listeners[type] = listener; });
   vi.stubGlobal("history", {
     get state() { return entries.at(-1); },
@@ -208,4 +209,21 @@ it("العرض: أزرار 44 بكسل على الأقل، واللون العن
   expect(css).toMatch(/\.mixcut-round\{[^}]*width:44px;height:44px/);
   expect(css).toContain("--mc-acc:#80143e");
   expect(css).toMatch(/\.mixcut-feed\{[^}]*overflow-y:auto;scroll-snap-type:y mandatory/);
+});
+
+it("بعد الرجوع بالزر غطاء قصير يستقبل الضغطة الثانية، لا بعد رجوع الهاتف أو Escape", () => {
+  vi.useFakeTimers();
+  view.setClient({});
+  view.open();
+  press('[data-mixcut="back"]');
+  expect([dialog.open, covers.length]).toEqual([false, 1]);
+  vi.advanceTimersByTime(400);
+  expect(covers).toHaveLength(0);
+  for (const leave of [() => history.back(), () => listeners.cancel({ target: dialog, preventDefault() {} })]) {
+    view.open();
+    leave();
+    expect([dialog.open, covers.length]).toEqual([false, 0]);
+  }
+  vi.useRealTimers();
+  expect(readFileSync("src/mixcut/mixcut.css", "utf8")).toMatch(/\.mixcut-shield\{position:fixed;inset:0;z-index:\d+\}/);
 });

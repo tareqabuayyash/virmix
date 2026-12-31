@@ -5,6 +5,9 @@ import { initMixCut } from "./mixcut/mixcut.js";
 // محتوى المقتطف من الصفحة نفسها، فلا توجد نسخة ثانية تختلف عنه
 const MARKUP = /<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1];
 
+/** ضغطة الرجوع الثانية تصل بعد إغلاق العرض، فتصيب ما كان تحته كحقل البحث. */
+const SHIELD_MS = 400;
+
 /** watch وauthorOf وcomments وsaves وlikes وsound كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
 export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, likes, sound, onProfile, onClose }) {
   let client = null;
@@ -17,15 +20,17 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
   /** يميّز هذا الفتح في سجل المتصفح عن خطوة بقيت من فتح سابق أو من قبل تحديث الصفحة. */
   let entry = null;
   let leaving = false;
+  let byTap = false;
   let changed = false;
   let goToProfile = false;
 
   const isOpen = () => Boolean(dialog?.open);
 
   /** الإغلاق يتم مع popstate لا فوراً: ضغطة ثانية قبله ترجع خطوة أخرى، فتُخرج من الموقع. */
-  function leave() {
+  function leave({ tap = false } = {}) {
     if (leaving) return;
     leaving = true;
+    byTap = tap;
     history.back();
   }
 
@@ -37,7 +42,7 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
     dialog.addEventListener("click", (event) => {
       if (!event.target.closest('[data-mixcut="back"]')) return;
       event.preventDefault();
-      leave();
+      leave({ tap: true });
     });
     // Escape يمر بالسجل أيضاً، فلا تبقى خطوة رجوع زائدة. نافذة الإبلاغ داخله لها إلغاؤها
     dialog.addEventListener("cancel", (event) => {
@@ -68,7 +73,7 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
       onChange: () => { changed = true; },
       onProfile() {
         goToProfile = true;
-        leave();
+        leave({ tap: true });
       }
     });
   }
@@ -79,7 +84,17 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
     return Boolean(part("close")?.disabled || part("file")?.files.length || part("captionInput")?.value.trim());
   }
 
+  /** عنصر فوق الصفحة لا مستمع نقرات: حقل البحث يأخذ التركيز قبل حدث click. */
+  function shield() {
+    const cover = document.createElement("div");
+    cover.className = "mixcut-shield";
+    document.body.append(cover);
+    setTimeout(() => cover.remove(), SHIELD_MS);
+  }
+
   function close() {
+    if (byTap) shield();
+    byTap = false;
     dialog.close();
     if (hasPublishWork(current)) {
       // مسودة أحدث تحل محل السابقة
