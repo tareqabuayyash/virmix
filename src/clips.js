@@ -1,5 +1,6 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
 import { createClipActions } from "./clipActions.js";
+import { createFeedPreview } from "./feedPreview.js";
 import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
@@ -32,7 +33,7 @@ export function matchClips(clips, { tab, query = "" }) {
 }
 
 /** onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد. */
-export function createClips({ cdnHost, onChange, storage, toast, getName }) {
+export function createClips({ cdnHost, onChange, storage, toast, getName, sound }) {
   let client = null;
   let userId = null;
   let api = null;
@@ -49,6 +50,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
   let turn = 0;
   /** البطاقة نفسها تبقى بين مرات الرسم، فلا يبدأ الفيديو من جديد عند الإعجاب بمنشور. */
   const cards = new Map();
+
+  const preview = createFeedPreview({ sound, watch: (video, id) => views?.watch(video, id) });
 
   const playable = (list) => list.filter(clip => playback(clip, cdnHost));
 
@@ -183,13 +186,17 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
       player.stream.ready.then(() => { if (player.video === video) video.play().catch(() => {}); }, () => {});
       video.focus();
     });
-    return { el, player, stop };
+    return { el, frame, urls, player, stop };
   }
 
   /** place يفصل بطاقة الخلاصة عن بطاقة الملف للمقطع نفسه. */
   function card(place, clip, { name: author, avatarUrl, letter, linked }) {
     const key = `${place}:${clip.id}`;
-    if (!cards.has(key)) cards.set(key, createCard(clip));
+    if (!cards.has(key)) {
+      const created = createCard(clip);
+      cards.set(key, created);
+      if (place === "feed") preview.add(created.frame, { urls: created.urls, id: clip.id });
+    }
     const { el } = cards.get(key);
     paintLoadedAvatar(el.querySelector(".mini-ava"), avatarUrl, letter);
     el.querySelector(".clip-author").textContent = author;
@@ -229,6 +236,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
     setClient(nextClient, nextUserId) {
       if (nextClient === client && nextUserId === userId) return;
       for (const { stop } of cards.values()) stop();
+      preview.reset();
       cards.clear();
       client = nextClient;
       userId = nextUserId;
@@ -256,7 +264,9 @@ export function createClips({ cdnHost, onChange, storage, toast, getName }) {
         slot.replaceWith(card(root.id, clip, authorOf(clip)));
       }
       for (const video of playing) if (video.offsetParent && video.paused) video.play().catch(() => {});
+      preview.sync();
     },
+    preview: { suspend: preview.suspend, resume: preview.resume },
     /** تبويب آخر مفتوح: الصوت لا يستمر من بطاقة مخفية. */
     pauseHidden() {
       for (const { player } of cards.values()) if (player.video && !player.video.offsetParent) player.video.pause();

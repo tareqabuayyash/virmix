@@ -5,8 +5,8 @@ import { initMixCut } from "./mixcut/mixcut.js";
 // محتوى المقتطف من الصفحة نفسها، فلا توجد نسخة ثانية تختلف عنه
 const MARKUP = /<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1];
 
-/** watch وauthorOf وcomments وsaves وlikes كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
-export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, likes, onProfile, onClose }) {
+/** watch وauthorOf وcomments وsaves وlikes وsound كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
+export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, likes, sound, onProfile, onClose }) {
   let client = null;
   let userId = null;
   let dialog = null;
@@ -64,7 +64,7 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
   function start() {
     if (!current || current.stop || !client || !isOpen()) return;
     current.stop = initMixCut({
-      client, cdnHost, startId: current.startId, watch, authorOf, comments, saves, likes, root: current.root,
+      client, cdnHost, startId: current.startId, watch, authorOf, comments, saves, likes, sound, root: current.root,
       onChange: () => { changed = true; },
       onProfile() {
         goToProfile = true;

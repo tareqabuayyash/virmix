@@ -168,6 +168,14 @@
 .clip-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .clip-play svg{position:relative;width:60px;height:60px;padding:14px;border-radius:50%;background:var(--brand);fill:#fff;box-shadow:0 2px 10px rgba(20,10,16,.35)}
 .clip-play:focus-visible{outline-offset:-4px}
+/* معاينة تعمل: الفيديو تحت زر التشغيل الشفاف، وزر الصوت فوقه في الزاوية */
+.previewing .clip-play>*{opacity:0}
+.clip-sound{position:absolute;top:8px;inset-inline-end:8px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(18,14,17,.6);color:#fff;cursor:pointer}
+.clip-sound[hidden]{display:none}
+.clip-sound:hover{background:rgba(18,14,17,.8)}
+.clip-sound:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.clip-sound svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.clip-sound[aria-pressed="false"] .on,.clip-sound[aria-pressed="true"] .off{display:none}
 .clip-error{margin:var(--s2) 0 0;color:var(--bad);font-size:13px;text-align:center}
 .clip-error:empty{display:none}
 .clip-open{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--mut);font-size:13px;text-decoration:none}
