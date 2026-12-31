@@ -15,7 +15,7 @@ import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
 import { clipTotals } from "./lib/analytics.js";
 import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
-import { createPostStore } from "./lib/posts.js";
+import { createPostStore, visibilityOf } from "./lib/posts.js";
 import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
 import { createRemotePosts } from "./lib/remotePosts.js";
@@ -27,6 +27,7 @@ import { profileBadge, statsHtml } from "./lib/profile.js";
 import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createPostMenu } from "./postMenu.js";
+import { createVisibilityMenu, visibilityHtml } from "./visibilityMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
 import { imageOf, parseMedia } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
@@ -287,7 +288,7 @@ function postHtml(p) {
           <div class="mini-ava"${repostOf(p) && isOwn(p) ? " data-sharer" : ""}>${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
             <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
-            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
+            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)} ${visibilityHtml(visibilityOf(p), { editable: postSync.canChange(p), busy: postSync.isChanging(p.id) })}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}
         </div>
@@ -354,11 +355,25 @@ for (const list of postLists) list.addEventListener("click", (e) => {
   if (!card || !button) return;
   const { act } = button.dataset;
   if (act === "menu") postMenu.open(button, card.dataset.id);
+  else if (act === "visibility") openVisibility(button, card.dataset.id);
   else if (act === "source") openMixcut(button.dataset.source);
   else if (act === "share") sharePost(card.dataset.id, list);
   else if (act === "commentToggle") card.querySelector("[data-comments]").classList.toggle("open");
   else postAction({ act, postId: card.dataset.id });
 });
+
+const visibilityMenu = createVisibilityMenu({
+  async onSelect(postId, value) {
+    const saving = postSync.setVisibility(postId, value);
+    // الرسم الفوري استبدل الزر
+    document.querySelector(`.post[data-id="${CSS.escape(postId)}"] [data-act="visibility"]`)?.focus({ preventScroll: true });
+    if (!(await saving)) toast("تعذّر حفظ الخصوصية، أعد المحاولة");
+  }
+});
+function openVisibility(button, postId) {
+  const post = visiblePosts.find(({ id }) => id === postId);
+  if (post && postSync.canChange(post) && !postSync.isChanging(postId)) visibilityMenu.open(button, postId, visibilityOf(post));
+}
 
 /** ينشر المشاركة في الملف. ما يقرؤه المستخدم يبقى مكانه، مع أن المنشور الجديد يأتي فوقه. يرمي إن امتلأت المساحة. */
 function publishRepost(source, comment) {

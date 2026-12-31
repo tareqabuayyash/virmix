@@ -4,6 +4,11 @@ export const normalizePosts = (list) => (Array.isArray(list) ? list : [])
   .filter(p => p && typeof p === "object")
   .map(p => hasText(p.author) ? p : { ...p, author: "مستخدم" });
 
+/**
+ * private ما لم يؤكد الخادم أنه عام: منشور قديم، أو لم يصل بعد، أو قيمته غير معروفة. الحماية نفسها في RLS (20270108).
+ */
+export const visibilityOf = (post) => (post?.synced === true && post.visibility === "public" ? "public" : "private");
+
 const KEY = "virmix_pro_v1";
 
 /** المنشورات على هذا الجهاز. seed(): ما يُحفظ عند أول تشغيل. save يرمي إن امتلأت مساحة المتصفح. */
