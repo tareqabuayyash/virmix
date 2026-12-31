@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { createClipActions, createClipComments, shareLink } from "../src/clipActions.js";
+import { createClipActions, createClipComments } from "../src/clipActions.js";
 import { clipSignals, rankItems } from "../src/lib/rank.js";
 import { createLike } from "../src/mixcut/core.js";
 
@@ -8,26 +8,7 @@ const memory = (values = {}) => {
   const store = new Map(Object.entries(values));
   return { getItem: k => store.get(k) ?? null, setItem: (k, v) => void store.set(k, v) };
 };
-const link = { url: "https://virmix.app/mixcut.html?v=a", text: "وصف" };
 const fails = (name) => vi.fn(async () => { throw Object.assign(new Error(name), { name }); });
-
-it("المشاركة: نافذة الهاتف، والنسخ لغيره", async () => {
-  const nav = { share: vi.fn(async () => {}), clipboard: { writeText: vi.fn(async () => {}) } };
-  expect(await shareLink(link, { nav, touch: true })).toBe("shared");
-  expect(nav.share).toHaveBeenCalledWith({ title: "MixCut", ...link });
-  expect(nav.clipboard.writeText).not.toHaveBeenCalled();
-  expect(await shareLink(link, { nav, touch: false })).toBe("copied");
-  expect(nav.clipboard.writeText).toHaveBeenCalledWith(link.url);
-});
-
-it("المشاركة: الإلغاء لا ينسخ، وتعذّر النافذة ينسخ، ومنع النسخ يُبلَّغ", async () => {
-  const clipboard = { writeText: vi.fn(async () => {}) };
-  expect(await shareLink(link, { nav: { share: fails("AbortError"), clipboard }, touch: true })).toBe("cancelled");
-  expect(clipboard.writeText).not.toHaveBeenCalled();
-  expect(await shareLink(link, { nav: { share: fails("NotAllowedError"), clipboard }, touch: true })).toBe("copied");
-  expect(await shareLink(link, { nav: { clipboard: { writeText: fails("NotAllowedError") } }, touch: true })).toBe("failed");
-  expect(await shareLink(link, { nav: {}, touch: false })).toBe("failed");
-});
 
 it("التعليقات: لكل مقطع قائمته وتبقى بعد إعادة الفتح، والفارغ يُهمل والطويل يُقص", () => {
   const storage = memory();
@@ -85,28 +66,4 @@ it("إعجاب واحد لكل مقطع: العرض والبطاقات يتحد�
   likes.bind(clip, (state) => seen.viewer.push(state));
   expect(seen.viewer.at(-1)).toEqual(on);
   expect(seen.other).toEqual([off]);
-});
-
-it("مشاركة البطاقة: نافذة النظام أولاً، ونسخ الرابط مباشرة من المزيد", () => {
-  const source = readFileSync("src/clipActions.js", "utf8");
-  expect(source).toMatch(/onShare: \(\) => share\(clip, true\), onCopy: \(\) => share\(clip, false\)/);
-  const sheet = readFileSync("src/shareSheet.js", "utf8");
-  for (const label of ["مشاركة", "المزيد", "نسخ الرابط", "فتح في MixCut"]) expect(sheet).toContain(`["${label}"`);
-  expect(sheet).toContain('aria-label="إغلاق"');
-});
-
-it("لوحتا المشاركة: الأساسي عنابي و\"المزيد\" أهدأ، بارتفاع ومسافة واحدة", () => {
-  const card = readFileSync("src/home.css", "utf8");
-  const view = readFileSync("src/mixcut/mixcut.css", "utf8");
-  for (const css of [card, view]) {
-    expect(css).toMatch(/share-options\{display:grid;grid-template-columns:1fr 1fr;gap:12px\}/);
-    const height = Number(/(?:\.share-option|\.mixcut-share-options \.mixcut-option)\{[^}]*?[;{]height:(\d+)px/.exec(css)[1]);
-    expect(height).toBeGreaterThanOrEqual(56);
-    expect(height).toBeLessThanOrEqual(60);
-  }
-  expect(card).toMatch(/\.share-option\[data-share="share"\]\{[^}]*background:var\(--brand\)/);
-  expect(view).toMatch(/\.mixcut-option:first-child\{[^}]*background:var\(--mc-acc\)/);
-  const page = readFileSync("mixcut.html", "utf8");
-  expect(page).toMatch(/data-mixcut="shareMore"[^]*?<\/svg>المزيد<\/button>/);
-  expect(page + readFileSync("src/shareSheet.js", "utf8")).not.toContain("خيارات أخرى");
 });

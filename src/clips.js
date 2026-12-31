@@ -6,9 +6,11 @@ import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
 import { createApi } from "./mixcut/api.js";
+import { clipLabel } from "./lib/reposts.js";
 import { createFeed, shareUrl } from "./mixcut/core.js";
 import { playback } from "./mixcut/stream.js";
 import { paintLoadedAvatar } from "./onboarding.js";
+import { openRepostSheet } from "./repostSheet.js";
 
 /** التبويبات التي تعرض المقاطع. "ريلز" هو اسم تبويب MixCut الداخلي. */
 const CLIP_TABS = ["الكل", "ريلز"];
@@ -33,8 +35,11 @@ export function matchClips(clips, { tab, query = "" }) {
   return clips.filter(({ caption }) => !q || `${caption} mixcut`.toLowerCase().includes(q));
 }
 
-/** onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد. */
-export function createClips({ cdnHost, onChange, storage, toast, getName, sound }) {
+/**
+ * onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد.
+ * repost(source, comment): ينشر مشاركة في الملف. getSharedIds: معرّفات المقاطع التي شاركها المستخدم.
+ */
+export function createClips({ cdnHost, onChange, storage, toast, getName, sound, repost, getSharedIds = () => [] }) {
   let client = null;
   let userId = null;
   let api = null;
@@ -46,6 +51,9 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
   let mine = [];
   const savedIds = createSavedClips(storage);
   let saved = [];
+  /** أصول المشاركات في الملف. sharedReady: وصل الرد، فالغائب منها أُزيل فعلاً. */
+  let shared = [];
+  let sharedReady = false;
   let status = "idle";
   // نتيجة طلب سبق تبديل الحساب أو التحديث تُهمل
   let turn = 0;
@@ -101,6 +109,29 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
     } catch { /* تبقى المعرّفات محفوظة، ويُعاد الطلب مع التحديث التالي */ }
   }
 
+  async function loadShared() {
+    const current = turn;
+    const ids = getSharedIds();
+    if (!ids.length) return void (sharedReady = true);
+    try {
+      const { data, error } = await client.from("mixcut_cards").select(COLUMNS).in("id", ids).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+      if (error || current !== turn) return;
+      shared = playable(data);
+      sharedReady = true;
+      onChange();
+    } catch { /* المشاركة تقول إن الأصل غير ظاهر الآن، ويُعاد الطلب مع التحديث التالي */ }
+  }
+
+  const find = (id) => [...items, ...mine, ...saved, ...shared].find(clip => clip.id === id);
+
+  function share(clip) {
+    openRepostSheet({
+      label: clipLabel(mine.some(({ id }) => id === clip.id) ? getName() : null), text: clip.caption, clip: true,
+      image: playback(clip, cdnHost).poster, url: shareUrl(clip.id, location.href), toast,
+      onPublish: (comment) => repost({ kind: "clip", id: clip.id }, comment)
+    });
+  }
+
   /** يعيد التحميل من البداية. القائمة الظاهرة تبقى حتى تصل الجديدة، أو إن فشل الطلب. */
   async function refresh() {
     if (!client || !cdnHost) return;
@@ -108,6 +139,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
     const current = turn;
     if (userId) loadMine();
     loadSaved();
+    loadShared();
     const fresh = createFeed(api.feed);
     if (!items.length) {
       feed = fresh;
@@ -204,6 +236,13 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
         return on;
       }
     },
+    /** المقطع إن كان معروفاً للصفحة، وإلا undefined. */
+    find,
+    share,
+    poster: (clip) => playback(clip, cdnHost).poster,
+    get sharedReady() { return sharedReady; },
+    /** مقطع شوركَ من عرض MixCut قد لا يكون في ما حمّلته الصفحة. */
+    remember(clip) { if (!find(clip.id)) shared = [...shared, clip]; },
     isMine: (id) => mine.some(clip => clip.id === id),
     get status() { return status; },
     get hasMore() { return Boolean(feed) && !feed.done; },
@@ -216,7 +255,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
       client = nextClient;
       userId = nextUserId;
       api = client && createApi(client);
-      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName });
+      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share });
       views = client && userId && createViewTracker({
         storage, storageKey: `virmix_views_v1:${userId}`,
         async send(id) {
@@ -227,6 +266,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound 
       items = [];
       mine = [];
       saved = [];
+      shared = [];
+      sharedReady = false;
       refresh();
     },
     /** يستبدل كل عنصر data-clip ببطاقته. إعادة الرسم لا توقف فيديو يعمل. */
