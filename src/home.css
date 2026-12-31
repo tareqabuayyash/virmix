@@ -165,6 +165,12 @@
 
 /* ---------- مقاطع MixCut في الخلاصة والملف ---------- */
 #homeComposer{margin-bottom:14px}
+/* الكمبيوتر: عمود قراءة واحد في وسط منطقة المنشورات. لوحة التحليلات تبقى بالعرض الكامل */
+@media(min-width:921px){
+  #feed,#homeComposer,#laterCard{max-width:640px;margin-inline:auto}
+  #homeComposer{margin-bottom:18px}
+  #feed .post{margin-bottom:18px;padding:20px 20px 8px}
+}
 .feed-state{text-align:center;padding:var(--s4)}
 .clip{min-width:0;overflow-wrap:anywhere}
 .clip .clip-author{font-size:14px;font-weight:700}
