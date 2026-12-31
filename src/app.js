@@ -382,6 +382,8 @@ document.addEventListener("click", (e) => {
   // MixCut غير مفعّل: يبقى التبويب قائمة عادية بمنشورات النوع القديمة
   if (nav.dataset.tab === "ريلز" && mixcutReady) return openMixcut();
   activeTab = nav.dataset.tab;
+  // الشعار يعود إلى الرئيسية كاملة، لا إلى نتائج بحث سابق
+  if (nav.id === "homeBtn") document.getElementById("q").value = queryText = "";
   renderFeed();
   if (nav.matches("#homeBtn,#accountProfile,#accountSaved,.author-link")) scrollTo({ top: 0 });
   if (activeTab === ANALYTICS_TAB) {

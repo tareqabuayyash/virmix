@@ -14,6 +14,7 @@
 | `supabase/functions/mixcut/index.ts` | تشغيل الدالة وقراءة الأسرار |
 | `mixcut.html` | الصفحة، وداخل `<main>` المقتطف القابل للنقل |
 | `src/mixcut/mixcut.js` و`mixcut.css` | المشغّل والرفع والتنسيق |
+| `src/clipPlayer.js` و`src/soundButton.js` | مشغّل مقاطع الصفحة الشخصية، وزر الصوت المشترك مع الخلاصة |
 | `src/feedPreview.js` | معاينة المقطع الظاهر داخل الخلاصة، واحد في كل مرة |
 | `src/lib/soundPref.js` | تفضيل الصوت المشترك `virmix_sound_pref` |
 | `src/mixcutView.js` | يعرض المشغّل نفسه بملء الشاشة فوق الصفحة الرئيسية |
