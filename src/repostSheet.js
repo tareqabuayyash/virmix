@@ -91,7 +91,7 @@ function build() {
       <div class="repost-foot">
         <p class="repost-error" data-repost="error" role="alert"></p>
         <button class="repost-publish" data-repost="publish" type="submit"><span class="repost-spinner" aria-hidden="true"></span><span data-repost="publishText">نشر في ملفي</span></button>
-        <p class="repost-note">تظهر لك وحدك كبقية منشوراتك، ولا يراها غيرك بعد.</p>
+        <p class="repost-note">تظهر لك وحدك افتراضياً.</p>
       </div>
       <div class="repost-done">
         <span class="repost-check">${icon("M5 12.5l4.5 4.5L19 7.5")}</span>

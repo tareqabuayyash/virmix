@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { createPostSafety, SAFETY_ERRORS, serverRef } from "../src/lib/postSafety.js";
 
 const user = (n) => `00000000-0000-4000-8000-00000000000${n}`;
 const [A, B, C] = [1, 2, 3].map(user);
@@ -113,4 +114,39 @@ it("الزائر لا يستنتج الصاحب أو الإزالة، والدا
   await block(A, B);
   expect((await as(C, "select private.hides_post($1, $2) as hidden", [open, A])).rows).toEqual([{ hidden: false }]);
   await expect(as(null, "select private.hides_post($1, $2)", [open, A])).rejects.toMatchObject({ code: "42501" });
+});
+
+const ref = (extra) => ({ author: "ليلى", server: { id: user(5), authorId: A, ...extra } });
+
+it("مرجع الخادم: معرّفان صالحان معاً، وإلا فالمنشور محلي", () => {
+  expect(serverRef(ref())).toEqual({ id: user(5), authorId: A });
+  for (const post of [null, {}, { server: null }, ref({ id: "p-1" }), ref({ authorId: undefined }), ref({ id: "x),or(1" })]) expect(serverRef(post)).toBeNull();
+});
+
+it("الخدمة: الأسماء والمعاملات مطابقة للهجرة، ولكل خطأ رسالة", async () => {
+  const calls = [];
+  const service = (error = null) => createPostSafety({ rpc: (...args) => { calls.push(args); return { abortSignal: async () => ({ error }) }; } });
+  await service().report(user(5), "spam");
+  await service().block(A);
+  expect(calls).toEqual([["report_post", { p_post_id: user(5), p_reason: "spam" }], ["block_user", { p_user_id: A }]]);
+  for (const [error, code] of [
+    [{ code: "PGRST202", message: "x" }, "unavailable"], [{ code: "PT404", message: "post_not_found" }, "post_not_found"],
+    [{ code: "PT429", message: "rate_limited" }, "rate_limited"], [{ code: "", message: "TimeoutError" }, "failed"]
+  ]) {
+    await expect(service(error).report(user(5), "spam")).rejects.toMatchObject({ code });
+    expect(SAFETY_ERRORS[code]).toBeTruthy();
+  }
+});
+
+it("الواجهة لا تخفي المنشور ولا تعلن نجاحاً قبل رد الخادم، ومنشور الخادم لا يمر بالبلاغ المحلي", () => {
+  const app = readFileSync("src/app.js", "utf8");
+  const body = (name) => app.slice(app.indexOf(`function ${name}(`), app.indexOf("\n}", app.indexOf(`function ${name}(`)));
+  expect(body("reportServerPost")).toMatch(/if \(!\(await onServer\([^\n]*\)\)\) return;\s*dropServerPosts/);
+  expect(body("blockServerAuthor")).toMatch(/if \(!\(await onServer\([^\n]*\)\)\) return;\s*dropServerPosts/);
+  // "التراجع من الرسائل" وعد صحيح فوراً
+  expect(body("blockServerAuthor")).toContain('new Event("virmix:blocked")');
+  expect(readFileSync("src/inbox.js", "utf8")).toContain('addEventListener("virmix:blocked", () => renderList())');
+  for (const [name, target] of [["reportPost", "reportServerPost"], ["blockAuthor", "blockServerAuthor"]]) {
+    expect(body(name)).toMatch(new RegExp(`\\{\\s*if \\(serverRef\\(post\\)\\) return ${target}\\(post\\);`));
+  }
 });
