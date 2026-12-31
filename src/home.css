@@ -6,18 +6,18 @@
 .topbar .topbar-in{min-height:64px;padding-block:8px}
 .topbar .brand{font-weight:800;font-size:21px;letter-spacing:0}
 /* شعار التطبيق نفسه (public/icon.svg) في دائرة بارتفاع البحث. الحرف النصي مخفي بصرياً خلفه */
-.topbar .logo{width:42px;height:42px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='none' stroke-width='72' stroke-linecap='round'%3E%3Cpath stroke='%23d6457f' d='M368 164 256 352'/%3E%3Cpath stroke='%23831843' d='M144 164 256 352'/%3E%3C/svg%3E") center/34px no-repeat;font-size:0;transition:transform .15s,box-shadow .15s}
+.topbar .logo{width:44px;height:44px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='none' stroke-width='72' stroke-linecap='round'%3E%3Cpath stroke='%23d6457f' d='M368 164 256 352'/%3E%3Cpath stroke='%23831843' d='M144 164 256 352'/%3E%3C/svg%3E") center/34px no-repeat;font-size:0;transition:transform .15s,box-shadow .15s}
 .topbar .brand{min-width:44px;min-height:44px;justify-content:center;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
 .topbar .brand:hover .logo{box-shadow:0 0 0 3px rgba(255,255,255,.3)}
 .topbar .brand:active .logo{transform:scale(.92)}
 .topbar .search{position:relative;max-width:440px}
 .topbar .search::before{content:"";position:absolute;inset-inline-start:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);background:var(--mut);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
-.topbar .search input{height:42px;padding-inline:40px 14px;font-size:14px;transition:box-shadow .15s}
+.topbar .search input{height:44px;padding-inline:40px 14px;font-size:14px;transition:box-shadow .15s}
 .topbar .search input::placeholder{color:var(--mut);opacity:1}
 .topbar .search input:focus{outline:0;box-shadow:0 0 0 3px rgba(255,255,255,.4)}
 .topbar .search:focus-within::before{background:var(--acc)}
-.topbar .btn.sm{min-height:42px;padding-inline:18px;border-radius:var(--radius-pill);font-size:13.5px}
-.topbar .profile-chip{min-height:42px;transition:background .15s}
+.topbar .btn.sm{min-height:44px;padding-inline:18px;border-radius:var(--radius-pill);font-size:13.5px}
+.topbar .profile-chip{min-height:44px;transition:background .15s}
 .topbar .chip-avatar{width:34px;height:34px}
 @media(min-width:921px){.topbar .profile-chip{max-width:320px}}
 
@@ -37,12 +37,12 @@
   .layout:has(> #launchCard:not([hidden])){grid-template-columns:216px minmax(0,1fr) 250px}
 }
 .side-left .legal-links{gap:2px 6px;margin:var(--s2) 0 0;padding:var(--s2) 12px 4px;font-size:12px;border-top:1px solid var(--edge)}
-.side-left .legal-links a{color:var(--mut);text-decoration:none}
+.side-left .legal-links a{display:inline-flex;align-items:center;min-height:26px;color:var(--mut);text-decoration:none}
 .side-left .legal-links a:hover{color:var(--acc);text-decoration:underline}
 
 /* ---------- الشريط السفلي (الهاتف) ---------- */
 .bottom-nav{padding:4px 6px calc(4px + env(safe-area-inset-bottom));border-top-color:var(--edge);box-shadow:0 -2px 12px -8px rgba(74,16,44,.2)}
-.bottom-nav button{display:flex;flex:1 1 0;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:54px;padding:4px 2px;border-radius:12px;font-size:11.5px;font-weight:600;line-height:1.5;white-space:nowrap;transition:color .15s}
+.bottom-nav button{display:flex;flex:1 1 0;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:54px;padding:4px 2px;border-radius:12px;font-size:12px;font-weight:600;line-height:1.5;white-space:nowrap;transition:color .15s}
 .bottom-nav .nav-icon{width:24px;height:24px}
 .bottom-nav button:hover{color:var(--brand)}
 .bottom-nav button.active{background:none;box-shadow:none;color:var(--brand);font-weight:800}
@@ -188,6 +188,8 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 .community-extras .btn{min-height:44px;margin-top:var(--s2)}
 .community-link{display:inline-flex;align-items:center;gap:var(--s1);max-width:100%;min-height:44px;color:var(--acc);font-size:14px;overflow-wrap:anywhere}
 
+:is(.later-card,.feed-state) .btn.sm{min-height:44px}
+
 /* ---------- الإعجاب والتعليق على المنشورات العامة ---------- */
 .post-interactions[hidden]{display:none}
 .ix-extras{display:contents}
@@ -216,7 +218,8 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 .clip-meta{display:flex;flex-wrap:wrap;column-gap:var(--s3)}
 .clip-views{white-space:nowrap}
 .clip-views:empty{display:none}
-.clip-frame{position:relative;width:min(100%,300px);aspect-ratio:9/16;margin:var(--s3) auto 0;overflow:hidden;border-radius:14px;background:var(--tint);box-shadow:0 0 0 1px var(--edge)}
+/* الشاشة القصيرة: المقطع كاملاً بين الشريطين العلوي والسفلي، فلا يغطيه أحدهما */
+.clip-frame{position:relative;width:min(100%,300px,max(200px,(100svh - 150px)*9/16));aspect-ratio:9/16;margin:var(--s3) auto 0;overflow:hidden;border-radius:14px;background:var(--tint);box-shadow:0 0 0 1px var(--edge)}
 .clip-frame video,.clip-play{position:absolute;inset:0;width:100%;height:100%}
 .clip-frame video{object-fit:contain;background:var(--tint)}
 .clip-play{display:grid;place-items:center;padding:0;border:0;background:none;cursor:pointer}

@@ -1,7 +1,7 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
 import { createClipActions } from "./clipActions.js";
 import { createClipPlayer } from "./clipPlayer.js";
-import { createFeedPreview } from "./feedPreview.js";
+import { createFeedPreview, previewAllowed } from "./feedPreview.js";
 import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
@@ -59,6 +59,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
   let turn = 0;
   /** البطاقة نفسها تبقى بين مرات الرسم، فلا يبدأ الفيديو من جديد عند الإعجاب بمنشور. */
   const cards = new Map();
+  let hurried = false;
 
   const preview = createFeedPreview({ sound, watch: (video, id) => views?.watch(video, id) });
 
@@ -157,6 +158,18 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     for (const { player } of cards.values()) if (player?.video && player.video !== video) player.video.pause();
   }
 
+  /** أول مقطع في الخلاصة: صورته تُطلب فوراً، والاتصال الذي يحتاجه البث (بنمط CORS) يُفتح معها. */
+  function hurry(image) {
+    if (hurried) return;
+    hurried = true;
+    image.loading = "eager";
+    image.fetchPriority = "high";
+    if (!previewAllowed()) return;
+    const link = document.createElement("link");
+    Object.assign(link, { rel: "preconnect", href: `https://${cdnHost}`, crossOrigin: "anonymous" });
+    document.head.append(link);
+  }
+
   function createCard(clip) {
     const urls = playback(clip, cdnHost);
     const el = document.createElement("article");
@@ -197,8 +210,10 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       const created = createCard(clip);
       cards.set(key, created);
       const { frame, urls, button } = created;
-      if (place === "feed") preview.add(frame, { urls, id: clip.id });
-      else created.player = createClipPlayer({
+      if (place === "feed") {
+        hurry(button.querySelector("img"));
+        preview.add(frame, { urls, id: clip.id });
+      } else created.player = createClipPlayer({
         frame, button, urls, sound, onPlay: pauseOthers,
         onStart: (video) => views?.watch(video, clip.id),
         onError: (text) => { created.el.querySelector(".clip-error").textContent = text; }

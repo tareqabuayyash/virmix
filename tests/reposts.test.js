@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { imageOf } from "../src/lib/media.js";
+import { sharePreview } from "../src/lib/media.js";
 import { createPostStore } from "../src/lib/posts.js";
 import { profileItems } from "../src/lib/profileContent.js";
 import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf } from "../src/lib/reposts.js";
@@ -55,10 +55,21 @@ it("إشارة المصدر: صاحب المقطع لا يُذكر إلا لمق
   expect([clipLabel("طارق"), clipLabel(null), postLabel("ليلى")]).toEqual(["مشاركة من طارق / MixCut", "مشاركة من مجتمع VirMix / MixCut", "مشاركة من ليلى"]);
 });
 
-it("صورة المعاينة: صور المنشور وحدها", () => {
+it("معاينة المشاركة: فيديو وصورة ونص، والمرفق الخارجي يُذكر موقعه ولا يُحمَّل", () => {
   const image = "data:image/jpeg;base64,AAAA";
-  expect([imageOf(image), imageOf("https://a.test/x.png"), imageOf("https://a.test/x.mp4"), imageOf("https://youtu.be/abc"), imageOf("javascript:alert(1)"), imageOf("")])
-    .toEqual([image, "https://a.test/x.png", null, null, null, null]);
+  expect(sharePreview(image)).toEqual({ kind: "image", image, host: null });
+  expect(sharePreview("https://a.test/x.png")).toEqual({ kind: "image", image: null, host: "a.test" });
+  for (const url of ["https://a.test/x.mp4", "https://youtu.be/abc"]) expect(sharePreview(url)).toMatchObject({ kind: "video", image: null });
+  for (const url of ["javascript:alert(1)", "data:image/svg+xml,x", "", undefined]) expect(sharePreview(url)).toEqual({ kind: "text", image: null, host: null });
+  const app = read("src/app.js");
+  expect(app).toContain('${sharePreview(source.media).host ? linkHtml(source.media) : mediaHtml(source)}');
+  expect(read("src/repostSheet.js")).toContain('{ video: "فيديو", image: "صورة", text: "نص" }');
+});
+
+it("النسخ الممنوع يُكمَل داخل اللوحة، دون نافذة من المتصفح", () => {
+  const sheet = read("src/repostSheet.js");
+  expect(sheet).not.toMatch(/\b(prompt|alert|confirm|open)\(/);
+  expect(sheet).toMatch(/catch \{[^]*?\$\("manual"\)\.hidden = false;[^]*?select\(\)/);
 });
 
 it("لا نافذة مشاركة للنظام في أي ملف، وكل أزرار المشاركة تفتح اللوحة نفسها", () => {

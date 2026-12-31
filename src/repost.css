@@ -33,6 +33,7 @@
 .repost-kind{padding:1px 10px;border-radius:99px;background:var(--r-tint);color:var(--r-brand);font-size:12px;font-weight:700}
 .repost-source strong{color:var(--r-txt);font-size:14.5px;line-height:1.6;overflow-wrap:anywhere}
 .repost-source p{display:-webkit-box;margin:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;color:var(--r-mut);font-size:14px;line-height:1.75;overflow-wrap:anywhere}
+.repost-source .repost-host{font-size:12.5px}
 .repost-source p:empty,.repost-error:empty{display:none}
 
 .repost-field{display:grid;gap:6px}
@@ -40,8 +41,9 @@
 .repost-field-head span{color:var(--r-mut);font-size:12.5px;font-weight:500}
 /* 16 بكسل يمنع تكبير الصفحة عند الكتابة على الآيفون */
 .repost-sheet textarea{display:block;width:100%;min-height:76px;padding:11px 14px;border:1px solid var(--r-line);border-radius:14px;background:#fff;color:var(--r-txt);font-size:16px;line-height:1.6;resize:none}
+.repost-sheet input{width:100%;min-width:0;min-height:44px;padding:8px 14px;border:1px solid var(--r-line);border-radius:14px;background:#faf6f8;color:var(--r-txt);font:inherit;font-size:16px;text-overflow:ellipsis}
 .repost-sheet textarea::placeholder{color:var(--r-mut);opacity:1}
-.repost-sheet textarea:focus{outline:0;border-color:var(--r-brand);box-shadow:0 0 0 3px var(--r-tint)}
+.repost-sheet :is(textarea,input):focus{outline:0;border-color:var(--r-brand);box-shadow:0 0 0 3px var(--r-tint)}
 
 /* زر النشر يبقى ظاهراً أسفل اللوحة مهما قصرت الشاشة */
 .repost-foot{position:sticky;bottom:0;z-index:1;display:grid;gap:10px;margin:0 -20px;padding:4px 20px 16px;background:#fff}

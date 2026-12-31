@@ -11,13 +11,21 @@ let dialog = null;
 let current = null;
 const $ = (name) => dialog.querySelector(`[data-repost="${name}"]`);
 
-async function copyLink({ url, toast }) {
+const KINDS = { video: "فيديو", image: "صورة", text: "نص" };
+
+async function copyLink() {
+  const job = current;
   try {
-    await navigator.clipboard.writeText(url);
-    toast("نُسخ الرابط");
+    await navigator.clipboard.writeText(job.url);
+    if (current === job) dialog.close();
+    job.toast("نُسخ الرابط");
   } catch {
-    // المتصفح منع النسخ: يبقى الرابط قابلاً للنسخ يدوياً
-    prompt("انسخ رابط المقطع:", url);
+    if (!dialog.open || current !== job) return;
+    // المتصفح منع النسخ: يظهر الرابط محدداً داخل اللوحة نفسها، لا في نافذة من المتصفح
+    $("manual").hidden = false;
+    $("link").value = job.url;
+    $("link").focus();
+    $("link").select();
   }
 }
 
@@ -82,7 +90,12 @@ function build() {
           <span class="repost-kind" data-repost="kind"></span>
           <strong data-repost="label"></strong>
           <p data-repost="text" dir="auto"></p>
+          <p class="repost-host" data-repost="host"></p>
         </div>
+      </div>
+      <div class="repost-field" data-repost="manual" hidden>
+        <div class="repost-field-head"><label for="repostLink">انسخ الرابط من هنا</label></div>
+        <input id="repostLink" data-repost="link" type="text" dir="ltr" readonly />
       </div>
       <div class="repost-field">
         <div class="repost-field-head"><label for="repostComment">تعليقك <span>(اختياري)</span></label><span data-repost="count" dir="ltr" aria-hidden="true"></span></div>
@@ -118,10 +131,7 @@ function build() {
     toggleMenu($("menu").hidden);
     if (!$("menu").hidden) $("copy").focus();
   });
-  $("copy").addEventListener("click", () => {
-    dialog.close();
-    copyLink(current);
-  });
+  $("copy").addEventListener("click", copyLink);
   $("close").addEventListener("click", () => dialog.close());
   $("comment").addEventListener("input", showCount);
   $("form").addEventListener("submit", publish);
@@ -132,10 +142,11 @@ function build() {
 }
 
 /**
- * label: إشارة المصدر. image: رابط صورة أو null. clip: صورة طولية وعلامة تشغيل. url: رابط عام للأصل، ودونه تختفي "خيارات أخرى".
+ * label: إشارة المصدر. kind: video أو image أو text. image: صورة من الجهاز أو من VirMix وحدهما، أو null. host: موقع مرفق خارجي لا يُحمَّل هنا.
+ * clip: صورة طولية وعلامة تشغيل. url: رابط عام للأصل، ودونه تختفي "خيارات أخرى".
  * onPublish(comment): يرمي إن تعذّر الحفظ، فتبقى اللوحة وما كُتب فيها. onDone: بعد الإغلاق إثر النشر.
  */
-export function openRepostSheet({ label, text = "", image = null, clip = false, url = null, toast, onPublish, onDone }) {
+export function openRepostSheet({ label, text = "", clip = false, kind = clip ? "video" : "text", image = null, host = null, url = null, toast, onPublish, onDone }) {
   if (!dialog) build();
   current = { url, toast, onPublish, onDone };
   $("form").reset();
@@ -143,7 +154,9 @@ export function openRepostSheet({ label, text = "", image = null, clip = false, 
   showCount();
   toggleMenu(false);
   $("more").hidden = !url;
-  $("kind").textContent = clip ? "فيديو" : image ? "صورة" : "منشور";
+  $("manual").hidden = true;
+  $("kind").textContent = KINDS[kind];
+  $("host").textContent = host ? `مرفق من موقع خارجي لا يُحمَّل هنا: \u2068${host}\u2069` : "";
   $("label").textContent = label;
   $("text").textContent = text || (clip ? "مقطع بلا وصف" : "");
   const thumb = $("thumb");

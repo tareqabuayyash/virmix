@@ -1,7 +1,7 @@
 import { initAccountMenu } from "./accountMenu.js";
 import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
-import { createCommunityFeed, extrasHtml, stateHtml } from "./communityFeed.js";
+import { createCommunityFeed, extrasHtml, linkHtml, stateHtml } from "./communityFeed.js";
 import { createSoundPref } from "./lib/soundPref.js";
 import { sharedId } from "./mixcut/core.js";
 import { createMixcutView } from "./mixcutView.js";
@@ -34,7 +34,7 @@ import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createVisibilityMenu, visibilityHtml } from "./visibilityMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
-import { imageOf, parseMedia } from "./lib/media.js";
+import { parseMedia, sharePreview } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
 let activeTab = "الكل";
@@ -292,7 +292,7 @@ function repostHtml(post) {
   const source = visiblePosts.find(({ id }) => id === ref.id);
   if (!source) return goneHtml("المنشور الأصلي لم يعد متاحاً");
   return `<div class="repost"><div class="repost-from">${SHARE_ICON}${esc(postLabel(source.author))}</div>
-    ${source.text ? `<p dir="auto">${esc(source.text)}</p>` : ""}${mediaHtml(source)}</div>`;
+    ${source.text ? `<p dir="auto">${esc(source.text)}</p>` : ""}${sharePreview(source.media).host ? linkHtml(source.media) : mediaHtml(source)}</div>`;
 }
 
 /** عنصر الصورة نفسه يبقى بين مرات الرسم، فلا يعود الحرف لحظة عند كل إعجاب. */
@@ -448,8 +448,10 @@ function sharePost(postId, list) {
   }
   const original = visiblePosts.find(({ id }) => id === source.id);
   if (!original) return toast("المحتوى الأصلي لم يعد متاحاً");
+  const preview = sharePreview(original.media);
   openRepostSheet({
-    label: postLabel(original.author), text: original.text, image: postImages.url(original.id) ?? imageOf(original.media), toast,
+    label: postLabel(original.author), text: original.text, toast,
+    kind: original.image ? "image" : preview.kind, image: postImages.url(original.id) ?? preview.image, host: preview.host,
     onPublish: (comment) => publishRepost(source, comment),
     // الزر رُسم من جديد مع الخلاصة
     onDone: () => list.querySelector(`.post[data-id="${CSS.escape(postId)}"] [data-act="share"]`)?.focus({ preventScroll: true })

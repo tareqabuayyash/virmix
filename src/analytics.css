@@ -18,7 +18,7 @@
 .stat-card dd{min-width:0;max-width:100%;margin:0}
 .stat-card .stat-value{align-self:center;color:var(--txt);font-size:clamp(18px,7cqi,26px);font-weight:800;line-height:1.35;font-variant-numeric:tabular-nums}
 .stat-unknown{color:var(--mut);font-size:13px;font-weight:600}
-.stat-card .stat-foot{display:flex;flex-direction:column;align-items:center;gap:var(--s1);color:var(--mut);font-size:11.5px;line-height:1.5}
+.stat-card .stat-foot{display:flex;flex-direction:column;align-items:center;gap:var(--s1);color:var(--mut);font-size:12px;line-height:1.5}
 .stat-badge{position:relative;flex:none;padding:1px 9px;border-radius:var(--radius-pill);background:var(--edge);color:var(--mut);font-size:12px;font-weight:800;line-height:1.7;white-space:nowrap;font-variant-numeric:tabular-nums}
 .stat-badge.up{background:color-mix(in srgb,var(--ok) 11%,#fff);color:var(--ok)}
 .stat-badge.down{background:color-mix(in srgb,var(--bad) 9%,#fff);color:var(--bad)}
