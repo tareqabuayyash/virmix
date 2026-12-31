@@ -1,10 +1,14 @@
-// قائمة الحساب تحت شارة الاسم. تفتح وتغلق فقط: كل عنصر فيها ينفّذه معالجه الموجود
+// قائمة الحساب من زر الخيارات في الصفحة الشخصية. تفتح وتغلق فقط: كل عنصر فيها ينفّذه معالجه الموجود
 // ([data-tab] في app.js، و[data-later-open] في profileLater.js، و[data-sign-out] في auth.js).
 import { placeMenu } from "./postMenu.js";
 
+/** تمرير أقصر من هذا لا يغلق القائمة: قد يكون بقية حركة سبقت الضغط. */
+const SCROLL_TOLERANCE = 12;
+
 export function initAccountMenu() {
-  const trigger = document.getElementById("profileBtn");
+  const trigger = document.getElementById("accountMenuBtn");
   const menu = document.getElementById("accountMenu");
+  let openedAt = 0;
   const items = () => [...menu.querySelectorAll("[role=menuitem]:not([hidden])")];
 
   function close({ focus = false } = {}) {
@@ -19,12 +23,15 @@ export function initAccountMenu() {
     menu.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     const view = { width: document.documentElement.clientWidth, height: innerHeight, top: 0 };
-    const { left, top } = placeMenu(trigger.getBoundingClientRect(), menu.getBoundingClientRect(), view);
+    const [button, size] = [trigger.getBoundingClientRect(), menu.getBoundingClientRect()];
+    // الزر في الزاوية اليمنى: الحافتان اليمنيان على خط واحد، فتنفتح القائمة إلى داخل البطاقة
+    const { left, top } = placeMenu({ left: button.right - size.width, top: button.top, bottom: button.bottom }, size, view);
     menu.style.left = `${left}px`;
     menu.style.top = `${top + 4}px`;
+    openedAt = button.top;
     items()[0].focus({ preventScroll: true });
   });
-  // التركيز يعود إلى الشارة قبل تنفيذ العنصر، فتعيده إليها أي نافذة يفتحها
+  // التركيز يعود إلى الزر قبل تنفيذ العنصر، فتعيده إليها أي نافذة يفتحها
   menu.addEventListener("click", (e) => { if (e.target.closest("[role=menuitem]")) close({ focus: true }); });
 
   menu.addEventListener("keydown", (e) => {
@@ -47,6 +54,10 @@ export function initAccountMenu() {
     if (!menu.contains(e.target) && !trigger.contains(e.target)) close();
   }, true);
 
+  // القائمة ثابتة على الشاشة والزر يتحرك مع الصفحة
+  addEventListener("scroll", () => {
+    if (!menu.hidden && Math.abs(trigger.getBoundingClientRect().top - openedAt) > SCROLL_TOLERANCE) close();
+  }, { passive: true });
   // الموضع محسوب للعرض الحالي: تدوير الهاتف يغيّره
   addEventListener("resize", () => close());
 
