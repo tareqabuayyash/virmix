@@ -49,6 +49,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
   let feed = null;
   let items = [];
   let mine = [];
+  /** loading حتى أول رد، ثم ready. error: لم يصل أي رد بعد. */
+  let mineStatus = "loading";
   const savedIds = createSavedClips(storage);
   let saved = [];
   /** أصول المشاركات في الملف. sharedReady: وصل الرد، فالغائب منها أُزيل فعلاً. */
@@ -91,11 +93,18 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       if (ids.length) {
         const { data, error } = await client.from("mixcut_cards").select(COLUMNS).in("id", ids)
           .order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
-        if (error || current !== turn) return;
+        if (current !== turn) return;
+        if (error) throw error;
         mine = playable(data);
       } else mine = [];
+      mineStatus = "ready";
       onChange();
-    } catch { /* الملف يُعرض دون المقاطع، ويُعاد الطلب مع التحديث التالي */ }
+    } catch {
+      // ما وصل سابقاً يبقى، ويُعاد الطلب مع التحديث التالي
+      if (current !== turn || mineStatus === "ready") return;
+      mineStatus = "error";
+      onChange();
+    }
   }
 
   async function loadSaved() {
@@ -240,6 +249,13 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     comments: { list: (id) => createBar.comments.list(id), add: (id, text) => createBar.comments.add(id, text) },
     items: () => items,
     mine: () => mine,
+    /** null: زائر، أو لا فيديو في هذه النسخة. */
+    get mineStatus() { return userId && cdnHost ? mineStatus : null; },
+    retryMine() {
+      mineStatus = "loading";
+      onChange();
+      loadMine();
+    },
     /** المحفوظ على هذا الجهاز بترتيب الحفظ. */
     saved: () => savedIds.ids().map(id => saved.find(clip => clip.id === id)).filter(Boolean),
     saves: {
@@ -280,6 +296,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       });
       items = [];
       mine = [];
+      mineStatus = "loading";
       saved = [];
       shared = [];
       sharedReady = false;

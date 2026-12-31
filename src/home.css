@@ -1,6 +1,10 @@
 /* الشاشة الرئيسية: الشريط العلوي والتنقل والخلاصة. تنسيق فقط، بعد styles.css وبألوان theme.css.
    قواعد الخلاصة مقيّدة بـ #feedView، وصندوق المنشور في composer.css. */
 
+/* ما ينقل إليه التنقل بلوحة المفاتيح أو التمرير البرمجي لا يقف تحت الشريطين الثابتين */
+html{scroll-padding:76px 0 16px}
+@media(max-width:920px){html{scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
+
 /* ---------- الشريط العلوي ---------- */
 .topbar{box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 2px 10px -4px rgba(74,16,44,.5)}
 .topbar .topbar-in{min-height:64px;padding-block:8px}
