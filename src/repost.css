@@ -1,52 +1,81 @@
 /* لوحة "مشاركة في ملفي" والمشاركة داخل المنشور. ألوانها هنا: mixcut.html لا يحمّل theme.css */
-.repost-sheet,.repost{--r-brand:#831843;--r-deep:#5b0f2f;--r-txt:#2a1d23;--r-mut:#6d5b64;--r-line:#dfd4da;--r-soft:#f7f2f4}
-.repost-sheet{box-sizing:border-box;width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);margin:auto auto calc(20px + env(safe-area-inset-bottom));padding:0;border:1px solid #eee6ea;border-radius:20px;overflow:auto;
-  background:#fff;color:var(--r-txt);color-scheme:light;font-family:"Cairo Variable",Cairo,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.6;box-shadow:0 12px 40px -12px rgba(74,16,44,.35)}
+.repost-sheet,.repost{--r-brand:#831843;--r-deep:#5b0f2f;--r-tint:#fbeaf1;--r-txt:#2a1d23;--r-mut:#6d5b64;--r-edge:#eee6ea;--r-line:#dfd4da}
+/* بيضاء دائماً، فتباينها ثابت فوق الخلاصة الفاتحة وعرض MixCut الداكن. 28 بكسل من الأسفل: فوق شريط المتصفح */
+.repost-sheet{box-sizing:border-box;width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 44px - env(safe-area-inset-bottom));margin:auto auto calc(28px + env(safe-area-inset-bottom));padding:0;border:0;border-radius:24px;overflow:hidden auto;overscroll-behavior:contain;
+  background:#fff;color:var(--r-txt);color-scheme:light;font-family:"Cairo Variable",Cairo,system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.6;text-align:start;box-shadow:0 24px 60px -16px rgba(42,12,26,.45)}
 @media(min-width:700px){.repost-sheet{margin:auto}}
-.repost-sheet::backdrop{background:rgba(42,29,35,.55)}
+.repost-sheet::backdrop{background:rgba(30,16,23,.6)}
 .repost-sheet *{box-sizing:border-box}
 .repost-sheet [hidden]{display:none!important}
 .repost-sheet :is(button,textarea){font:inherit}
 .repost-sheet button:focus-visible{outline:2px solid var(--r-brand);outline-offset:2px}
 .repost-sheet svg,.repost svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.repost-body{display:grid;gap:14px;padding:12px 16px 16px}
-.repost-head{position:relative;display:flex;align-items:center;gap:4px}
-.repost-head h2{flex:1;min-width:0;margin:0;font-size:17px;font-weight:800}
-.repost-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--r-mut);cursor:pointer}
-.repost-icon:last-of-type{margin-inline-end:-10px}
-.repost-icon:hover{background:var(--r-soft);color:var(--r-brand)}
+.repost-body{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:0 20px}
+.repost-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:4px;margin:0 -20px;padding:10px 20px;border-bottom:1px solid var(--r-edge);background:#fff}
+.repost-head h2{flex:1;min-width:0;margin:0;color:var(--r-txt);font-size:18px;font-weight:800}
+.repost-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--r-txt);cursor:pointer}
+.repost-icon[data-repost="close"]{margin-inline-end:-10px}
+.repost-icon:hover,.repost-icon[aria-expanded="true"]{background:var(--r-tint);color:var(--r-brand)}
 .repost-dots{display:contents}
 .repost-dots svg{stroke-width:3.2}
-.repost-menu{position:absolute;z-index:1;top:46px;inset-inline-end:0;min-width:170px;padding:6px;border:1px solid #eee6ea;border-radius:14px;background:#fff;box-shadow:0 12px 28px -10px rgba(74,16,44,.35)}
+.repost-menu{position:absolute;top:calc(100% - 6px);inset-inline-end:16px;min-width:170px;padding:6px;border:1px solid var(--r-edge);border-radius:14px;background:#fff;box-shadow:0 12px 28px -10px rgba(74,16,44,.35)}
 .repost-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 12px;border:0;border-radius:10px;background:none;color:var(--r-txt);font-size:14.5px;font-weight:600;cursor:pointer}
-.repost-menu button:hover{background:#fbeaf1;color:var(--r-brand)}
-.repost-preview{display:flex;align-items:center;gap:12px;min-width:0;padding:10px;border:1px solid #eee6ea;border-radius:14px;background:var(--r-soft)}
-.repost-thumb{position:relative;display:grid;place-items:center;flex:none;width:72px;height:72px;overflow:hidden;border-radius:10px;background:#eadfe4}
-.repost-thumb.clip{width:63px;height:112px;background:var(--r-deep);color:#fff}
+.repost-menu button:hover{background:var(--r-tint);color:var(--r-brand)}
+
+/* المعاينة: الصورة الحقيقية للعنصر، والمقطع بنسبة 9:16 */
+.repost-preview{display:flex;align-items:center;gap:16px;min-width:0}
+.repost-thumb{position:relative;display:grid;place-items:center;flex:none;width:104px;aspect-ratio:1;overflow:hidden;border-radius:14px;background:#efe6ea}
+.repost-thumb.clip{aspect-ratio:9/16;background:var(--r-deep);color:#fff}
 .repost-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.repost-thumb svg{position:relative;width:30px;height:30px;padding:6px;border-radius:50%;background:var(--r-brand);fill:#fff;stroke:none}
-.repost-source{flex:1;min-width:0}
-.repost-source strong{display:block;color:var(--r-brand);font-size:13.5px;overflow-wrap:anywhere}
-.repost-source p{display:-webkit-box;margin:4px 0 0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.repost-thumb svg{position:relative;width:44px;height:44px;padding:11px;border:2px solid #fff;border-radius:50%;background:var(--r-brand);fill:#fff;stroke:none;box-shadow:0 2px 10px rgba(20,6,12,.4)}
+.repost-thumb.loading::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%) 0 0/220% 100%;animation:repost-shine 1.2s linear infinite}
+.repost-source{display:grid;justify-items:start;gap:6px;flex:1;min-width:0}
+.repost-kind{padding:1px 10px;border-radius:99px;background:var(--r-tint);color:var(--r-brand);font-size:12px;font-weight:700}
+.repost-source strong{color:var(--r-txt);font-size:14.5px;line-height:1.6;overflow-wrap:anywhere}
+.repost-source p{display:-webkit-box;margin:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;color:var(--r-mut);font-size:14px;line-height:1.75;overflow-wrap:anywhere}
 .repost-source p:empty,.repost-error:empty{display:none}
+
+.repost-field{display:grid;gap:6px}
+.repost-field-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13.5px;font-weight:700}
+.repost-field-head span{color:var(--r-mut);font-size:12.5px;font-weight:500}
 /* 16 بكسل يمنع تكبير الصفحة عند الكتابة على الآيفون */
-.repost-sheet textarea{display:block;width:100%;min-height:72px;padding:10px 14px;border:1px solid var(--r-line);border-radius:14px;background:#fff;color:var(--r-txt);font-size:16px;line-height:1.6;resize:none}
-.repost-sheet textarea::placeholder{color:var(--r-mut)}
-.repost-sheet textarea:focus{outline:0;border-color:var(--r-brand);box-shadow:0 0 0 3px #fbeaf1}
-.repost-publish{min-height:52px;border:0;border-radius:14px;background:var(--r-brand);color:#fff;font-size:15.5px!important;font-weight:800!important;cursor:pointer}
-.repost-publish:hover{background:var(--r-deep)}
-.repost-error,.repost-note{margin:0;font-size:12.5px}
-.repost-error{color:#b42318;font-weight:700}
-.repost-note{color:var(--r-mut);text-align:center}
+.repost-sheet textarea{display:block;width:100%;min-height:76px;padding:11px 14px;border:1px solid var(--r-line);border-radius:14px;background:#fff;color:var(--r-txt);font-size:16px;line-height:1.6;resize:none}
+.repost-sheet textarea::placeholder{color:var(--r-mut);opacity:1}
+.repost-sheet textarea:focus{outline:0;border-color:var(--r-brand);box-shadow:0 0 0 3px var(--r-tint)}
+
+/* زر النشر يبقى ظاهراً أسفل اللوحة مهما قصرت الشاشة */
+.repost-foot{position:sticky;bottom:0;z-index:1;display:grid;gap:10px;margin:0 -20px;padding:4px 20px 16px;background:#fff}
+.repost-publish{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 16px;border:0;border-radius:16px;background:var(--r-brand);color:#fff;font-size:16px!important;font-weight:800!important;box-shadow:0 8px 18px -10px rgba(131,24,67,.8);cursor:pointer}
+@media(hover:hover){.repost-publish:hover{background:var(--r-deep)}}
+.repost-publish:disabled{opacity:1;cursor:progress}
+.repost-spinner{display:none;width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:repost-spin .8s linear infinite}
+.repost-publish[aria-busy="true"] .repost-spinner{display:block}
+.repost-error,.repost-note{margin:0;font-size:12.5px;text-align:center}
+.repost-error{padding:9px 12px;border-radius:12px;background:#fdf0ee;color:#b42318;font-weight:700}
+.repost-note{color:var(--r-mut)}
+
+/* نجاح: يحل محل المحتوى داخل اللوحة نفسها */
+.repost-done{display:none;justify-items:center;gap:12px;padding:22px 0 40px}
+.repost-check{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:var(--r-brand);color:#fff}
+.repost-check svg{width:34px;height:34px;stroke-width:2.6}
+.repost-done p{margin:0;font-size:17px;font-weight:800}
+.repost-sheet[data-state="done"] :is(.repost-preview,.repost-field,.repost-foot,[data-repost="more"]){display:none}
+.repost-sheet[data-state="done"] .repost-done{display:grid}
+@keyframes repost-spin{to{transform:rotate(1turn)}}
+@keyframes repost-shine{from{background-position:120% 0}to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.repost-spinner,.repost-thumb.loading::before{animation:none}}
+@media(max-width:359px){.repost-body{gap:14px;padding:0 16px}.repost-head,.repost-foot{margin:0 -16px;padding-inline:16px}.repost-thumb{width:88px}.repost-preview{gap:12px}}
+/* شاشة قصيرة أو أفقية: معاينة أصغر، ويبقى التمرير داخل اللوحة */
+@media(max-height:600px){.repost-body{gap:12px}.repost-thumb,.repost-thumb.clip{width:72px}.repost-sheet textarea{min-height:60px}}
 
 /* الأصل داخل منشور المشاركة */
-.repost{margin-top:12px;padding:12px;border:1px solid #eee6ea;border-radius:14px;background:var(--r-soft)}
-.repost-from{display:flex;align-items:center;gap:6px;color:var(--r-brand);font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.repost{margin-top:12px;padding:14px;border:1px solid var(--r-line);border-radius:16px;background:#fff}
+.repost-from{display:flex;align-items:center;gap:8px;color:var(--r-brand);font-size:13.5px;font-weight:700;overflow-wrap:anywhere}
 .repost-from svg{width:18px;height:18px}
 .repost>p{margin:8px 0 0;font-size:14.5px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
-.repost-clip{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:0;border:0;border-radius:10px;background:none;color:var(--r-txt);font:inherit;text-align:start;cursor:pointer}
-.repost-clip .repost-thumb{width:90px;height:160px}
-.repost-clip .repost-thumb svg{width:40px;height:40px;padding:9px}
+.repost-clip{display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:0;border:0;border-radius:10px;background:none;color:var(--r-txt);font:inherit;text-align:start;cursor:pointer}
+.repost-clip:focus-visible{outline:2px solid var(--r-brand);outline-offset:4px}
+.repost-clip:hover .repost-thumb svg{background:var(--r-deep)}
 .repost-clip>span:last-child{display:-webkit-box;flex:1;min-width:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:5;font-size:14.5px;line-height:1.8;overflow-wrap:anywhere}
 /* أربعة أزرار تحت المنشور: على الهاتف الأيقونة فوق النص، فتبقى في صف واحد */
 @media(max-width:480px){:is(#feedView,#profileClips) .post:not(.clip) .act-btn{flex:1;min-width:0;flex-direction:column;gap:2px;padding-inline:2px;font-size:12px}}

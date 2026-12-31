@@ -3,6 +3,10 @@ import { MAX_REPOST_COMMENT } from "./lib/reposts.js";
 
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 
+/** مدة ظهور "نُشر في ملفك" قبل أن تُغلق اللوحة وحدها. */
+const DONE_MS = 1800;
+
+let closeTimer;
 let dialog = null;
 let current = null;
 const $ = (name) => dialog.querySelector(`[data-repost="${name}"]`);
@@ -22,18 +26,40 @@ function toggleMenu(open) {
   $("more").setAttribute("aria-expanded", String(open));
 }
 
-function publish(event) {
+/** idle أو busy أو done أو error. الشكل كله في repost.css من data-state. */
+function setState(state) {
+  dialog.dataset.state = state;
+  $("publish").disabled = state === "busy";
+  $("publish").setAttribute("aria-busy", String(state === "busy"));
+  $("publishText").textContent = { busy: "جارٍ النشر…", error: "إعادة المحاولة" }[state] ?? "نشر في ملفي";
+  $("error").textContent = state === "error" ? "لم تُنشر المشاركة: مساحة المتصفح ممتلئة" : "";
+  $("status").textContent = state === "done" ? "نُشر في ملفك" : "";
+}
+
+async function publish(event) {
   event.preventDefault();
+  if (["busy", "done"].includes(dialog.dataset.state)) return;
+  const job = current;
+  setState("busy");
+  // يرسم المتصفح "جارٍ النشر" قبل الحفظ
+  await new Promise(resolve => { setTimeout(resolve, 30); });
+  const seen = () => dialog.open && current === job;
   try {
-    current.onPublish($("comment").value);
+    await job.onPublish($("comment").value);
   } catch {
-    $("error").textContent = "لم تُنشر المشاركة: مساحة المتصفح ممتلئة";
+    if (seen()) setState("error");
+    else job.toast("لم تُنشر المشاركة: مساحة المتصفح ممتلئة");
     return;
   }
-  dialog.close();
-  current.onDone?.();
-  current.toast("نُشر في ملفك");
+  // أُغلقت اللوحة أثناء النشر: الرسالة تظهر في الصفحة
+  if (!seen()) return job.toast("نُشر في ملفك");
+  job.done = true;
+  setState("done");
+  $("close").focus();
+  closeTimer = setTimeout(() => dialog.close(), DONE_MS);
 }
+
+const showCount = () => { $("count").textContent = `${$("comment").value.length} / ${MAX_REPOST_COMMENT}`; };
 
 function build() {
   dialog = document.createElement("dialog");
@@ -52,12 +78,25 @@ function build() {
       </div>
       <div class="repost-preview">
         <div class="repost-thumb" data-repost="thumb"></div>
-        <div class="repost-source"><strong data-repost="label"></strong><p data-repost="text" dir="auto"></p></div>
+        <div class="repost-source">
+          <span class="repost-kind" data-repost="kind"></span>
+          <strong data-repost="label"></strong>
+          <p data-repost="text" dir="auto"></p>
+        </div>
       </div>
-      <textarea data-repost="comment" rows="2" maxlength="${MAX_REPOST_COMMENT}" dir="auto" placeholder="أضف تعليقاً (اختياري)" aria-label="تعليقك على المشاركة، اختياري"></textarea>
-      <p class="repost-error" data-repost="error" role="alert"></p>
-      <button class="repost-publish" data-repost="publish" type="submit">نشر في ملفي</button>
-      <p class="repost-note">تُحفظ المشاركة على هذا الجهاز كبقية منشوراتك، ولا يراها غيرك بعد.</p>
+      <div class="repost-field">
+        <div class="repost-field-head"><label for="repostComment">تعليقك <span>(اختياري)</span></label><span data-repost="count" dir="ltr" aria-hidden="true"></span></div>
+        <textarea id="repostComment" data-repost="comment" rows="2" maxlength="${MAX_REPOST_COMMENT}" dir="auto" placeholder="ماذا تقول عنه؟"></textarea>
+      </div>
+      <div class="repost-foot">
+        <p class="repost-error" data-repost="error" role="alert"></p>
+        <button class="repost-publish" data-repost="publish" type="submit"><span class="repost-spinner" aria-hidden="true"></span><span data-repost="publishText">نشر في ملفي</span></button>
+        <p class="repost-note">تُحفظ على هذا الجهاز كبقية منشوراتك، ولا يراها غيرك بعد.</p>
+      </div>
+      <div class="repost-done">
+        <span class="repost-check">${icon("M5 12.5l4.5 4.5L19 7.5")}</span>
+        <p data-repost="status" role="status"></p>
+      </div>
     </form>`;
   document.body.append(dialog);
 
@@ -84,7 +123,12 @@ function build() {
     copyLink(current);
   });
   $("close").addEventListener("click", () => dialog.close());
+  $("comment").addEventListener("input", showCount);
   $("form").addEventListener("submit", publish);
+  dialog.addEventListener("close", () => {
+    clearTimeout(closeTimer);
+    if (current.done) current.onDone?.();
+  });
 }
 
 /**
@@ -95,19 +139,26 @@ export function openRepostSheet({ label, text = "", image = null, clip = false, 
   if (!dialog) build();
   current = { url, toast, onPublish, onDone };
   $("form").reset();
-  $("error").textContent = "";
+  setState("idle");
+  showCount();
   toggleMenu(false);
   $("more").hidden = !url;
+  $("kind").textContent = clip ? "فيديو" : image ? "صورة" : "منشور";
   $("label").textContent = label;
   $("text").textContent = text || (clip ? "مقطع بلا وصف" : "");
   const thumb = $("thumb");
-  thumb.className = `repost-thumb${clip ? " clip" : ""}`;
+  // loading: لمعة خفيفة حتى تصل الصورة. وإن تعذّرت تبقى خلفية اللوحة وعلامة التشغيل
+  thumb.className = `repost-thumb${clip ? " clip" : ""}${image ? " loading" : ""}`;
   thumb.hidden = !clip && !image;
   thumb.innerHTML = clip ? icon("M8 5.5v13l11-6.5z") : "";
   if (image) {
     const picture = document.createElement("img");
     picture.alt = "";
-    picture.onerror = () => picture.remove();
+    picture.onload = () => thumb.classList.remove("loading");
+    picture.onerror = () => {
+      picture.remove();
+      thumb.classList.remove("loading");
+    };
     picture.src = image;
     thumb.prepend(picture);
   }
