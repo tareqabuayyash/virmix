@@ -125,7 +125,7 @@ function renderHeader() {
   document.getElementById("chipIcon").toggleAttribute("hidden", hasPhoto || Boolean(badge.initial));
   const { name } = loadProfile();
   composer.setProfile({ name, avatarUrl: profileStore.get()?.avatarUrl, letter: badge.initial ?? name[0] });
-  document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `قائمة الحساب: ${badge.name}` : "قائمة الحساب");
+  document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `الصفحة الشخصية: ${badge.name}` : "الصفحة الشخصية، حسابي");
 }
 
 function renderFeed() {
@@ -385,7 +385,7 @@ document.addEventListener("click", (e) => {
   // الشعار يعود إلى الرئيسية كاملة، لا إلى نتائج بحث سابق
   if (nav.id === "homeBtn") document.getElementById("q").value = queryText = "";
   renderFeed();
-  if (nav.matches("#homeBtn,#accountProfile,#accountSaved,.author-link")) scrollTo({ top: 0 });
+  if (nav.matches("#homeBtn,#profileBtn,.author-link")) scrollTo({ top: 0 });
   if (activeTab === ANALYTICS_TAB) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     document.getElementById("analyticsPanel").scrollIntoView({ behavior, block: "start" });

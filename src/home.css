@@ -147,7 +147,7 @@
 @media(prefers-reduced-motion:reduce){.post-more,.post-menu *{transition:none!important}}
 
 /* ---------- قائمة الحساب ---------- */
-/* fixed كقائمة المنشور، فوق بطاقات الصفحة والشريط السفلي. accountMenu.js يضعها تحت الشارة */
+/* fixed كقائمة المنشور، فوق بطاقات الصفحة والشريط السفلي. accountMenu.js يضعها تحت زر الخيارات */
 .account-menu{width:220px}
 /* قناع CSS كأزرار الملف: auth.js يبدّل نص زر الخروج فيمحو أي أيقونة بداخله */
 .account-menu .post-menu-item::before{content:"";width:21px;height:21px;flex:none;background:var(--mut);-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
