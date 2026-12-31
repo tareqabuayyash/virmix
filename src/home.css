@@ -179,6 +179,15 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 .account-menu .post-menu-item[hidden]{display:none}
 .account-menu .pill-out{margin-top:6px;border-top:1px solid var(--edge);border-radius:0 0 11px 11px}
 
+/* ---------- منشورات المجتمع ---------- */
+.community-title{margin:0 var(--s1) var(--s3);font-size:18px;line-height:1.6}
+.community-state{display:grid;justify-items:center;gap:var(--s2);padding:var(--s6) var(--s4)}
+.community-state p{margin:0}
+.community-extras{padding-bottom:var(--s3)}
+.community-extras p{margin:var(--s2) 0 0}
+.community-extras .btn{min-height:44px;margin-top:var(--s2)}
+.community-link{display:inline-flex;align-items:center;gap:var(--s1);max-width:100%;min-height:44px;color:var(--acc);font-size:14px;overflow-wrap:anywhere}
+
 /* ---------- مقاطع MixCut في الخلاصة والملف ---------- */
 #homeComposer{margin-bottom:14px}
 /* الكمبيوتر: عمود قراءة واحد في وسط منطقة المنشورات. لوحة التحليلات تبقى بالعرض الكامل */

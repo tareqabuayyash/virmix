@@ -73,7 +73,7 @@ it("الشريط السفلي أربعة تبويبات، والقائمة ال�
   const labels = (id) => Object.fromEntries(items(id).map(({ tab, label }) => [tab, label]));
   const icon = (id, wanted) => items(id).find(({ tab }) => tab === wanted).icon;
 
-  expect(items("bottomNav").map(({ label }) => label)).toEqual(["الكل", "MixCut", "التحليلات", "الرسائل"]);
+  expect(items("bottomNav").map(({ label }) => label)).toEqual(["الكل", "المجتمع", "MixCut", "التحليلات", "الرسائل"]);
   expect(labels("sideNav")).toEqual({
     ...labels("bottomNav"), الكل: "الرئيسية", نقاش: "النقاشات", محفوظ: "المحفوظات", حسابي: "حسابي", إعدادات: "الإعدادات"
   });

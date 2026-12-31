@@ -1,6 +1,7 @@
 import { initAccountMenu } from "./accountMenu.js";
 import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
+import { createCommunityFeed, extrasHtml, stateHtml } from "./communityFeed.js";
 import { createSoundPref } from "./lib/soundPref.js";
 import { sharedId } from "./mixcut/core.js";
 import { createMixcutView } from "./mixcutView.js";
@@ -19,6 +20,7 @@ import { createPostStore, visibilityOf } from "./lib/posts.js";
 import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
 import { createPostSafety, SAFETY_ERRORS, serverRef } from "./lib/postSafety.js";
+import { createPublicPosts } from "./lib/publicPosts.js";
 import { createRemotePosts } from "./lib/remotePosts.js";
 import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf } from "./lib/reposts.js";
 import { openRepostSheet } from "./repostSheet.js";
@@ -37,6 +39,8 @@ let activeTab = "الكل";
 const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات"];
 /** لوحة داخل الصفحة الرئيسية تحل محل الخلاصة، لا صفحة مستقلة. */
 const ANALYTICS_TAB = "تحليلات";
+/** منشورات الآخرين العامة، في مكان الخلاصة. */
+const COMMUNITY_TAB = "مجتمع";
 // "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
@@ -103,6 +107,7 @@ const { load: loadPosts, save: savePosts } = postStore;
 const postSync = createPostSync({
   store: postStore, storage: localStorage, getName: () => loadProfile().name, onChange: () => renderFeed()
 });
+const community = createCommunityFeed({ onChange: () => { if (activeTab === COMMUNITY_TAB) renderFeed(); } });
 /** صور منشورات نُشرت من جهاز آخر. */
 const postImages = createPostImages({ onLoad: () => postLists.forEach(postImages.paint) });
 /** صاحب المنشور الجديد: الحساب، أو صاحب الجلسة قبل اكتمال تحميلها. undefined للزائر. */
@@ -179,6 +184,7 @@ function renderFeed() {
   // إخفاء فقط: المسودة والمرفق والرفع الجاري تبقى كما هي
   document.getElementById("homeComposer").hidden = feed.hidden;
   analytics.show(feed.hidden);
+  if (activeTab === COMMUNITY_TAB) return renderCommunity(feed);
   const q = queryText.trim().toLowerCase();
   readVisible();
 
@@ -207,6 +213,24 @@ function renderFeed() {
   }, authorOfClip);
   paintSharers(feed);
   postImages.paint(feed);
+  clips.pauseHidden();
+}
+
+/** البلاغات والحظر والإخفاء على هذا الجهاز تُحترم أيضاً، فوق ما يحجبه الخادم. */
+function renderCommunity(feed) {
+  document.getElementById("homeComposer").hidden = true;
+  const posts = postPrefs.filter(moderation.filter(community.posts()));
+  const { status } = community;
+  const state = status === "ready" ? (posts.length || community.hasMore ? "" : stateHtml("empty")) : posts.length && status !== "error" ? "" : stateHtml(status);
+  const more = status === "ready" && community.hasMore
+    ? `<div class="feed-state"><button class="btn sm ghost" data-community="more" type="button">عرض منشورات أقدم</button></div>` : "";
+  clips.mount(feed, () => {
+    feed.innerHTML = `<h2 class="community-title">منشورات المجتمع</h2>${posts.map(postHtml).join("")}${state}${more}`;
+  }, authorOfClip);
+  for (const post of posts) {
+    const avatar = post.avatarUrl && feed.querySelector(`.post[data-id="${CSS.escape(post.id)}"] .mini-ava`);
+    if (avatar) paintLoadedAvatar(avatar, post.avatarUrl, avatar.textContent);
+  }
   clips.pauseHidden();
 }
 
@@ -295,8 +319,15 @@ function postHtml(p) {
         </div>
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
-      ${repostOf(p) && !p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
-      ${mediaHtml(p)}${repostHtml(p)}
+      ${!p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
+      ${serverRef(p) ? extrasHtml(p) : actionsHtml(p, commentsHtml)}
+    </article>
+  `;
+}
+
+/** الوسائط والمشاركة والتفاعل، لمنشورات هذا الجهاز. */
+function actionsHtml(p, commentsHtml) {
+  return `${mediaHtml(p)}${repostHtml(p)}
       <div class="post-actions">
         <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
         <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
@@ -309,9 +340,7 @@ function postHtml(p) {
           <input type="text" placeholder="اكتب تعليقاً..." required />
           <button class="btn sm" type="submit">إرسال</button>
         </form>
-      </div>
-    </article>
-  `;
+      </div>`;
 }
 
 /** نص أو صورة: يُحفظ على هذا الجهاز. يرمي إن امتلأت مساحة المتصفح. */
@@ -346,6 +375,8 @@ const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onC
 const postLists = ["feed", "profileClips"].map(id => document.getElementById(id));
 
 for (const list of postLists) list.addEventListener("click", (e) => {
+  const step = e.target.closest("[data-community]")?.dataset.community;
+  if (step) return void (step === "more" ? community.more() : community.refresh());
   if (e.target.closest("[data-more-clips]")) {
     clips.loadMore();
     renderFeed();
@@ -407,6 +438,8 @@ function sharePost(postId, list) {
 
 /** إجراءات المنشور من أزرار البطاقة ومن قائمة ⋯. */
 function postAction({ act, option, postId }) {
+  const shown = community.find(postId);
+  if (shown) return act === "report" ? reportPost(shown) : act === "block" ? blockAuthor(shown) : undefined;
   const posts = loadPosts();
   const idx = posts.findIndex(p => p.id === postId);
   if (idx === -1) return;
@@ -455,6 +488,8 @@ function muteHint(until) {
 const postMenu = createPostMenu({
   onSelect: postAction,
   getGroups(postId) {
+    // منشور من المجتمع: لا نسخة منه على الجهاز، فلا حفظ أو كتم أو حذف
+    if (community.find(postId)) return [[{ act: "report", label: "إبلاغ عن المنشور", danger: true }, { act: "block", label: "حظر صاحب المنشور" }]];
     const post = loadPosts().find(p => p.id === postId);
     if (!post) return [];
     const mutedUntil = postPrefs.mutedUntil(postId);
@@ -513,6 +548,7 @@ document.addEventListener("click", (e) => {
   // الشعار يعود إلى الرئيسية كاملة، لا إلى نتائج بحث سابق
   if (nav.id === "homeBtn") document.getElementById("q").value = queryText = "";
   renderFeed();
+  if (activeTab === COMMUNITY_TAB) community.refresh();
   if (nav.matches("#homeBtn,#profileBtn,.author-link")) scrollTo({ top: 0 });
   if (activeTab === ANALYTICS_TAB) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -531,7 +567,7 @@ document.getElementById("feed").addEventListener("click", (e) => {
 
 document.getElementById("q").addEventListener("input", (e) => {
   queryText = e.target.value;
-  if ([...OTHER_PAGES, ANALYTICS_TAB].includes(activeTab)) activeTab = "الكل"; // البحث في المنشورات فقط
+  if ([...OTHER_PAGES, ANALYTICS_TAB, COMMUNITY_TAB].includes(activeTab)) activeTab = "الكل"; // البحث في المنشورات فقط
   renderFeed();
 });
 
@@ -880,6 +916,7 @@ async function onServer(action) {
 }
 /** الخادم يحجبها من الآن، فتُزال النسخة المعروضة. */
 function dropServerPosts(matches) {
+  community.drop(matches);
   savePosts(loadPosts().filter(post => !(serverRef(post) && matches(serverRef(post)))));
   renderFeed();
 }
@@ -1011,6 +1048,7 @@ if (readConfig(import.meta.env)) {
   gated = Boolean(userId) && !profileStore.isOnboarded(userId);
   if (gated) onboarding.checking();
 }
+community.setSource(null, { waiting: Boolean(postOwner()) });
 renderFeed();
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
@@ -1025,6 +1063,8 @@ function onSession({ client, account: next }) {
   composer.setAccount(account);
   const remotePosts = account && createRemotePosts(client, account.userId);
   postImages.setRemote(remotePosts);
+  community.setSource(account && createPublicPosts(client, account.userId));
+  if (activeTab === COMMUNITY_TAB) community.refresh();
   postSync.setAccount(account && { userId: account.userId, remote: remotePosts });
   clips.setClient(client, account?.userId ?? null);
   mixcutView.setClient(client, account?.userId ?? null);
@@ -1050,6 +1090,7 @@ import("./inbox.js")
   .then(({ initInbox }) => initInbox({ toast, onSession, openReport, reportAccount: moderation.reportAccount }))
   .catch(() => {
     gated = false;
+    community.setSource(null);
     renderFeed();
     document.getElementById("inboxView").textContent = "تعذّر تحميل الرسائل.";
   });
