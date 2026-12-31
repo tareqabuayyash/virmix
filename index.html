@@ -265,19 +265,24 @@
           <h2><bdi id="idName"></bdi></h2>
           <p class="muted" id="idUsername" dir="ltr" hidden></p>
           <div id="idBio" dir="auto"></div>
-          <div class="brand-rule" aria-hidden="true">VirMix</div>
           <div class="identity-actions">
             <button class="btn pill-edit" id="openEditBtn" type="button" aria-controls="profileEdit">تعديل الملف الشخصي</button>
-            <button class="btn ghost pill-saved" id="profileSavedBtn" data-tab="محفوظ" type="button">المحفوظات</button>
             <button class="btn ghost pill-in" id="profileLoginBtn" data-auth-open="signIn" type="button" hidden>تسجيل الدخول</button>
           </div>
           <dl class="identity-stats" id="idStats"></dl>
+          <div class="profile-tabs" id="profileTabs" role="group" aria-label="محتوى الملف">
+            <button data-profile-tab="الكل" type="button" aria-pressed="true"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>الكل</button>
+            <button data-profile-tab="ريلز" type="button" aria-pressed="false"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="m10.5 9 4 3-4 3z"/></svg>MixCut</button>
+            <button data-profile-tab="نقاش" type="button" aria-pressed="false"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7l-4 3.5V17H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M10 8.6a2 2 0 1 1 2.8 1.9c-.5.2-.8.6-.8 1.1v.2M12 14h.01"/></svg>النقاشات</button>
+            <button data-profile-tab="محفوظ" type="button" aria-pressed="false"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>المحفوظات</button>
+            <button data-tab="رسائل" type="button"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M19 9h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1v3l-4-3h-3"/></svg>الرسائل</button>
+          </div>
         </div>
       </article>
 
       <div id="profileComposer"></div>
 
-      <section id="profileClips" aria-label="مقاطعي المنشورة" hidden></section>
+      <section id="profileClips" aria-label="محتوى الملف" aria-live="polite"></section>
 
       <form class="card form-card" id="profileEdit" hidden>
         <h3>تعديل الملف الشخصي</h3>

@@ -19,6 +19,7 @@ import { normalizePosts } from "./lib/posts.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
 import { profileBadge, statsHtml } from "./lib/profile.js";
+import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createPostMenu } from "./postMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
@@ -33,6 +34,8 @@ const ANALYTICS_TAB = "تحليلات";
 // "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
+/** تبويب محتوى الصفحة الشخصية، من PROFILE_TABS. */
+let profileTab = "الكل";
 const moderation = createModeration(localStorage);
 const postPrefs = createPostPrefs(localStorage);
 const profileStore = createProfileStore(localStorage);
@@ -113,7 +116,12 @@ function syncNav() {
     ...document.querySelectorAll("#sideNav .nav-btn"),
     ...document.querySelectorAll("#bottomNav button")
   ];
-  targets.forEach(b => b.classList.toggle("active", b.dataset.tab === activeTab));
+  for (const button of targets) {
+    const on = button.dataset.tab === activeTab;
+    button.classList.toggle("active", on);
+    if (on) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
   document.getElementById("profileBtn").classList.toggle("active", activeTab === "حسابي");
 }
 
@@ -257,14 +265,18 @@ function publishPost({ text, media }) {
   });
   savePosts(posts);
   const onProfile = activeTab === "حسابي";
-  if (!onProfile) activeTab = "الكل";
+  if (onProfile) profileTab = "الكل";
+  else activeTab = "الكل";
   renderFeed();
-  toast(onProfile ? "تم النشر بنجاح. تجده في الرئيسية" : "تم النشر بنجاح");
+  toast("تم النشر بنجاح");
 }
 const accountMenu = initAccountMenu();
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onClipReady: clips.refresh });
 
-document.getElementById("feed").addEventListener("click", (e) => {
+/** قائمتا المنشورات: الرئيسية والصفحة الشخصية. تُملأ واحدة منهما في كل وقت، فلا يتكرر منشور في الصفحة. */
+const postLists = ["feed", "profileClips"].map(id => document.getElementById(id));
+
+for (const list of postLists) list.addEventListener("click", (e) => {
   if (e.target.closest("[data-more-clips]")) {
     clips.loadMore();
     renderFeed();
@@ -356,7 +368,7 @@ const postMenu = createPostMenu({
   }
 });
 
-document.getElementById("feed").addEventListener("submit", (e) => {
+for (const list of postLists) list.addEventListener("submit", (e) => {
   const form = e.target.closest("[data-cform]");
   if (!form) return;
   e.preventDefault();
@@ -372,7 +384,7 @@ document.getElementById("feed").addEventListener("submit", (e) => {
   p.comments.push({ author: loadProfile().name, text });
   savePosts(posts);
   renderFeed();
-  const updated = document.querySelector(`.post[data-id="${CSS.escape(p.id)}"] [data-comments]`);
+  const updated = list.querySelector(`.post[data-id="${CSS.escape(p.id)}"] [data-comments]`);
   if (updated) updated.classList.add("open");
 });
 
@@ -385,7 +397,7 @@ document.addEventListener("click", (e) => {
   // الشعار يعود إلى الرئيسية كاملة، لا إلى نتائج بحث سابق
   if (nav.id === "homeBtn") document.getElementById("q").value = queryText = "";
   renderFeed();
-  if (nav.matches("#homeBtn,#profileBtn,#profileSavedBtn,.author-link")) scrollTo({ top: 0 });
+  if (nav.matches("#homeBtn,#profileBtn,.author-link")) scrollTo({ top: 0 });
   if (activeTab === ANALYTICS_TAB) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     document.getElementById("analyticsPanel").scrollIntoView({ behavior, block: "start" });
@@ -409,14 +421,15 @@ document.getElementById("q").addEventListener("input", (e) => {
 
 // ---------- الصفحة الشخصية ----------
 
-const NO_FOLLOWS = { followers: 0, following: 0 };
+const NO_FOLLOWS = { followers: 0, following: 0, friends: 0 };
 /** آخر أعداد معروفة لصاحب الحساب. صفر للزائر، أو إن تعذّرت القراءة. */
 let followCounts = NO_FOLLOWS;
 
 function renderProfilePage() {
   const saved = profileStore.get();
   const { initial } = profileBadge(saved);
-  const posts = loadPosts();
+  const visible = postPrefs.filter(moderation.filter(loadPosts()));
+  const posts = visible.filter(isOwn);
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   paintAvatar(document.getElementById("idAvatar"), saved?.avatarUrl, initial ?? defaultProfile.name[0]);
   const owner = coverOwner();
@@ -430,11 +443,19 @@ function renderProfilePage() {
     document.getElementById("idStats").innerHTML = statsHtml({ ...followCounts, posts: posts.length + clips.mine().length });
   };
   showStats();
-  const section = document.getElementById("profileClips");
-  const mine = clips.mine();
-  section.hidden = !mine.length;
-  clips.mount(section, () => {
-    section.innerHTML = `<h3>مقاطعي المنشورة</h3><div class="clip-grid">${mine.map(({ id }) => `<div data-clip="${esc(id)}"></div>`).join("")}</div>`;
+  for (const button of document.querySelectorAll("[data-profile-tab]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.profileTab === profileTab));
+  }
+  const items = profileItems(profileTab, {
+    posts, clips: clips.mine(), savedPosts: visible.filter(({ saved: kept }) => kept), savedClips: clips.saved()
+  });
+  // المقاطع وحدها شبكة، والمنشورات بعرض البطاقة
+  const grid = profileTab === "ريلز" && items.every(({ clip }) => clip);
+  const list = document.getElementById("profileClips");
+  clips.mount(list, () => {
+    const html = items.map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("");
+    list.innerHTML = !items.length ? `<div class="card muted feed-state">${EMPTY_TEXT[profileTab]}</div>`
+      : grid ? `<div class="clip-grid">${html}</div>` : html;
   }, authorOfClip);
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
   const current = account;
@@ -444,6 +465,15 @@ function renderProfilePage() {
     showStats();
   }, () => {});
 }
+
+document.getElementById("profileTabs").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-profile-tab]");
+  if (!button) return;
+  profileTab = button.dataset.profileTab;
+  renderProfilePage();
+  // فيديو كان يعمل في التبويب السابق خرج من الصفحة
+  clips.pauseHidden();
+});
 
 async function syncProfile() {
   const current = account;

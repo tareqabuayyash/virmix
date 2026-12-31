@@ -5,13 +5,17 @@
 .cover:not(.has-photo):not(.photo-preview){background:var(--brand) url("./cover-pattern.svg") center top/432px auto}
 
 /* ---------- الصفحة الشخصية ---------- */
+/* مسافة واحدة بين أقسام الصفحة، وأخرى (--gap) بين أقسام البطاقة */
+#profilePage{gap:var(--s5)}
+#profileClips .post{margin-bottom:var(--s5)}
+#profileClips .clip-grid{gap:var(--s4)}
 /* الغلاف وحده يُقص بزوايا البطاقة. البطاقة نفسها لا تقص شيئاً، فلا يُخفى نص مهما طال */
 .identity{border-radius:20px}
 .identity .cover{overflow:hidden;border-radius:19px 19px 0 0}
 .identity-body>*{min-width:0;max-width:100%}
 /* clip لا hidden: يمنع التمدد أفقياً دون إنشاء منطقة تمرير، ولا يمس الاتجاه العمودي */
 .identity,.identity-body,.person-card,.person-body{min-width:0;overflow-x:clip}
-.identity-body{display:flex;flex-direction:column;align-items:center;margin-top:0;border-radius:0 0 19px 19px;text-align:center}
+.identity-body{--pad:var(--s6);--gap:22px;padding:0 var(--pad) var(--pad);display:flex;flex-direction:column;align-items:center;margin-top:0;border-radius:0 0 19px 19px;text-align:center}
 .identity .avatar-wrap{margin-top:-57px}
 .identity .avatar{width:114px;height:114px;border-width:7px;font-size:42px}
 .avatar-wrap .photo-btn{bottom:-3px;inset-inline-end:-3px}
@@ -21,13 +25,30 @@
 .identity-menu:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .identity-menu svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 #idUsername{text-align:center}
-#idBio{max-width:100%;color:var(--mut);overflow-wrap:anywhere}
-.identity-actions{justify-content:center;width:100%;padding-top:0}
-.identity-stats{align-self:stretch}
+#profilePage .identity h2{margin-top:var(--s4)}
+#idBio{max-width:46ch;margin-top:var(--s1);color:var(--mut);font-size:15px;line-height:1.8;overflow-wrap:anywhere}
+.identity-actions{justify-content:center;width:100%;padding-top:var(--gap)}
+.identity-actions .btn:not(.ghost){background:var(--brand)}
+.identity-actions .btn:not(.ghost):hover{background:var(--brand-deep)}
+.identity-actions .btn{min-height:46px;padding-inline:22px;font-size:14px}
+/* الأعداد من البطاقة نفسها، لا بطاقة داخل بطاقة */
+.identity-stats{align-self:stretch;padding:var(--s1) 0;border:0;box-shadow:none}
+.identity .identity-stats{margin-top:var(--gap)}
+.identity-stats dd{color:var(--brand);font-size:21px}
 
-/* خط رفيع على جانبي الاسم التجاري */
-.brand-rule{display:flex;align-items:center;gap:var(--s3);width:100%;max-width:420px;margin:var(--s3) 0;color:var(--brand);font-weight:800;font-size:15px}
-.brand-rule::before,.brand-rule::after{content:"";flex:1;height:1px;background:var(--line)}
+/* تبويبات المحتوى: آخر البطاقة وبعرضها كاملاً. خمسة أعمدة متساوية، فلا تمرير أفقي على 320 */
+.profile-tabs{align-self:stretch;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:none!important;margin:var(--gap) calc(-1*var(--pad)) calc(-1*var(--pad));border-top:1px solid var(--edge)}
+.profile-tabs button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:74px;padding:10px 0 14px;border:0;background:none;color:var(--mut);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.profile-tabs button:first-child{border-end-start-radius:19px}
+.profile-tabs button:last-child{border-end-end-radius:19px}
+.profile-tabs button:hover{color:var(--brand)}
+.profile-tabs button[aria-pressed="true"]{color:var(--brand);font-weight:800}
+/* مؤشر قصير تحت التبويب النشط وحده، داخل البطاقة فلا يلمس حافتها */
+.profile-tabs button[aria-pressed="true"]::after{content:"";position:absolute;bottom:7px;left:50%;width:24px;height:3px;border-radius:3px;background:var(--brand);transform:translateX(-50%)}
+.profile-tabs button:focus-visible{outline-offset:-3px}
+.profile-tabs .nav-icon{width:22px;height:22px}
+@media(max-width:920px){.identity-body{--pad:var(--s4)}}
+@media(min-width:600px){.profile-tabs button{flex-direction:row;gap:8px;min-height:62px;font-size:14px}}
 
 /* ---------- بطاقة شخص آخر ---------- */
 .person-dialog{width:min(400px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:20px;background:var(--card);color:var(--txt);box-shadow:var(--depth)}
@@ -41,7 +62,7 @@
 .person-close{position:absolute;top:10px;inset-inline-end:10px;z-index:1;width:44px;height:44px;border:0;border-radius:50%;background:rgba(20,10,16,.64);color:#fff;font-size:24px;line-height:1;cursor:pointer}
 .person-close:focus-visible{outline:2px solid #fff;box-shadow:0 0 0 5px var(--acc)}
 
-.person-actions{display:grid;grid-template-columns:repeat(3,minmax(max-content,1fr));gap:var(--s2);width:100%}
+.person-actions{margin-top:var(--s5);display:grid;grid-template-columns:repeat(3,minmax(max-content,1fr));gap:var(--s2);width:100%}
 .person-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:6px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--txt);font:inherit;font-weight:700;font-size:13px;line-height:1.3;white-space:nowrap;cursor:pointer;transition:all .3s}
 .person-actions button:hover{border-color:var(--acc);background:var(--tint)}
 .person-actions .on{border-color:var(--brand);background:var(--brand);color:#fff}
@@ -56,7 +77,7 @@
 .person-report{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:var(--s1);color:var(--mut);font-size:13px}
 .person-report:hover{color:var(--bad)}
 .person-report svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.person-card .identity-stats{margin:0 0 var(--s4)}
+.person-card .identity-stats{width:100%;margin:var(--s4) 0 0}
 /* الهاتف: الأيقونة فوق النص، فتبقى الأزرار الثلاثة في صف واحد */
 @container (max-width:380px){
   .person-body{padding-inline:var(--s3)}

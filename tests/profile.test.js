@@ -31,8 +31,8 @@ it("الاسم الافتراضي \"مستخدم\" في كل مكان", () => {
 });
 
 it("بطاقة الملف: ثلاثة أعداد عامة فقط، دون نصوص تقنية", () => {
-  const html = statsHtml({ followers: 2, following: 0, posts: 5, saved: 1, reports: 3, blocked: 4 });
-  expect([...html.matchAll(/data-stat="(\w+)"/g)].map(([, key]) => key)).toEqual(["followers", "following", "posts"]);
+  const html = statsHtml({ followers: 2, following: 0, friends: 4, posts: 5, saved: 1, reports: 3, blocked: 4 });
+  expect([...html.matchAll(/data-stat="(\w+)"/g)].map(([, key]) => key)).toEqual(["posts", "friends", "followers"]);
   expect(html).not.toMatch(/محفوظ|بلاغ|محظور/);
   const page = readFileSync("index.html", "utf8");
   const card = page.slice(page.indexOf('id="profilePage"'), page.indexOf('id="profileComposer"'));
@@ -40,7 +40,7 @@ it("بطاقة الملف: ثلاثة أعداد عامة فقط، دون نصو
 });
 
 it("الرقم الغائب ليس صفراً", () => {
-  expect(statsHtml({ following: 0 }).match(/—|<dd>0/g)).toEqual(["—", "<dd>0", "—"]);
+  expect(statsHtml({ friends: 0 }).match(/—|<dd>0/g)).toEqual(["—", "<dd>0", "—"]);
 });
 
 it("ملكية الملف: زائر على جهازه، وصاحب الحساب، وغيره", () => {

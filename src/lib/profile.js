@@ -7,10 +7,10 @@ export function profileBadge(saved) {
 }
 
 /** المحفوظ والبلاغات والمحظورون ليست من بطاقة الملف: مكانها تبويب المحفوظات والإعدادات. */
-const STATS = ["followers", "following", "posts"];
+const STATS = ["posts", "friends", "followers"];
 const STAT_LABELS = {
-  ar: { followers: "متابعين", following: "يتابع", posts: "منشور", unknown: "غير متاح بعد" },
-  en: { followers: "Followers", following: "Following", posts: "Posts", unknown: "Not available yet" }
+  ar: { posts: "المنشورات", friends: "الأصدقاء", followers: "المتابعون", unknown: "غير متاح بعد" },
+  en: { posts: "Posts", friends: "Friends", followers: "Followers", unknown: "Not available yet" }
 };
 
 /** ownerId = null: ملف الزائر على جهازه. الزائر لا يملك ملف أي حساب. */

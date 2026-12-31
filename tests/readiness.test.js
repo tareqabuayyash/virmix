@@ -156,9 +156,9 @@ it("قائمة الحساب تعيد استخدام المعالجات الحا�
   for (const hook of ["data-later-open", 'data-tab="إعدادات"', "data-sign-out"]) expect(menu).toContain(hook);
   const actions = between('class="identity-actions"', "</div>");
   expect(actions).toContain('id="openEditBtn"');
-  expect(actions).not.toMatch(/data-later-open|data-tab="إعدادات"|data-sign-out/);
-  // مدخل المحفوظات على الهاتف: الشريط السفلي والقائمة لا يعرضانها
-  expect(actions).toMatch(/id="profileSavedBtn" data-tab="محفوظ" type="button">المحفوظات</);
+  expect(actions).not.toMatch(/data-later-open|data-tab|data-sign-out/);
+  // مدخل المحفوظات في الملف واحد: تبويب المحتوى، لا زر بجانب التعديل
+  expect(html.slice(html.indexOf('id="profilePage"'), html.indexOf('id="settingsPage"')).match(/المحفوظات</g)).toHaveLength(1);
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
 });
