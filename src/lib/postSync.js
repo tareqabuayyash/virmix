@@ -28,20 +28,27 @@ export function fromRow(row, { userId, author }) {
     likes: 0, liked: false, saved: false, comments: [], owner: userId, synced: true
   };
   if (row.has_image) post.image = true;
+  if (row.visibility) post.visibility = row.visibility;
   if (row.repost_clip) post.repost = { kind: "clip", id: row.repost_clip };
   if (row.repost_post) post.repost = { kind: "post", id: row.repost_post };
   return post;
 }
 
-/** لا يُحذف منشور محلي لمجرد غيابه عن الخادم: الغائب يُرفع من جديد، وسجل الحذف وحده يحذف. */
-export function mergePosts(posts, { rows, deleted, pending, userId, author }) {
+/**
+ * لا يُحذف منشور محلي لمجرد غيابه عن الخادم: الغائب يُرفع من جديد، وسجل الحذف وحده يحذف.
+ * keepVisibility: تغيّرت الرؤية أثناء القراءة، فما قُرئ قد يكون أقدم.
+ */
+export function mergePosts(posts, { rows, deleted, pending, userId, author, keepVisibility = false }) {
   const gone = new Set(deleted);
-  const server = new Set(rows.map(({ client_id: id }) => id));
+  const server = new Map(rows.map(row => [row.client_id, row]));
   const mine = (post) => post.owner === userId;
   const kept = posts.filter(post => !(mine(post) && gone.has(post.id))).map((post) => {
     if (mine(post) || !post.owner) {
-      if (server.has(post.id)) return { ...post, owner: userId, synced: true };
-      if (mine(post) && post.synced) return { ...post, synced: false };
+      if (server.has(post.id)) {
+        const { visibility } = keepVisibility ? post : server.get(post.id);
+        return { ...post, owner: userId, synced: true, visibility };
+      }
+      if (mine(post) && post.synced) return { ...post, synced: false, visibility: undefined };
     }
     return post;
   });
@@ -59,6 +66,11 @@ export function createPostSync({ store, storage, getName, onChange }) {
   let status = "off";
   let running = false;
   let again = false;
+  /** الخادم يدعم الرؤية (20270108). */
+  let canShare = false;
+  /** منشورات ينتظر تغيير رؤيتها رد الخادم. */
+  const changing = new Set();
+  let edits = 0;
 
   const readDeletes = (userId) => {
     try {
@@ -98,9 +110,13 @@ export function createPostSync({ store, storage, getName, onChange }) {
         else if (error.code !== "invalid") throw error;
       }
     }
-    const { rows, deleted } = await remote.list();
+    const before = edits;
+    const { rows, deleted, canShare: supported = false } = await remote.list();
     if (stale()) return;
-    store.save(mergePosts(store.load(), { rows, deleted, pending: readDeletes(userId), userId, author: getName() }));
+    canShare = supported;
+    const keepVisibility = changing.size > 0 || before !== edits;
+    if (keepVisibility) again = true;
+    store.save(mergePosts(store.load(), { rows, deleted, pending: readDeletes(userId), userId, author: getName(), keepVisibility }));
   }
 
   async function sync() {
@@ -130,9 +146,39 @@ export function createPostSync({ store, storage, getName, onChange }) {
     setAccount(next) {
       account = next;
       status = next ? "syncing" : "off";
+      canShare = false;
+      changing.clear();
       return sync();
     },
     sync,
+    /** هل يستطيع صاحب المنشور تغيير رؤيته الآن؟ منشور لم يصل إلى الخادم يبقى خاصاً. */
+    canChange: (post) => canShare && Boolean(account) && post.owner === account.userId && post.synced === true,
+    isChanging: (id) => changing.has(id),
+    /** تظهر القيمة الجديدة فوراً، وتعود السابقة إن رفض الخادم. يعيد true إن حُفظت. */
+    async setVisibility(id, value) {
+      const current = account;
+      const previous = store.load().find(post => post.id === id && post.owner === current?.userId)?.visibility;
+      if (!current || changing.has(id)) return false;
+      const show = (visibility) => {
+        change(id, post => [post.owner === current.userId ? { ...post, visibility } : post]);
+        onChange();
+      };
+      changing.add(id);
+      edits++;
+      let saved = true;
+      try {
+        show(value);
+        await current.remote.setVisibility(id, value);
+      } catch { saved = false; }
+      // خرج المستخدم أثناء الانتظار: قيمة الخادم تصل مع دخوله التالي
+      if (account !== current) return saved;
+      changing.delete(id);
+      edits++;
+      show(saved ? value : previous);
+      // انقطاع بعد وصول الطلب: قد يكون الخادم حفظه، فتُقرأ القيمة الفعلية
+      if (!saved) sync();
+      return saved;
+    },
     /** يُستدعى مع حذف المنشور من الجهاز. منشور لم يصل قد يكون رفعه جارياً، فيُسجَّل أيضاً. */
     remove(post) {
       if (!post.owner || !isUploadable(post)) return;

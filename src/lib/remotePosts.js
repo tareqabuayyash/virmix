@@ -4,6 +4,7 @@ const PAGE = 500;
 const BUCKET = "post-images";
 const COLUMNS = "client_id,kind,body,media_url,has_image,repost_clip,repost_post";
 const MISSING = ["42P01", "PGRST205"];
+const NO_COLUMN = "42703";
 const INVALID = ["23514", "22P02", "22001"];
 
 const postError = (code) => Object.assign(new Error(code), { code });
@@ -12,6 +13,7 @@ const pathOf = (userId, clientId) => `${userId}/${clientId}.jpg`;
 /** unavailable: الهجرة غير مطبّقة. deleted: حُذف من جهاز آخر. invalid: لن يُقبل مهما أُعيد. */
 function codeOf(error) {
   if (MISSING.includes(error.code)) return "unavailable";
+  if (error.code === NO_COLUMN) return "no_column";
   if (INVALID.includes(error.code)) return "invalid";
   if (error.message === "post_deleted") return "deleted";
   return error.message === "rate_limited" ? "rate_limited" : "failed";
@@ -27,10 +29,11 @@ async function run(query) {
 export function createRemotePosts(client, userId) {
   const files = () => client.storage.from(BUCKET);
 
+  // الحصر بالصاحب صريح ولا يُترك لـ RLS: هي تسمح أيضاً بقراءة منشورات الآخرين العامة
   async function all(table, columns) {
     const rows = [];
     for (;;) {
-      const page = await run(client.from(table).select(columns).order("client_id").range(rows.length, rows.length + PAGE - 1));
+      const page = await run(client.from(table).select(columns).eq("author_id", userId).order("client_id").range(rows.length, rows.length + PAGE - 1));
       rows.push(...page);
       if (page.length < PAGE) return rows;
     }
@@ -39,8 +42,13 @@ export function createRemotePosts(client, userId) {
   return {
     async list() {
       // المحذوف أخيراً: منشور حُذف بين الطلبين يظهر في سجل الحذف فلا يُعاد
-      const rows = await all("posts", COLUMNS);
-      return { rows, deleted: (await all("deleted_posts", "client_id")).map(({ client_id: id }) => id) };
+      let canShare = true;
+      const rows = await all("posts", `${COLUMNS},visibility`).catch((error) => {
+        if (error.code !== "no_column") throw error;
+        canShare = false; // قبل 20270108
+        return all("posts", COLUMNS);
+      });
+      return { rows, canShare, deleted: (await all("deleted_posts", "client_id")).map(({ client_id: id }) => id) };
     },
     add: (row) => run(client.from("posts").insert(row)),
     async addImage(clientId, blob) {
@@ -52,6 +60,11 @@ export function createRemotePosts(client, userId) {
       const { error } = await files().remove([pathOf(userId, clientId)]);
       if (error) throw postError("failed");
       await run(client.from("posts").delete().eq("client_id", clientId));
+    },
+    /** لا صف مطابق: حُذف المنشور من جهاز آخر، فلا يُعد نجاحاً. */
+    async setVisibility(clientId, visibility) {
+      const rows = await run(client.from("posts").update({ visibility }).eq("author_id", userId).eq("client_id", clientId).select("client_id"));
+      if (!rows?.length) throw postError("failed");
     },
     async image(clientId) {
       const { data, error } = await files().download(pathOf(userId, clientId));
