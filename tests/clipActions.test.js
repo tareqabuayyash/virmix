@@ -86,3 +86,11 @@ it("إعجاب واحد لكل مقطع: العرض والبطاقات يتحد�
   expect(seen.viewer.at(-1)).toEqual(on);
   expect(seen.other).toEqual([off]);
 });
+
+it("مشاركة البطاقة: نافذة النظام أولاً، ونسخ الرابط مباشرة من خيارات أخرى", () => {
+  const source = readFileSync("src/clipActions.js", "utf8");
+  expect(source).toMatch(/onShare: \(\) => share\(clip, true\), onCopy: \(\) => share\(clip, false\)/);
+  const sheet = readFileSync("src/shareSheet.js", "utf8");
+  for (const label of ["مشاركة", "خيارات أخرى", "نسخ الرابط", "فتح في MixCut"]) expect(sheet).toContain(`["${label}"`);
+  expect(sheet).toContain('aria-label="إغلاق"');
+});

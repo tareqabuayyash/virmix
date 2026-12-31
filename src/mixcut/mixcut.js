@@ -1,3 +1,4 @@
+import { shareLink } from "../clipActions.js";
 import { createSoundPref, playWithSound } from "../lib/soundPref.js";
 import { paintLoadedAvatar } from "../onboarding.js";
 import { createApi } from "./api.js";
@@ -93,8 +94,15 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
 
   const moderation = setupModeration({ $, api, toast, messageOf, onHidden: hide, onBlocked: restart });
   const sheets = setupSheets({
-    $, comments, onReport: (item) => moderate("report", item), onBlock: (item) => moderate("block", item)
+    $, comments, onShare: share, onReport: (item) => moderate("report", item), onBlock: (item) => moderate("block", item)
   });
+  /** نافذة النظام إن وُجدت، وإلا نسخ الرابط. */
+  async function share(item) {
+    const url = shareUrl(item.id, location.href);
+    const result = await shareLink({ url, text: item.caption }, { touch: true });
+    if (result === "copied") toast("نُسخ رابط المقطع");
+    else if (result === "failed") prompt("انسخ رابط المقطع:", url);
+  }
   async function moderate(action, item) {
     cards[active]?.video?.pause();
     await moderation[action](item);
@@ -275,16 +283,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
       else toast(MESSAGES.not_authenticated);
     });
 
-    part("share").addEventListener("click", async () => {
-      const url = shareUrl(item.id, location.href);
-      try {
-        if (navigator.share) return await navigator.share({ title: "MixCut", text: item.caption, url });
-        await navigator.clipboard.writeText(url);
-        toast("نُسخ رابط المقطع");
-      } catch (error) {
-        if (error.name !== "AbortError") prompt("انسخ رابط المقطع:", url);
-      }
-    });
+    part("share").addEventListener("click", () => sheets.share(item));
     part("comment").addEventListener("click", () => sheets.comments(item, showComments));
     part("more").addEventListener("click", () => sheets.more(item));
     return card;

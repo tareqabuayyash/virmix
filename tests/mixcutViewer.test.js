@@ -24,8 +24,10 @@ it("الشريط العلوي: رجوع واسم MixCut وصوت ونشر، وك
   expect(css).toMatch(/\.mixcut-bar\{[^}]*safe-area-inset-top[^}]*linear-gradient/);
 });
 
-it("الفيديو يملأ الشاشة، والأزرار 44 بكسل على الأقل داخل المناطق الآمنة", () => {
+it("الفيديو في صف وحده بين الشريط العلوي والوصف، والأزرار 44 بكسل على الأقل داخل المناطق الآمنة", () => {
   expect(css).toMatch(/\.mixcut-frame video\{[^}]*object-fit:cover/);
+  expect(css).toMatch(/\.mixcut-frame video\{[^}]*aspect-ratio:9\/16/);
+  for (const [part, row] of [["frame", 2], ["tap", 2], ["info", 3]]) expect(css).toMatch(new RegExp(`\\.mixcut-${part}\\{grid-area:${row}/1`));
   expect(css).toMatch(/\.mixcut-card\{[^}]*max-width:calc\(100dvh \* 9 \/ 16\)/);
   // الشريط والوصف على هامش سفلي واحد، فوق المنطقة الآمنة
   expect(css).toMatch(/--mc-bottom:calc\(36px \+ env\(safe-area-inset-bottom\)\)/);
@@ -52,7 +54,7 @@ function fakeSheets(comments) {
     replaceChildren(...rows) { this.rows = rows; }
   };
   vi.stubGlobal("document", { createElement: () => ({ append() {} }) });
-  const calls = { onReport: vi.fn(), onBlock: vi.fn() };
+  const calls = { onShare: vi.fn(), onReport: vi.fn(), onBlock: vi.fn() };
   return { $, calls, sheets: setupSheets({ $, comments, ...calls }) };
 }
 
@@ -68,6 +70,34 @@ it("المزيد: يُغلق ثم يفتح الإبلاغ أو الحظر للم
   $("moreDialog").fire("click");
   expect($("moreDialog").open).toBe(false);
   vi.unstubAllGlobals();
+});
+
+it("مشاركة: لوحة أولاً، ثم المشاركة أو خيارات المقطع نفسه، وتُغلق بزرها أو بالضغط خارجها", () => {
+  const { $, calls, sheets } = fakeSheets(null);
+  sheets.share({ id: "a" });
+  expect([$("shareDialog").open, calls.onShare.mock.calls.length]).toEqual([true, 0]);
+  $("shareNow").fire("click");
+  expect([$("shareDialog").open, calls.onShare.mock.calls]).toEqual([false, [[{ id: "a" }]]]);
+  sheets.share({ id: "b" });
+  $("shareMore").fire("click");
+  expect([$("shareDialog").open, $("moreDialog").open]).toEqual([false, true]);
+  $("moreReport").fire("click");
+  expect(calls.onReport).toHaveBeenCalledWith({ id: "b" });
+  for (const close of ["closeShare", "shareDialog"]) {
+    sheets.share({ id: "c" });
+    $(close).fire("click");
+    expect($("shareDialog").open).toBe(false);
+  }
+  expect(calls.onShare).toHaveBeenCalledTimes(1);
+  vi.unstubAllGlobals();
+});
+
+it("لوحة التعليقات: إغلاق بأيقونة لها اسم، وزر إرسال واحد داخل شريط الحقل، وملاحظة التخزين باقية", () => {
+  const sheet = between('data-mixcut="commentsDialog"', "</dialog>");
+  expect(sheet).toMatch(/<h2>التعليقات<\/h2>\s*<button class="mixcut-round" data-mixcut="closeComments" type="button" aria-label="إغلاق"><svg/);
+  expect(sheet.match(/type="submit"/g)).toHaveLength(1);
+  expect(sheet).toContain("تعليقات المقاطع تُحفظ على هذا الجهاز فقط");
+  expect(css).toMatch(/\.mixcut-sheet-body\{[^}]*var\(--mc-bottom\)/);
 });
 
 it("التعليقات: مخزن الخلاصة نفسه، والعدد يتحدث، وامتلاء المساحة رسالة لا فقدان", () => {

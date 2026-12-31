@@ -1,10 +1,11 @@
-// لوحتان من أسفل الشاشة: "المزيد" (إبلاغ وحظر)، والتعليقات. واحدة لكل المقاطع، تُملأ عند الفتح.
+// لوحات من أسفل الشاشة: المشاركة، و"المزيد" (إبلاغ وحظر)، والتعليقات. واحدة لكل المقاطع، تُملأ عند الفتح.
 
 /**
- * comments: { list(id), add(id, text) } أو null. onReport وonBlock يستلمان المقطع.
+ * comments: { list(id), add(id, text) } أو null. onShare وonReport وonBlock تستلم المقطع.
  * النافذة الأصلية تتولى حبس التركيز وEscape وإعادة التركيز إلى الزر.
  */
-export function setupSheets({ $, comments, onReport, onBlock }) {
+export function setupSheets({ $, comments, onShare, onReport, onBlock }) {
+  const share = $("shareDialog");
   const more = $("moreDialog");
   const sheet = $("commentsDialog");
   let target = null;
@@ -25,6 +26,14 @@ export function setupSheets({ $, comments, onReport, onBlock }) {
     $("commentEmpty").hidden = list.length > 0;
   }
 
+  $("shareNow").addEventListener("click", () => {
+    share.close();
+    onShare(target);
+  });
+  $("shareMore").addEventListener("click", () => {
+    share.close();
+    more.showModal();
+  });
   for (const [button, action] of [["moreReport", onReport], ["moreBlock", onBlock]]) {
     $(button).addEventListener("click", () => {
       more.close();
@@ -45,13 +54,17 @@ export function setupSheets({ $, comments, onReport, onBlock }) {
     $("commentList").lastElementChild?.scrollIntoView({ block: "nearest" });
     onAdded();
   });
-  for (const [dialog, button] of [[more, "closeMore"], [sheet, "closeComments"]]) {
+  for (const [dialog, button] of [[share, "closeShare"], [more, "closeMore"], [sheet, "closeComments"]]) {
     $(button).addEventListener("click", () => dialog.close());
     // الضغط خارج اللوحة يصل إلى النافذة نفسها لا إلى محتواها
     dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
   }
 
   return {
+    share(item) {
+      target = item;
+      share.showModal();
+    },
     more(item) {
       target = item;
       more.showModal();

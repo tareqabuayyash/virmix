@@ -2,6 +2,7 @@
 import { esc } from "./lib/text.js";
 import { createLike, shareUrl } from "./mixcut/core.js";
 import { messageOf } from "./mixcut/publisher.js";
+import { openShareSheet } from "./shareSheet.js";
 
 const COMMENTS_KEY = "virmix_clip_comments_v1";
 const MAX_COMMENT = 300;
@@ -63,9 +64,10 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
     return clips.get(clip.id);
   }
 
-  async function share(clip) {
+  /** native: نافذة النظام إن وُجدت. دونها ينسخ الرابط مباشرة. */
+  async function share(clip, native) {
     const url = shareUrl(clip.id, location.href);
-    const result = await shareLink({ url, text: clip.caption });
+    const result = await shareLink({ url, text: clip.caption }, { touch: native });
     if (result === "copied") toast("تم نسخ الرابط");
     // المتصفح منع النسخ: يبقى الرابط قابلاً للنسخ يدوياً
     else if (result === "failed") prompt("انسخ رابط المقطع:", url);
@@ -80,7 +82,7 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
       <div class="post-actions">
         <button class="act-btn" data-act="like" type="button"></button>
         <button class="act-btn" data-act="commentToggle" type="button" aria-expanded="false"></button>
-        <button class="act-btn" data-act="share" type="button">مشاركة</button>
+        <button class="act-btn" data-act="share" type="button" aria-haspopup="dialog">مشاركة</button>
       </div>
       <div class="comments">
         <div class="clip-comments"></div>
@@ -108,7 +110,13 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
       const act = e.target.closest("[data-act]")?.dataset.act;
       if (!act) return;
       e.stopPropagation();
-      if (act === "share") return void share(clip);
+      if (act === "share") {
+        return openShareSheet({
+          onShare: () => share(clip, true), onCopy: () => share(clip, false),
+          // رابط البطاقة نفسه، فيبقى معالجه الحالي هو من يفتح العرض
+          onOpen: () => el.closest(".clip").querySelector(".clip-open").click()
+        });
+      }
       if (act === "commentToggle") {
         part(act).setAttribute("aria-expanded", String(panel.classList.toggle("open")));
         return;
