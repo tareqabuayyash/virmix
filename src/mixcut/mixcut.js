@@ -1,6 +1,7 @@
-import { shareLink } from "../clipActions.js";
+import { clipLabel } from "../lib/reposts.js";
 import { createSoundPref, playWithSound } from "../lib/soundPref.js";
 import { paintLoadedAvatar } from "../onboarding.js";
+import { openRepostSheet } from "../repostSheet.js";
 import { createApi } from "./api.js";
 import { createFeed, createLike, sharedId, shareUrl, windowState } from "./core.js";
 import { setupModeration } from "./moderation.js";
@@ -45,17 +46,18 @@ export function showUnavailable(root) {
  * sound: من createSoundPref، مشترك مع الصفحة.
  * likes: { bind(item, render) } حالة إعجاب مشتركة مع الصفحة. دونها حالة مستقلة لهذا العرض.
  * saves: { has(id), toggle(item) }، ودونها يختفي زر الحفظ.
+ * repost(source, comment, item): ينشر مشاركة المقطع في ملف المستخدم.
  * onChange: نُشر مقطع أو أُخفي، فما يعرضه غير هذا العرض صار قديماً.
- * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, sound?: { on: boolean, set: Function }, onChange?: () => void }} options
+ * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, sound?: { on: boolean, set: Function }, repost: Function, onChange?: () => void }} options
  */
-export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onProfile, comments = null, saves = null, likes = null, sound = createSoundPref(localStorage), onChange = () => {} }) {
+export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onProfile, comments = null, saves = null, likes = null, sound = createSoundPref(localStorage), repost, onChange = () => {} }) {
   if (!cdnHost) {
     showUnavailable(root);
     return () => {};
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const player = setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, onChange });
+  const player = setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, repost, onChange });
   // البطاقة جزء من الصفحة: تحل محل المقاطع ما دامت مفتوحة، ثم تعود المقاطع إلى موضعها
   const publish = createPublishCard({
     root: $("publish"), api, toast, onPublished: player.showNew,
@@ -82,7 +84,7 @@ export function initMixCut({ client, root, cdnHost, startId = null, watch, autho
 
 // ---------- التصفح والتشغيل ----------
 
-function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, onChange }) {
+function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, repost, onChange }) {
   const list = $("feed");
   let feed = createFeed(api.feed);
   const cards = [];
@@ -94,14 +96,15 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
 
   const moderation = setupModeration({ $, api, toast, messageOf, onHidden: hide, onBlocked: restart });
   const sheets = setupSheets({
-    $, comments, onShare: share, onReport: (item) => moderate("report", item), onBlock: (item) => moderate("block", item)
+    $, comments, onReport: (item) => moderate("report", item), onBlock: (item) => moderate("block", item)
   });
-  /** نافذة النظام إن وُجدت، وإلا نسخ الرابط. */
-  async function share(item) {
-    const url = shareUrl(item.id, location.href);
-    const result = await shareLink({ url, text: item.caption }, { touch: true });
-    if (result === "copied") toast("نُسخ رابط المقطع");
-    else if (result === "failed") prompt("انسخ رابط المقطع:", url);
+  function share(item) {
+    const author = authorOf?.(item);
+    openRepostSheet({
+      label: clipLabel(author?.linked ? author.name : null), text: item.caption, clip: true,
+      image: playback(item, cdnHost).poster, url: shareUrl(item.id, location.href), toast,
+      onPublish: (comment) => repost({ kind: "clip", id: item.id }, comment, item)
+    });
   }
   async function moderate(action, item) {
     cards[active]?.video?.pause();
@@ -283,7 +286,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
       else toast(MESSAGES.not_authenticated);
     });
 
-    part("share").addEventListener("click", () => sheets.share(item));
+    part("share").addEventListener("click", () => share(item));
     part("comment").addEventListener("click", () => sheets.comments(item, showComments));
     part("more").addEventListener("click", () => sheets.more(item));
     return card;

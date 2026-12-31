@@ -1,8 +1,7 @@
-// شريط التفاعل تحت المقطع: إعجاب على الخادم (mixcut_set_like الحالية)، وتعليق على هذا الجهاز، ومشاركة الرابط.
+// شريط التفاعل تحت المقطع: إعجاب على الخادم (mixcut_set_like الحالية)، وتعليق على هذا الجهاز، ومشاركة في الملف.
 import { esc } from "./lib/text.js";
-import { createLike, shareUrl } from "./mixcut/core.js";
+import { createLike } from "./mixcut/core.js";
 import { messageOf } from "./mixcut/publisher.js";
-import { openShareSheet } from "./shareSheet.js";
 
 const COMMENTS_KEY = "virmix_clip_comments_v1";
 const MAX_COMMENT = 300;
@@ -26,27 +25,8 @@ export function createClipComments(storage) {
   };
 }
 
-/**
- * الهاتف: نافذة المشاركة. غيره، أو إن تعذّرت: نسخ الرابط.
- * يعيد "shared" أو "copied" أو "cancelled" أو "failed".
- */
-export async function shareLink({ url, text }, { nav = navigator, touch = matchMedia("(pointer: coarse)").matches } = {}) {
-  if (touch && nav.share) {
-    try {
-      await nav.share({ title: "MixCut", text, url });
-      return "shared";
-    } catch (error) {
-      if (error.name === "AbortError") return "cancelled";
-    }
-  }
-  try {
-    await nav.clipboard.writeText(url);
-    return "copied";
-  } catch { return "failed"; }
-}
-
-/** setLike(id, liked) من واجهة MixCut. getName: اسم صاحب التعليق. signedIn: الإعجاب يحتاج حساباً. */
-export function createClipActions({ setLike, signedIn, storage, toast, getName }) {
+/** setLike(id, liked) من واجهة MixCut. getName: اسم صاحب التعليق. signedIn: الإعجاب يحتاج حساباً. share(clip): لوحة المشاركة. */
+export function createClipActions({ setLike, signedIn, storage, toast, getName, share }) {
   const comments = createClipComments(storage);
   /** حالة واحدة لكل مقطع، تشترك فيها بطاقتاه في الخلاصة والملف، وعرض MixCut. */
   const clips = new Map();
@@ -62,15 +42,6 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
       clips.set(clip.id, entry);
     }
     return clips.get(clip.id);
-  }
-
-  /** native: نافذة النظام إن وُجدت. دونها ينسخ الرابط مباشرة. */
-  async function share(clip, native) {
-    const url = shareUrl(clip.id, location.href);
-    const result = await shareLink({ url, text: clip.caption }, { touch: native });
-    if (result === "copied") toast("تم نسخ الرابط");
-    // المتصفح منع النسخ: يبقى الرابط قابلاً للنسخ يدوياً
-    else if (result === "failed") prompt("انسخ رابط المقطع:", url);
   }
 
   /** عنصر جديد للشريط. لا يعيد رسم الخلاصة، فلا يتحرك المقطع من مكانه. */
@@ -110,13 +81,7 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName }
       const act = e.target.closest("[data-act]")?.dataset.act;
       if (!act) return;
       e.stopPropagation();
-      if (act === "share") {
-        return openShareSheet({
-          onShare: () => share(clip, true), onCopy: () => share(clip, false),
-          // رابط البطاقة نفسه، فيبقى معالجه الحالي هو من يفتح العرض
-          onOpen: () => el.closest(".clip").querySelector(".clip-open").click()
-        });
-      }
+      if (act === "share") return share(clip);
       if (act === "commentToggle") {
         part(act).setAttribute("aria-expanded", String(panel.classList.toggle("open")));
         return;

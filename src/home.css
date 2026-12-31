@@ -196,26 +196,6 @@
 .clip-open:hover{color:var(--acc);text-decoration:underline}
 .clip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:var(--s3)}
 .clip-comments-note{margin:var(--s2) 0 var(--s1);font-size:12px;line-height:1.7}
-
-/* لوحة المشاركة (shareSheet.js) */
-.share-sheet{width:min(380px,calc(100% - 24px));margin:auto auto calc(var(--s5) + env(safe-area-inset-bottom));padding:0;border:1px solid var(--edge);border-radius:20px;background:var(--card);color:var(--txt);box-shadow:var(--depth)}
-.share-sheet::backdrop{background:rgba(42,29,35,.5)}
-.share-body{display:grid;gap:var(--s3);padding:var(--s3) var(--s4) var(--s4)}
-.share-head{display:flex;align-items:center;justify-content:space-between}
-.share-head h2{margin:0;font-size:17px}
-.share-close{display:grid;place-items:center;width:44px;height:44px;margin-inline-end:-10px;padding:0;border:0;border-radius:50%;background:none;color:var(--mut);cursor:pointer}
-.share-close:hover{background:var(--bg);color:var(--brand)}
-.share-sheet svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.share-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.share-options[hidden]{display:none}
-/* الأساسي عنابي ممتلئ. وغيره سطح هادئ بنص داكن وإطار خفيف */
-.share-option{display:flex;align-items:center;justify-content:center;gap:var(--s2);min-width:0;height:58px;padding:0 var(--s2);border:1px solid var(--line);border-radius:14px;background:#f3edf0;color:var(--txt);font-size:14.5px;font-weight:700;white-space:nowrap;cursor:pointer}
-.share-option svg{width:22px;height:22px;flex:none}
-@media(max-width:359px){.share-option{gap:5px;padding:0 4px;font-size:13px}.share-option svg{width:20px;height:20px}}
-.share-option:hover{border-color:#c9b8c0;background:#eae1e5}
-.share-option[data-share="share"]{border-color:var(--brand);background:var(--brand);color:#fff}
-.share-option[data-share="share"]:hover{border-color:var(--brand-deep);background:var(--brand-deep)}
-.share-option[data-share="more"] svg{stroke-width:3.2}
 /* بطاقات الملف والشاشات الضيقة: الأيقونة فوق النص فتبقى الأزرار في صف واحد */
 #profileClips .clip-grid .post{margin:0}
 #profileClips .clip-grid .act-btn{flex:1;min-width:0;flex-direction:column;gap:2px;padding-inline:4px;font-size:12px}

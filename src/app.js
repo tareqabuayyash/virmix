@@ -15,7 +15,9 @@ import { readConfig, readMixcutConfig } from "./lib/config.js";
 import { esc, hasText } from "./lib/text.js";
 import { clipTotals } from "./lib/analytics.js";
 import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
-import { normalizePosts } from "./lib/posts.js";
+import { createPostStore } from "./lib/posts.js";
+import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf } from "./lib/reposts.js";
+import { openRepostSheet } from "./repostSheet.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
 import { profileBadge, statsHtml } from "./lib/profile.js";
@@ -23,10 +25,9 @@ import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createPostMenu } from "./postMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
-import { parseMedia } from "./lib/media.js";
+import { imageOf, parseMedia } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
-const DB_KEY = "virmix_pro_v1";
 let activeTab = "الكل";
 const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات"];
 /** لوحة داخل الصفحة الرئيسية تحل محل الخلاصة، لا صفحة مستقلة. */
@@ -53,7 +54,8 @@ const mixcutReady = Boolean(mixcutConfig);
 const sound = createSoundPref(localStorage);
 const clips = createClips({
   cdnHost: mixcutConfig?.cdnHost, storage: localStorage, onChange: () => renderFeed(),
-  toast: (message) => toast(message), getName: () => loadProfile().name, sound
+  toast: (message) => toast(message), getName: () => loadProfile().name,
+  repost: publishRepost, getSharedIds: () => sharedClipIds(loadPosts()), sound
 });
 
 const analytics = createAnalytics({
@@ -68,6 +70,10 @@ const analytics = createAnalytics({
 /** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
 const mixcutView = createMixcutView({
   cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, likes: clips.likes, sound, authorOf: (item) => authorOfClip(item),
+  repost(source, comment, item) {
+    clips.remember(item);
+    publishRepost(source, comment);
+  },
   onClose(changed) {
     clips.preview.resume();
     if (changed) clips.refresh();
@@ -85,18 +91,7 @@ function openMixcut(id) {
   mixcutView.open(id);
 }
 
-const loadPosts = () => {
-  try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw === null) {
-      const init = seedPosts();
-      localStorage.setItem(DB_KEY, JSON.stringify(init));
-      return init;
-    }
-    return normalizePosts(JSON.parse(raw));
-  } catch { return []; }
-};
-const savePosts = (list) => localStorage.setItem(DB_KEY, JSON.stringify(normalizePosts(list)));
+const { load: loadPosts, save: savePosts } = createPostStore(localStorage, seedPosts);
 
 const loadProfile = () => {
   const saved = profileStore.get();
@@ -136,6 +131,10 @@ function renderHeader() {
   document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `الصفحة الشخصية: ${badge.name}` : "الصفحة الشخصية، حسابي");
 }
 
+/** ما يراه المستخدم من منشورات الجهاز: دون المخفي والمُبلّغ عنه ومن حُظر صاحبه. */
+let visiblePosts = [];
+const readVisible = () => { visiblePosts = postPrefs.filter(moderation.filter(loadPosts())); };
+
 function renderFeed() {
   document.body.classList.toggle("gated", gated);
   document.getElementById("onboardingPage").hidden = !gated;
@@ -158,8 +157,9 @@ function renderFeed() {
   document.getElementById("homeComposer").hidden = feed.hidden;
   analytics.show(feed.hidden);
   const q = queryText.trim().toLowerCase();
+  readVisible();
 
-  const list = postPrefs.filter(moderation.filter(loadPosts())).filter(p => {
+  const list = visiblePosts.filter(p => {
     const tabOk =
       activeTab === "الكل" ? true :
       activeTab === "محفوظ" ? !!p.saved :
@@ -211,6 +211,29 @@ function authorOfClip({ id }) {
 /** صفحة الناشر. متاحة لصاحب الحساب فقط: لا صفحة عامة للآخرين، وصاحب مقاطعهم غير مكشوف. */
 const authorLink = (name) => `<button class="author-link" data-tab="حسابي" type="button" aria-label="الصفحة الشخصية: ${esc(name)}"></button>`;
 
+const SHARE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg>`;
+const goneHtml = (text) => `<div class="repost"><p class="muted">${text}</p></div>`;
+
+/** الأصل يُقرأ عند كل رسم، فلا يبقى في المشاركة ما حُذف أو أُخفي. */
+function repostHtml(post) {
+  const ref = repostOf(post);
+  if (!ref) return "";
+  if (ref.kind === "clip") {
+    const clip = clips.find(ref.id);
+    if (!clip) return goneHtml(clips.sharedReady ? "المقطع الأصلي لم يعد متاحاً" : "المقطع الأصلي غير ظاهر الآن");
+    const caption = clip.caption || "مقطع بلا وصف";
+    return `<div class="repost"><div class="repost-from">${SHARE_ICON}${esc(clipLabel(clips.isMine(clip.id) ? loadProfile().name : null))}</div>
+      <button class="repost-clip" data-act="source" data-source="${esc(clip.id)}" type="button" aria-label="فتح المقطع في MixCut: ${esc(caption)}">
+        <span class="repost-thumb clip"><img src="${esc(clips.poster(clip))}" alt="" loading="lazy" onerror="this.remove()" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+        <span dir="auto">${esc(caption)}</span>
+      </button></div>`;
+  }
+  const source = visiblePosts.find(({ id }) => id === ref.id);
+  if (!source) return goneHtml("المنشور الأصلي لم يعد متاحاً");
+  return `<div class="repost"><div class="repost-from">${SHARE_ICON}${esc(postLabel(source.author))}</div>
+    ${source.text ? `<p dir="auto">${esc(source.text)}</p>` : ""}${parseMedia(source.media)}</div>`;
+}
+
 function postHtml(p) {
   const commentsHtml = (p.comments || []).map(c =>
     `<div class="c-item"><strong>${esc(c.author)}:</strong> ${esc(c.text)}</div>`
@@ -223,17 +246,18 @@ function postHtml(p) {
           <div class="mini-ava">${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
             <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
-            <div class="muted">${esc(typeLabel(p.type))} • ${esc(p.time)}</div>
+            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)}</div>
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}
         </div>
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
-      <div class="post-body">${esc(p.text)}</div>
-      ${parseMedia(p.media)}
+      ${repostOf(p) && !p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
+      ${parseMedia(p.media)}${repostHtml(p)}
       <div class="post-actions">
         <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
         <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
+        <button class="act-btn" data-act="share" type="button" aria-haspopup="dialog">مشاركة</button>
         <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
       </div>
       <div class="comments" data-comments>
@@ -287,9 +311,39 @@ for (const list of postLists) list.addEventListener("click", (e) => {
   if (!card || !button) return;
   const { act } = button.dataset;
   if (act === "menu") postMenu.open(button, card.dataset.id);
+  else if (act === "source") openMixcut(button.dataset.source);
+  else if (act === "share") sharePost(card.dataset.id, list);
   else if (act === "commentToggle") card.querySelector("[data-comments]").classList.toggle("open");
   else postAction({ act, postId: card.dataset.id });
 });
+
+/** ينشر المشاركة في الملف. ما يقرؤه المستخدم يبقى مكانه، مع أن المنشور الجديد يأتي فوقه. يرمي إن امتلأت المساحة. */
+function publishRepost(source, comment) {
+  savePosts([createRepost({ source, comment, author: loadProfile().name }), ...loadPosts()]);
+  const reading = scrollY > 0 && [...document.querySelectorAll("#feed .post, #profileClips .post")]
+    .find(el => el.offsetParent && el.getBoundingClientRect().bottom > document.querySelector(".topbar").offsetHeight);
+  const top = reading && reading.getBoundingClientRect().top;
+  renderFeed();
+  const same = reading && (reading.isConnected ? reading : document.querySelector(`.post[data-id="${CSS.escape(reading.dataset.id)}"]`));
+  if (same) scrollBy({ top: same.getBoundingClientRect().top - top, behavior: "instant" });
+}
+
+function sharePost(postId, list) {
+  const post = visiblePosts.find(({ id }) => id === postId);
+  const source = sourceOf(post);
+  if (source.kind === "clip") {
+    const clip = clips.find(source.id);
+    return clip ? clips.share(clip) : toast("المحتوى الأصلي لم يعد متاحاً");
+  }
+  const original = visiblePosts.find(({ id }) => id === source.id);
+  if (!original) return toast("المحتوى الأصلي لم يعد متاحاً");
+  openRepostSheet({
+    label: postLabel(original.author), text: original.text, image: imageOf(original.media), toast,
+    onPublish: (comment) => publishRepost(source, comment),
+    // الزر رُسم من جديد مع الخلاصة
+    onDone: () => list.querySelector(`.post[data-id="${CSS.escape(postId)}"] [data-act="share"]`)?.focus({ preventScroll: true })
+  });
+}
 
 /** إجراءات المنشور من أزرار البطاقة ومن قائمة ⋯. */
 function postAction({ act, option, postId }) {
@@ -428,8 +482,8 @@ let followCounts = NO_FOLLOWS;
 function renderProfilePage() {
   const saved = profileStore.get();
   const { initial } = profileBadge(saved);
-  const visible = postPrefs.filter(moderation.filter(loadPosts()));
-  const posts = visible.filter(isOwn);
+  readVisible();
+  const posts = visiblePosts.filter(isOwn);
   const set = (id, value) => { document.getElementById(id).textContent = value; };
   paintAvatar(document.getElementById("idAvatar"), saved?.avatarUrl, initial ?? defaultProfile.name[0]);
   const owner = coverOwner();
@@ -447,7 +501,7 @@ function renderProfilePage() {
     button.setAttribute("aria-pressed", String(button.dataset.profileTab === profileTab));
   }
   const items = profileItems(profileTab, {
-    posts, clips: clips.mine(), savedPosts: visible.filter(({ saved: kept }) => kept), savedClips: clips.saved()
+    posts, clips: clips.mine(), savedPosts: visiblePosts.filter(({ saved: kept }) => kept), savedClips: clips.saved()
   });
   // المقاطع وحدها شبكة، والمنشورات بعرض البطاقة
   const grid = profileTab === "ريلز" && items.every(({ clip }) => clip);

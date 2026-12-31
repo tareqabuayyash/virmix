@@ -1,4 +1,8 @@
 import { readMixcutConfig } from "../lib/config.js";
+import { createPostStore } from "../lib/posts.js";
+import { createProfileStore, savedSessionUserId } from "../lib/profileStore.js";
+import { createRepost } from "../lib/reposts.js";
+import { defaultProfile, seedPosts } from "../mocks/seed.js";
 import { initMixCut, showUnavailable } from "./mixcut.js";
 
 const root = document.getElementById("mixcut");
@@ -8,7 +12,17 @@ if (config) {
   const { createClient } = await import("@supabase/supabase-js");
   // الجلسة نفسها المحفوظة من صفحة VirMix الرئيسية. إعادة المحاولة تتولاها api.js
   const client = createClient(config.url, config.key, { db: { retry: false } });
-  initMixCut({ client, root, cdnHost: config.cdnHost });
+  // المنشورات نفسها التي تعرضها الصفحة الرئيسية
+  const posts = createPostStore(localStorage, seedPosts);
+  initMixCut({
+    client, root, cdnHost: config.cdnHost,
+    repost(source, comment) {
+      const profile = createProfileStore(localStorage);
+      profile.setAccount(savedSessionUserId(localStorage), null);
+      const author = profile.get()?.name || defaultProfile.name;
+      posts.save([createRepost({ source, comment, author }), ...posts.load()]);
+    }
+  });
 } else {
   showUnavailable(root);
 }

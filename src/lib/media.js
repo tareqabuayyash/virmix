@@ -26,3 +26,9 @@ export function parseMedia(url) {
     return `<div class="media-box"><img src="${esc(u.href)}" alt="مرفق" loading="lazy" onerror="this.parentElement.style.display='none'" /></div>`;
   } catch { return ""; }
 }
+
+/** رابط الصورة المرفقة للمعاينة المصغّرة، أو null لفيديو أو رابط غير صالح. */
+export function imageOf(url) {
+  if (!parseMedia(url).includes("<img")) return null;
+  return LOCAL_IMAGE.test(url) ? url : new URL(url).href;
+}
