@@ -12,7 +12,7 @@ body:has(> .mixcut){margin:0;background:#0b0409;overscroll-behavior:none}
 
 /* شفاف ومتدرج، ولا يستلم اللمس إلا عند أزراره */
 .mixcut-bar{position:absolute;inset:0 0 auto;z-index:3;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;pointer-events:none;
-  padding:calc(8px + env(safe-area-inset-top)) var(--mc-start) 28px var(--mc-end);background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.18) 60%,transparent)}
+  padding:calc(8px + env(safe-area-inset-top)) var(--mc-start) 8px var(--mc-end);background:linear-gradient(rgba(0,0,0,.5),transparent)}
 .mixcut-bar :is(a,button){pointer-events:auto}
 .mixcut-bar h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.2px}
 .mixcut-bar h1 span{font-weight:400}
@@ -37,19 +37,19 @@ html:has(.mixcut-view[open]){overflow:hidden}
 
 .mixcut-feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 .mixcut-feed::-webkit-scrollbar{display:none}
-.mixcut-card{position:relative;height:100%;max-width:calc(100dvh * 9 / 16);margin-inline:auto;overflow:hidden;
+/* ثلاثة صفوف: الشريط العلوي، فالفيديو، فصاحب المقطع والوصف. لا شيء منها فوق الفيديو أو تحته */
+.mixcut-card{position:relative;display:grid;grid-template:calc(60px + env(safe-area-inset-top)) minmax(0,1fr) auto/minmax(0,1fr);height:100%;max-width:calc(100dvh * 9 / 16);margin-inline:auto;overflow:hidden;
   scroll-snap-align:start;scroll-snap-stop:always;background:#000}
-.mixcut-frame,.mixcut-frame video{width:100%;height:100%}
-/* cover: لا حواف سوداء على هاتف أطول من 9:16. على الشاشات العريضة البطاقة نفسها 9:16 فلا يُقص شيء */
-.mixcut-frame video{display:block;object-fit:cover}
-.mixcut-tap{position:absolute;inset:0;border:0;background:none;cursor:pointer}
+.mixcut-frame{grid-area:2/1;container-type:size;display:grid;place-items:center}
+/* أكبر إطار 9:16 يتسع له الصف، فلا يُقص المقطع مهما كان طول الشاشة */
+.mixcut-frame video{display:block;width:min(100cqw,100cqh*9/16);aspect-ratio:9/16;object-fit:cover;border-radius:16px;background:#17080f}
+.mixcut-tap{grid-area:2/1;position:relative;padding:0;border:0;background:none;cursor:pointer}
 .mixcut-tap[data-playing="false"]::after{content:"";position:absolute;inset:0;width:68px;height:68px;margin:auto;border-radius:50%;
   background:var(--mc-glass) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M8.5 6v12l10-6z'/%3E%3C/svg%3E") center/34px no-repeat}
-.mixcut-error{position:absolute;inset:0;z-index:1;display:grid;place-content:center;justify-items:center;background:rgba(0,0,0,.7)}
-/* صاحب المقطع والوصف بجانب شريط الأزرار. التدرج لا يستلم اللمس، فيبقى الضغط على الفيديو يعمل */
-.mixcut-info{position:absolute;inset:auto 0 0;display:grid;gap:4px;pointer-events:none;
-  padding:56px calc(var(--mc-start) + 72px) var(--mc-bottom) var(--mc-end);
-  background:linear-gradient(transparent,rgba(0,0,0,.32) 45%,rgba(0,0,0,.62))}
+.mixcut-error{grid-area:2/1;position:relative;z-index:1;display:grid;place-content:center;justify-items:center;background:rgba(0,0,0,.7)}
+/* صاحب المقطع والوصف تحت الفيديو، بجانب شريط الأزرار */
+.mixcut-info{grid-area:3/1;display:grid;gap:6px;pointer-events:none;
+  padding:12px calc(var(--mc-start) + 72px) var(--mc-bottom) var(--mc-end)}
 .mixcut-info button{pointer-events:auto}
 .mixcut-author{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px}
 .mixcut-avatar{flex:none;display:grid;place-items:center;width:40px;height:40px;border:1.5px solid rgba(255,255,255,.85);border-radius:50%;
@@ -60,8 +60,8 @@ html:has(.mixcut-view[open]){overflow:hidden}
 .mixcut-author button span{padding:3px 12px;border-radius:14px;background:rgba(255,255,255,.16);font-size:12.5px;font-weight:600;line-height:1.7;white-space:nowrap}
 .mixcut-author button:hover span{background:rgba(255,255,255,.26)}
 .mixcut-author [aria-disabled="true"]{opacity:.7}
-.mixcut-caption{display:-webkit-box;margin:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14.5px;line-height:1.7;
-  text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:pre-wrap;overflow-wrap:anywhere}
+.mixcut-caption{display:-webkit-box;margin:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:15px;line-height:1.75;
+  white-space:pre-wrap;overflow-wrap:anywhere}
 .mixcut-caption:empty{display:none}
 .mixcut-caption.open{display:block;max-height:34dvh;overflow-y:auto;pointer-events:auto}
 .mixcut .mixcut-expand{justify-self:start;min-width:44px;min-height:44px;margin:-8px 0;padding:0;border:0;background:none;color:#fff;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
@@ -72,7 +72,10 @@ html:has(.mixcut-view[open]){overflow:hidden}
 .mixcut-actions button{display:grid;grid-template-rows:26px 16px;justify-items:center;align-content:center;gap:3px;width:100%;height:100%;padding:0;border:0;border-radius:14px;
   background:none;color:#fff;cursor:pointer}
 .mixcut-actions span{max-width:100%;overflow:hidden;font-size:12px;font-weight:600;line-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-height:440px){.mixcut-actions{grid-auto-rows:48px;padding:0}.mixcut{--mc-bottom:calc(16px + env(safe-area-inset-bottom))}}
+@media(max-height:440px){.mixcut-actions{grid-auto-rows:48px;padding:0}.mixcut{--mc-bottom:calc(16px + env(safe-area-inset-bottom))}
+  /* هاتف أفقي: لا ارتفاع يكفي لثلاثة صفوف، فيبقى الفيديو بارتفاع الشاشة والوصف فوق أسفله */
+  .mixcut-frame,.mixcut-tap,.mixcut-error{grid-row:1/-1}
+  .mixcut-info{position:relative;background:linear-gradient(transparent,rgba(0,0,0,.6));text-shadow:0 1px 2px rgba(0,0,0,.5)}}
 .mixcut-actions button:hover{background:rgba(255,255,255,.1)}
 .mixcut-actions svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mixcut-actions .dots{stroke-width:3.2}
@@ -97,18 +100,30 @@ html:has(.mixcut-view[open]){overflow:hidden}
 /* لوحة من أسفل الشاشة: المزيد والتعليقات */
 .mixcut-dialog.mixcut-sheet{width:min(520px,100%);max-width:none;max-height:75dvh;margin:auto auto 0;padding:0;border-width:1px 0 0;border-radius:20px 20px 0 0}
 .mixcut-sheet::backdrop{background:rgba(0,0,0,.45)}
-.mixcut-sheet-body{display:grid;gap:10px;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.mixcut-sheet-body{display:grid;gap:10px;padding:16px 16px var(--mc-bottom)}
 .mixcut-sheet-head{display:flex;align-items:center;justify-content:space-between}
 .mixcut-dialog .mixcut-sheet-head h2{margin:0}
+.mixcut-sheet-head .mixcut-round{margin-inline-end:-6px;background:none}
+.mixcut-sheet-head .mixcut-round:hover{background:rgba(255,255,255,.1)}
+/* المشاركة: لوحة صغيرة عائمة فوق أسفل الشاشة */
+.mixcut-dialog.mixcut-share{width:min(380px,calc(100% - 24px));margin-bottom:var(--mc-bottom);border-width:1px;border-radius:20px}
+.mixcut-share .mixcut-sheet-body{padding:12px 16px 16px}
+.mixcut-share-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mixcut .mixcut-share-options .mixcut-option{flex-direction:column;justify-content:center;gap:8px;min-height:92px;padding:10px;font-size:14px}
+.mixcut .mixcut-share-options .mixcut-option:first-child{background:var(--mc-acc)}
+.mixcut-option .dots{stroke-width:3.2}
 .mixcut .mixcut-option{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 14px;border:0;border-radius:14px;background:rgba(255,255,255,.07);color:var(--mc-txt);font-size:15px;font-weight:600;cursor:pointer}
 .mixcut-option:hover{background:rgba(255,255,255,.13)}
 .mixcut-option svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mixcut-dialog .mixcut-muted{margin:0;color:var(--mc-mut);font-size:12.5px}
-.mixcut-dialog .mixcut-comments{display:grid;gap:10px;max-height:36dvh;overflow-y:auto;padding:0;list-style:none;color:var(--mc-txt);font-size:14px}
+.mixcut-dialog .mixcut-comments{display:grid;gap:14px;line-height:1.7;overflow-wrap:anywhere;max-height:36dvh;overflow-y:auto;padding:0;list-style:none;color:var(--mc-txt);font-size:14px}
 .mixcut-comments:empty{display:none!important}
 .mixcut-comments strong{display:block;color:var(--mc-mut);font-size:12.5px}
-.mixcut-comment-form{display:flex;gap:8px}
-.mixcut-dialog .mixcut-comment-form input{flex:1;min-width:0;min-height:44px;margin:0;border-radius:22px}
+/* شريط واحد: الحقل وزر الإرسال داخل إطار واحد */
+.mixcut-comment-form{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--mc-line);border-radius:27px;background:var(--mc-bg)}
+.mixcut-comment-form:focus-within{border-color:#e05a80}
+.mixcut-dialog .mixcut-comment-form input{flex:1;min-width:0;min-height:44px;margin:0;padding:8px 14px;border:0;outline:0;box-shadow:none;background:none}
+.mixcut-comment-form .mixcut-btn{flex:none;padding-inline:20px;border:0;border-radius:22px}
 .mixcut-dialog .mixcut-sheet-body .mixcut-alert{margin:0}
 
 /* الإبلاغ والحظر */

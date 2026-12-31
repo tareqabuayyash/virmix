@@ -66,12 +66,25 @@
         <div class="mixcut-actions">
           <button data-part="like" type="button" aria-label="إعجاب" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></svg><span data-part="count">0</span></button>
           <button data-part="comment" type="button" aria-label="تعليقات" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 0 0-6.9 12L4 20l4.2-1A8 8 0 1 0 12 4z"/></svg><span data-part="commentCount">0</span></button>
-          <button data-part="share" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg><span>مشاركة</span></button>
+          <button data-part="share" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg><span>مشاركة</span></button>
           <button data-part="save" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg><span data-part="saveLabel">حفظ</span></button>
           <button data-part="more" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" class="dots"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg><span>المزيد</span></button>
         </div>
       </article>
     </template>
+
+    <dialog class="mixcut-dialog mixcut-sheet mixcut-share" data-mixcut="shareDialog" aria-label="مشاركة المقطع">
+      <div class="mixcut-sheet-body">
+        <div class="mixcut-sheet-head">
+          <h2>مشاركة المقطع</h2>
+          <button class="mixcut-round" data-mixcut="closeShare" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div class="mixcut-share-options">
+          <button class="mixcut-option" data-mixcut="shareNow" type="button" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg>مشاركة</button>
+          <button class="mixcut-option" data-mixcut="shareMore" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" class="dots"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>خيارات أخرى</button>
+        </div>
+      </div>
+    </dialog>
 
     <dialog class="mixcut-dialog mixcut-sheet" data-mixcut="moreDialog" aria-label="خيارات المقطع">
       <div class="mixcut-sheet-body">
@@ -85,7 +98,7 @@
       <div class="mixcut-sheet-body">
         <div class="mixcut-sheet-head">
           <h2>التعليقات</h2>
-          <button class="mixcut-btn" data-mixcut="closeComments" type="button">إغلاق</button>
+          <button class="mixcut-round" data-mixcut="closeComments" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
         <p class="mixcut-muted" data-mixcut="commentEmpty">لا تعليقات بعد</p>
         <ul class="mixcut-comments" data-mixcut="commentList"></ul>
