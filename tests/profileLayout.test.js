@@ -67,3 +67,13 @@ it("القائمة الجانبية: عنصر نشط واحد بلون الهو�
   const nav = html.slice(html.indexOf('id="sideNav"'), html.indexOf("</nav>", html.indexOf('id="sideNav"')));
   expect(nav.match(/class="nav-icon"/g)).toHaveLength(nav.match(/<button/g).length);
 });
+
+it("إعداد الحساب وتسجيل الخروج في قائمة ملفك وحدها، بالمعالجات الموجودة", () => {
+  const menu = html.slice(html.indexOf('id="accountMenu"'), html.indexOf("</div>", html.indexOf('id="accountMenu"')));
+  expect(menu).toMatch(/data-tab="إعدادات" type="button" role="menuitem" tabindex="-1">إعداد الحساب</);
+  // مخفي حتى يُعرف أن هناك جلسة: auth.js يظهره
+  expect(menu).toMatch(/data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</);
+  expect(html.match(/>إعداد الحساب</g)).toHaveLength(1);
+  // بطاقة شخص آخر لا تعرض أياً منهما ولا زر القائمة
+  expect(read("src/profileCard.js")).not.toMatch(/إعداد الحساب|تسجيل الخروج|data-sign-out|accountMenu/);
+});

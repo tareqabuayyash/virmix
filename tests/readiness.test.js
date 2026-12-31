@@ -163,12 +163,12 @@ it("قائمة الحساب تعيد استخدام المعالجات الحا�
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
 });
 
-it("قائمة الحساب خارج الشريط العلوي وحاويات القص: تفاصيل حسابي ثم الإعدادات ثم الخروج", () => {
+it("قائمة الحساب خارج الشريط العلوي وحاويات القص: تفاصيل حسابي ثم إعداد الحساب ثم الخروج", () => {
   const html = read("index.html");
   expect(html.indexOf('id="accountMenu"')).toBeGreaterThan(html.indexOf("</header>"));
   expect(html.indexOf('id="accountMenu"')).toBeLessThan(html.indexOf("<main"));
   const items = html.slice(html.indexOf('id="accountMenu"'), html.indexOf("</div>", html.indexOf('id="accountMenu"')));
-  expect([...items.matchAll(/<button[^>]*>([^<]+)</g)].map(([, label]) => label)).toEqual(["تفاصيل حسابي", "الإعدادات", "تسجيل الخروج"]);
+  expect([...items.matchAll(/<button[^>]*>([^<]+)</g)].map(([, label]) => label)).toEqual(["تفاصيل حسابي", "إعداد الحساب", "تسجيل الخروج"]);
   expect(html).not.toContain("تفاصيل إضافية");
   // المحفوظات باقية في القائمة الجانبية
   expect(html.slice(html.indexOf('id="sideNav"'))).toMatch(/data-tab="محفوظ"/);
