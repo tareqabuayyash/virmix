@@ -2,7 +2,7 @@
 const TIMEOUT_MS = 10000;
 const PAGE = 500;
 const BUCKET = "post-images";
-const COLUMNS = "client_id,kind,body,media_url,has_image,repost_clip,repost_post";
+const COLUMNS = "id,client_id,kind,body,media_url,has_image,repost_clip,repost_post";
 const MISSING = ["42P01", "PGRST205"];
 const NO_COLUMN = "42703";
 const INVALID = ["23514", "22P02", "22001"];

@@ -46,6 +46,8 @@ update public.reports set status = 'actioned' where target_type = 'post' and tar
 commit;
 ```
 
+لتعليق مخالف (`target_type = 'comment'`): الأمران نفسهما على `public.post_comments`.
+
 للاستعادة: `update public.posts set removed_at = null where id = 'POST_ID';`. وصورة المنشور في Storage ← `post-images`، ومسارها في `snapshot`.
 - [ ] قبل تفعيل MixCut: طبّق `20270101_mixcut_moderation.sql`، وجرّب الإبلاغ والحظر والإزالة بحسابين تجريبيين ([MIXCUT.md](MIXCUT.md)).
 

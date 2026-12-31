@@ -188,6 +188,19 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 .community-extras .btn{min-height:44px;margin-top:var(--s2)}
 .community-link{display:inline-flex;align-items:center;gap:var(--s1);max-width:100%;min-height:44px;color:var(--acc);font-size:14px;overflow-wrap:anywhere}
 
+/* ---------- الإعجاب والتعليق على المنشورات العامة ---------- */
+.post-interactions[hidden]{display:none}
+.ix-extras{display:contents}
+.ix-list{margin:var(--s2) 0 0;padding:0;list-style:none}
+.ix-list p{margin:2px 0 0;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.ix-head{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--s2)}
+.ix-head strong{min-width:0;overflow-wrap:anywhere}
+.ix-head .muted{font-size:12px}
+.ix-head .link-btn{min-height:44px;margin:-10px 0;margin-inline-start:auto;font-size:12.5px}
+.ix-count,.ix-status{margin:var(--s1) var(--s3) 0;font-size:12.5px}
+.ix-count{text-align:left}
+.ix-count:empty,.ix-status:empty{display:none}
+
 /* ---------- مقاطع MixCut في الخلاصة والملف ---------- */
 #homeComposer{margin-bottom:14px}
 /* الكمبيوتر: عمود قراءة واحد في وسط منطقة المنشورات. لوحة التحليلات تبقى بالعرض الكامل */

@@ -29,6 +29,7 @@ export function fromRow(row, { userId, author }) {
   };
   if (row.has_image) post.image = true;
   if (row.visibility) post.visibility = row.visibility;
+  if (row.id) post.remoteId = row.id;
   if (row.repost_clip) post.repost = { kind: "clip", id: row.repost_clip };
   if (row.repost_post) post.repost = { kind: "post", id: row.repost_post };
   return post;
@@ -46,9 +47,9 @@ export function mergePosts(posts, { rows, deleted, pending, userId, author, keep
     if (mine(post) || !post.owner) {
       if (server.has(post.id)) {
         const { visibility } = keepVisibility ? post : server.get(post.id);
-        return { ...post, owner: userId, synced: true, visibility };
+        return { ...post, owner: userId, synced: true, visibility, remoteId: server.get(post.id).id };
       }
-      if (mine(post) && post.synced) return { ...post, synced: false, visibility: undefined };
+      if (mine(post) && post.synced) return { ...post, synced: false, visibility: undefined, remoteId: undefined };
     }
     return post;
   });

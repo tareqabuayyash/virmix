@@ -17,6 +17,7 @@
 | `src/lib/postSync.js` و`src/lib/remotePosts.js` و`src/lib/postImages.js` | منشورات الحساب على كل أجهزته: المزامنة، وطلبات الخادم، والصور الخاصة |
 | `src/lib/postSafety.js` | الإبلاغ عن منشور على الخادم وحظر صاحبه |
 | `src/communityFeed.js` و`src/lib/publicPosts.js` | تبويب "المجتمع": منشورات الآخرين العامة، للمسجّلين |
+| `src/postInteractions.js` و`src/lib/interactions.js` | الإعجاب والتعليق على المنشورات العامة |
 | `src/lib/reposts.js` | المشاركة: منشور محلي يحمل مرجع الأصل وحده، لا نسخة منه |
 | `src/clips.js` | مقاطع MixCut المنشورة داخل الخلاصة والملف، بمشغّل مضمّن |
 | `src/accountMenu.js` | قائمة الحساب من زر الخيارات في الصفحة الشخصية. تفتح وتغلق فقط، والتنفيذ للمعالجات الموجودة |

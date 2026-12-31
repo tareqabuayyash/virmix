@@ -19,6 +19,7 @@ import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { createPostStore, visibilityOf } from "./lib/posts.js";
 import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
+import { createInteractions, INTERACTION_ERRORS } from "./lib/interactions.js";
 import { createPostSafety, SAFETY_ERRORS, serverRef } from "./lib/postSafety.js";
 import { createPublicPosts } from "./lib/publicPosts.js";
 import { createRemotePosts } from "./lib/remotePosts.js";
@@ -29,6 +30,7 @@ import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/mo
 import { profileBadge, statsHtml } from "./lib/profile.js";
 import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
+import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createVisibilityMenu, visibilityHtml } from "./visibilityMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
@@ -108,6 +110,11 @@ const postSync = createPostSync({
   store: postStore, storage: localStorage, getName: () => loadProfile().name, onChange: () => renderFeed()
 });
 const community = createCommunityFeed({ onChange: () => { if (activeTab === COMMUNITY_TAB) renderFeed(); } });
+/** الإعجاب والتعليق على المنشورات العامة. قبل 20270112 يبقى منشورك العام بتفاعله المحلي. */
+const interactions = createPostInteractions({
+  toast: (message) => toast(message), getName: () => loadProfile().name,
+  onReport: (comment) => reportComment(comment), onReady: () => renderFeed()
+});
 /** صور منشورات نُشرت من جهاز آخر. */
 const postImages = createPostImages({ onLoad: () => postLists.forEach(postImages.paint) });
 /** صاحب المنشور الجديد: الحساب، أو صاحب الجلسة قبل اكتمال تحميلها. undefined للزائر. */
@@ -212,6 +219,7 @@ function renderFeed() {
       .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
   }, authorOfClip);
   paintSharers(feed);
+  interactions.mount(feed);
   postImages.paint(feed);
   clips.pauseHidden();
 }
@@ -227,6 +235,7 @@ function renderCommunity(feed) {
   clips.mount(feed, () => {
     feed.innerHTML = `<h2 class="community-title">منشورات المجتمع</h2>${posts.map(postHtml).join("")}${state}${more}`;
   }, authorOfClip);
+  interactions.mount(feed);
   for (const post of posts) {
     const avatar = post.avatarUrl && feed.querySelector(`.post[data-id="${CSS.escape(post.id)}"] .mini-ava`);
     if (avatar) paintLoadedAvatar(avatar, post.avatarUrl, avatar.textContent);
@@ -320,19 +329,24 @@ function postHtml(p) {
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
       ${!p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
-      ${serverRef(p) ? extrasHtml(p, { imageState: community.image(p.id)?.state, imageUrl: community.image(p.id)?.url }) : actionsHtml(p, commentsHtml)}
+      ${serverRef(p) ? extrasHtml(p, { imageState: community.image(p.id)?.state, imageUrl: community.image(p.id)?.url }) + `<div data-interactions="${esc(serverRef(p).id)}"></div>` : actionsHtml(p, commentsHtml)}
     </article>
   `;
 }
 
 /** الوسائط والمشاركة والتفاعل، لمنشورات هذا الجهاز. */
 function actionsHtml(p, commentsHtml) {
+  const shareAndSave = `<button class="act-btn" data-act="share" type="button" aria-haspopup="dialog">مشاركة</button>
+        <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>`;
+  // منشورك العام: ما كتبه الآخرون عليه، لا الإعجاب والتعليق المحليان
+  if (p.owner && visibilityOf(p) === "public" && interactions.serves(p.remoteId)) {
+    return `${mediaHtml(p)}${repostHtml(p)}<div data-interactions="${esc(p.remoteId)}">${shareAndSave}</div>`;
+  }
   return `${mediaHtml(p)}${repostHtml(p)}
       <div class="post-actions">
         <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
         <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
-        <button class="act-btn" data-act="share" type="button" aria-haspopup="dialog">مشاركة</button>
-        <button class="act-btn ${p.saved ? "on" : ""}" data-act="save">${p.saved ? "محفوظ" : "حفظ"}</button>
+        ${shareAndSave}
       </div>
       <div class="comments" data-comments>
         ${commentsHtml}
@@ -559,7 +573,10 @@ document.addEventListener("click", (e) => {
   // الشعار يعود إلى الرئيسية كاملة، لا إلى نتائج بحث سابق
   if (nav.id === "homeBtn") document.getElementById("q").value = queryText = "";
   renderFeed();
-  if (activeTab === COMMUNITY_TAB) community.refresh();
+  if (activeTab === COMMUNITY_TAB) {
+    community.refresh();
+    interactions.refresh();
+  }
   if (nav.matches("#homeBtn,#profileBtn,.author-link")) scrollTo({ top: 0 });
   if (activeTab === ANALYTICS_TAB) {
     const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -621,6 +638,7 @@ function renderProfilePage() {
       : grid ? `<div class="clip-grid">${html}</div>` : html;
   }, authorOfClip);
   paintSharers(list);
+  interactions.mount(list);
   postImages.paint(list);
   renderAdopt();
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
@@ -935,8 +953,29 @@ async function blockServerAuthor(post) {
   const { authorId } = serverRef(post);
   if (!(await onServer(safety => safety.block(authorId)))) return;
   dropServerPosts(ref => ref.authorId === authorId);
+  interactions.drop(comment => comment.author_id === authorId);
   document.dispatchEvent(new Event("virmix:blocked"));
   toast(`حُظر ${post.author}. التراجع من "الرسائل"`);
+}
+/** تعليق شخص آخر. الحظر من هنا هو نفسه حظر صاحب منشور. */
+function reportComment(comment) {
+  const name = comment.author_name?.trim() || defaultProfile.name;
+  openReport({
+    title: "الإبلاغ عن تعليق",
+    note: "يصل البلاغ ونص التعليق إلى فريق VirMix، ويختفي التعليق عندك. لا نُعلم صاحبه. الحظر يشمل المنشورات والرسائل بينكما أيضاً.",
+    name,
+    canBlock: true,
+    async onSend({ reason, block }) {
+      try {
+        await createInteractions(account.client).reportComment(comment.id, reason);
+      } catch (error) {
+        return toast(INTERACTION_ERRORS[error.code] ?? INTERACTION_ERRORS.failed);
+      }
+      interactions.drop(({ id }) => id === comment.id);
+      if (block) return blockServerAuthor({ author: name, server: { id: comment.id, authorId: comment.author_id } });
+      toast("وصل بلاغك، وأُخفي التعليق");
+    }
+  });
 }
 function reportServerPost(post) {
   const { id } = serverRef(post);
@@ -1074,6 +1113,7 @@ function onSession({ client, account: next }) {
   composer.setAccount(account);
   const remotePosts = account && createRemotePosts(client, account.userId);
   postImages.setRemote(remotePosts);
+  interactions.setAccount(account && createInteractions(client), account?.userId);
   community.setSource(account && createPublicPosts(client, account.userId));
   if (activeTab === COMMUNITY_TAB) community.refresh();
   postSync.setAccount(account && { userId: account.userId, remote: remotePosts });
