@@ -26,7 +26,10 @@
 .identity-menu svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round}
 #idUsername{text-align:center}
 #profilePage .identity h2{margin-top:var(--s4)}
-#idBio{max-width:46ch;margin-top:var(--s1);color:var(--mut);font-size:15px;line-height:1.8;overflow-wrap:anywhere}
+/* balance: سطران متقاربان بدل كلمة وحيدة في السطر الأخير */
+#idBio,.person-card .person-bio{max-width:min(100%,46ch);color:var(--txt);font-size:15px;line-height:1.8;overflow-wrap:anywhere;text-wrap:balance}
+#idBio{margin-top:var(--s1)}
+#profilePage .identity h2{line-height:1.5;text-wrap:balance}
 .identity-actions{justify-content:center;width:100%;padding-top:var(--gap)}
 .identity-actions .btn:not(.ghost){background:var(--brand)}
 .identity-actions .btn:not(.ghost):hover{background:var(--brand-deep)}
@@ -48,6 +51,8 @@
 .profile-tabs button:focus-visible{outline-offset:-3px}
 .profile-tabs .nav-icon{width:22px;height:22px}
 @media(max-width:920px){.identity-body{--pad:var(--s4)}}
+/* الهاتف: المحتوى يبدأ أعلى، والصورة الشخصية بحجمها */
+@media(max-width:600px){.identity .cover,.person-card .cover{height:128px}.identity-body{--gap:var(--s4)}}
 @media(min-width:600px){.profile-tabs button{flex-direction:row;gap:8px;min-height:62px;font-size:14px}}
 
 /* ---------- بطاقة شخص آخر ---------- */
@@ -58,7 +63,7 @@
 .person-body{display:flex;flex-direction:column;align-items:center;padding:0 var(--s4) var(--s4)}
 .person-card .avatar{position:relative;width:114px;height:114px;margin-top:-57px;border:7px solid var(--card);font-size:42px}
 .person-card h2{max-width:100%;margin:var(--s2) 0 0;font-size:20px;line-height:1.45;overflow-wrap:anywhere}
-.person-card .person-bio{max-width:100%;margin:0;color:var(--mut);font-size:15px;overflow-wrap:anywhere}
+.person-card .person-bio{margin:0}
 .person-close{position:absolute;top:10px;inset-inline-end:10px;z-index:1;width:44px;height:44px;border:0;border-radius:50%;background:rgba(20,10,16,.64);color:#fff;font-size:24px;line-height:1;cursor:pointer}
 .person-close:focus-visible{outline:2px solid #fff;box-shadow:0 0 0 5px var(--acc)}
 

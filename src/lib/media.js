@@ -27,8 +27,13 @@ export function parseMedia(url) {
   } catch { return ""; }
 }
 
-/** رابط الصورة المرفقة للمعاينة المصغّرة، أو null لفيديو أو رابط غير صالح. */
-export function imageOf(url) {
-  if (!parseMedia(url).includes("<img")) return null;
-  return LOCAL_IMAGE.test(url) ? url : new URL(url).href;
+/**
+ * ما تعرضه المشاركة من مرفق: { kind, image, host }. kind: image أو video أو text.
+ * مرفق من موقع خارجي (منشورات قديمة) لا يُحمَّل في المشاركة: يُذكر موقعه في host، وimage تبقى null.
+ */
+export function sharePreview(url) {
+  const html = parseMedia(url);
+  if (!html) return { kind: "text", image: null, host: null };
+  if (LOCAL_IMAGE.test(url)) return { kind: "image", image: url, host: null };
+  return { kind: html.includes("<img") ? "image" : "video", image: null, host: new URL(url).hostname };
 }
