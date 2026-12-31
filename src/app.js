@@ -16,6 +16,9 @@ import { esc, hasText } from "./lib/text.js";
 import { clipTotals } from "./lib/analytics.js";
 import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { createPostStore } from "./lib/posts.js";
+import { createPostImages } from "./lib/postImages.js";
+import { createPostSync, isUploadable } from "./lib/postSync.js";
+import { createRemotePosts } from "./lib/remotePosts.js";
 import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf } from "./lib/reposts.js";
 import { openRepostSheet } from "./repostSheet.js";
 import { checkBackup } from "./lib/backup.js";
@@ -91,7 +94,17 @@ function openMixcut(id) {
   mixcutView.open(id);
 }
 
-const { load: loadPosts, save: savePosts } = createPostStore(localStorage, seedPosts);
+const postStore = createPostStore(localStorage, seedPosts);
+const { load: loadPosts, save: savePosts } = postStore;
+
+/** منشورات الحساب على الخادم وعلى بقية أجهزته. للزائر، أو قبل تطبيق الهجرة، تبقى المنشورات على هذا الجهاز. */
+const postSync = createPostSync({
+  store: postStore, storage: localStorage, getName: () => loadProfile().name, onChange: () => renderFeed()
+});
+/** صور منشورات نُشرت من جهاز آخر. */
+const postImages = createPostImages({ onLoad: () => postLists.forEach(postImages.paint) });
+/** صاحب المنشور الجديد: الحساب، أو صاحب الجلسة قبل اكتمال تحميلها. undefined للزائر. */
+const postOwner = () => coverOwner() ?? undefined;
 
 const loadProfile = () => {
   const saved = profileStore.get();
@@ -131,9 +144,17 @@ function renderHeader() {
   document.getElementById("profileBtn").setAttribute("aria-label", badge.name ? `الصفحة الشخصية: ${badge.name}` : "الصفحة الشخصية، حسابي");
 }
 
-/** ما يراه المستخدم من منشورات الجهاز: دون المخفي والمُبلّغ عنه ومن حُظر صاحبه. */
+/**
+ * ما يراه المستخدم من منشورات الجهاز: دون المخفي والمُبلّغ عنه ومن حُظر صاحبه، ودون منشورات حساب آخر استخدم الجهاز نفسه.
+ * منشورات الحساب تعرض اسمه الحالي، ولو تغيّر بعد النشر.
+ */
 let visiblePosts = [];
-const readVisible = () => { visiblePosts = postPrefs.filter(moderation.filter(loadPosts())); };
+function readVisible() {
+  const owner = postOwner();
+  const { name } = loadProfile();
+  const own = loadPosts().filter(post => !post.owner || post.owner === owner).map(post => (post.owner ? { ...post, author: name } : post));
+  visiblePosts = postPrefs.filter(moderation.filter(own));
+}
 
 function renderFeed() {
   document.body.classList.toggle("gated", gated);
@@ -183,6 +204,7 @@ function renderFeed() {
       .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
   }, authorOfClip);
   paintSharers(feed);
+  postImages.paint(feed);
   clips.pauseHidden();
 }
 
@@ -213,6 +235,9 @@ function authorOfClip({ id }) {
 const authorLink = (name) => `<button class="author-link" data-tab="حسابي" type="button" aria-label="الصفحة الشخصية: ${esc(name)}"></button>`;
 
 const SHARE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg>`;
+/** صورة نُشرت من جهاز آخر لا نسخة منها هنا، فيملأ postImages مكانها. */
+const mediaHtml = (post) => (post.image && !post.media
+  ? `<div class="media-box remote" data-post-image="${esc(post.id)}" role="img" aria-label="صورة مرفقة"></div>` : parseMedia(post.media));
 const goneHtml = (text) => `<div class="repost"><p class="muted">${text}</p></div>`;
 
 /** الأصل يُقرأ عند كل رسم، فلا يبقى في المشاركة ما حُذف أو أُخفي. */
@@ -232,7 +257,7 @@ function repostHtml(post) {
   const source = visiblePosts.find(({ id }) => id === ref.id);
   if (!source) return goneHtml("المنشور الأصلي لم يعد متاحاً");
   return `<div class="repost"><div class="repost-from">${SHARE_ICON}${esc(postLabel(source.author))}</div>
-    ${source.text ? `<p dir="auto">${esc(source.text)}</p>` : ""}${parseMedia(source.media)}</div>`;
+    ${source.text ? `<p dir="auto">${esc(source.text)}</p>` : ""}${mediaHtml(source)}</div>`;
 }
 
 /** عنصر الصورة نفسه يبقى بين مرات الرسم، فلا يعود الحرف لحظة عند كل إعجاب. */
@@ -262,14 +287,14 @@ function postHtml(p) {
           <div class="mini-ava"${repostOf(p) && isOwn(p) ? " data-sharer" : ""}>${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
             <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
-            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)}</div>
+            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}
         </div>
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
       ${repostOf(p) && !p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
-      ${parseMedia(p.media)}${repostHtml(p)}
+      ${mediaHtml(p)}${repostHtml(p)}
       <div class="post-actions">
         <button class="act-btn ${p.liked ? "on" : ""}" data-act="like">إعجاب (${p.likes || 0})</button>
         <button class="act-btn" data-act="commentToggle">تعليقات (${(p.comments || []).length})</button>
@@ -301,9 +326,11 @@ function publishPost({ text, media }) {
     likes: 0,
     liked: false,
     saved: false,
-    comments: []
+    comments: [],
+    owner: postOwner()
   });
   savePosts(posts);
+  postSync.sync();
   const onProfile = activeTab === "حسابي";
   if (onProfile) profileTab = "الكل";
   else activeTab = "الكل";
@@ -335,7 +362,8 @@ for (const list of postLists) list.addEventListener("click", (e) => {
 
 /** ينشر المشاركة في الملف. ما يقرؤه المستخدم يبقى مكانه، مع أن المنشور الجديد يأتي فوقه. يرمي إن امتلأت المساحة. */
 function publishRepost(source, comment) {
-  savePosts([createRepost({ source, comment, author: loadProfile().name }), ...loadPosts()]);
+  savePosts([createRepost({ source, comment, author: loadProfile().name, owner: postOwner() }), ...loadPosts()]);
+  postSync.sync();
   const reading = scrollY > 0 && [...document.querySelectorAll("#feed .post, #profileClips .post")]
     .find(el => el.offsetParent && el.getBoundingClientRect().bottom > document.querySelector(".topbar").offsetHeight);
   const top = reading && reading.getBoundingClientRect().top;
@@ -354,7 +382,7 @@ function sharePost(postId, list) {
   const original = visiblePosts.find(({ id }) => id === source.id);
   if (!original) return toast("المحتوى الأصلي لم يعد متاحاً");
   openRepostSheet({
-    label: postLabel(original.author), text: original.text, image: imageOf(original.media), toast,
+    label: postLabel(original.author), text: original.text, image: postImages.url(original.id) ?? imageOf(original.media), toast,
     onPublish: (comment) => publishRepost(source, comment),
     // الزر رُسم من جديد مع الخلاصة
     onDone: () => list.querySelector(`.post[data-id="${CSS.escape(postId)}"] [data-act="share"]`)?.focus({ preventScroll: true })
@@ -385,8 +413,9 @@ function postAction({ act, option, postId }) {
     else postPrefs.mute(postId, option);
     toast(option === "off" ? "أُلغي الكتم" : "حُفظ اختيارك");
   } else if (act === "del" && isOwn(posts[idx])) {
-    posts.splice(idx, 1);
+    const [removed] = posts.splice(idx, 1);
     savePosts(posts);
+    postSync.remove(removed);
     renderFeed();
     toast("تم حذف المنشور");
   } else if (act === "report") {
@@ -396,8 +425,8 @@ function postAction({ act, option, postId }) {
   }
 }
 
-/** المنشورات بلا معرّف صاحب، فيُعرف صاحبها باسمه: الحالي، أو اسمه زائراً، أو الاسم الافتراضي قبل اختيار اسم. */
-const isOwn = (post) => [loadProfile().name, profileStore.guest().name, defaultProfile.name]
+/** منشورات الحساب لها معرّف صاحبها. القديمة ومنشورات الزائر بلا معرّف، فيُعرف صاحبها باسمه: الحالي، أو اسمه زائراً، أو الاسم الافتراضي قبل اختيار اسم. */
+const isOwn = (post) => post.owner ? post.owner === postOwner() : [loadProfile().name, profileStore.guest().name, defaultProfile.name]
   .some(name => name && isSameName(post.author, name));
 
 function muteHint(until) {
@@ -528,6 +557,8 @@ function renderProfilePage() {
       : grid ? `<div class="clip-grid">${html}</div>` : html;
   }, authorOfClip);
   paintSharers(list);
+  postImages.paint(list);
+  renderAdopt();
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
   const current = account;
   current?.followCounts().then((counts) => {
@@ -545,6 +576,29 @@ document.getElementById("profileTabs").addEventListener("click", (e) => {
   // فيديو كان يعمل في التبويب السابق خرج من الصفحة
   clips.pauseHidden();
 });
+
+/** منشورات سبقت الحساب أو هذه الميزة: لا تُرفع دون موافقة. الرفض يستمر حتى إغلاق المتصفح. */
+const ADOPT_LATER = "virmix_adopt_later";
+const adoptable = () => loadPosts().filter(post => !post.owner && isUploadable(post) && isOwn(post)).map(({ id }) => id);
+function renderAdopt() {
+  const count = postSync.status === "synced" && !sessionStorage.getItem(ADOPT_LATER) ? adoptable().length : 0;
+  document.getElementById("adoptCard").hidden = !count;
+  document.getElementById("adoptCount").textContent = count;
+}
+document.getElementById("adoptNow").addEventListener("click", async () => {
+  await postSync.adopt(adoptable());
+  toast(postSync.status === "synced" ? "حُفظت منشوراتك في حسابك" : "سيكتمل الحفظ عند عودة الاتصال");
+});
+document.getElementById("adoptLater").addEventListener("click", () => {
+  sessionStorage.setItem(ADOPT_LATER, "1");
+  renderAdopt();
+});
+// ما نُشر من جهاز آخر يظهر عند العودة إلى الصفحة، وما تعذّر رفعه يُعاد
+addEventListener("online", () => {
+  postImages.retry();
+  postSync.sync();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) postSync.sync(); });
 
 async function syncProfile() {
   const current = account;
@@ -722,7 +776,7 @@ document.getElementById("profileEdit").addEventListener("submit", async (e) => {
 });
 
 document.getElementById("exportBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ profile: loadProfile(), posts: loadPosts() }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ profile: loadProfile(), posts: loadPosts().filter(({ owner }) => !owner || owner === postOwner()) }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "virmix-backup.json";
@@ -746,7 +800,13 @@ importFile.addEventListener("change", async () => {
       importFile.value = "";
       return;
     }
-    if (hasPosts) savePosts(data.posts);
+    if (hasPosts) {
+      const owner = postOwner();
+      // الملف يحل محل منشورات هذا المستخدم على الجهاز، لا منشورات حساب آخر عليه. وما ليس له لا يُرفع باسمه
+      const others = loadPosts().filter(post => post.owner && post.owner !== owner);
+      savePosts([...data.posts.map(({ owner: from, synced: _synced, image, ...post }) => (from && from === owner ? { ...post, image, owner } : post)), ...others]);
+      postSync.sync();
+    }
     if (hasProfile) {
       profileStore.save(data.profile);
       if (account) syncProfile();
@@ -788,7 +848,7 @@ reportDialog.addEventListener("close", () => {
 });
 
 // لا يحظر المستخدم اسمه، وإلا اختفت منشوراته
-const canBlock = (post) => !isSameName(post.author, loadProfile().name);
+const canBlock = (post) => !isOwn(post) && !isSameName(post.author, loadProfile().name);
 
 function blockAuthor(post) {
   moderation.block(post.author);
@@ -842,7 +902,7 @@ document.getElementById("showHiddenBtn").addEventListener("click", () => {
 
 const wipeDialog = document.getElementById("wipeDialog");
 document.getElementById("clearDeviceBtn").addEventListener("click", () => {
-  document.getElementById("wipeCount").textContent = `${loadPosts().length} منشور`;
+  document.getElementById("wipeCount").textContent = `${visiblePosts.length} منشور`;
   document.getElementById("wipeConfirm").checked = false;
   document.getElementById("wipeNow").disabled = true;
   wipeDialog.returnValue = "";
@@ -905,6 +965,9 @@ function onSession({ client, account: next }) {
   later.setAccount(account);
   photos.close();
   composer.setAccount(account);
+  const remotePosts = account && createRemotePosts(client, account.userId);
+  postImages.setRemote(remotePosts);
+  postSync.setAccount(account && { userId: account.userId, remote: remotePosts });
   clips.setClient(client, account?.userId ?? null);
   mixcutView.setClient(client, account?.userId ?? null);
   analytics.setAccount(account, true);

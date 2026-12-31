@@ -84,6 +84,10 @@
 :is(#feedView,#profileClips) .media-box img,:is(#feedView,#profileClips) .media-box video{max-height:520px;object-fit:contain}
 :is(#feedView,#profileClips) .media-box iframe{height:auto;aspect-ratio:16/9;max-height:none}
 
+:is(#feedView,#profileClips) .media-box.remote{min-height:180px}
+:is(#feedView,#profileClips) .media-box.remote.loaded{min-height:0}
+:is(#feedView,#profileClips) .media-box.remote.failed::after{content:"تعذّر تحميل الصورة";display:grid;place-items:center;min-height:180px;color:var(--mut);font-size:13px}
+
 /* الأيقونات قناع CSS، فتبقى النصوص والأحداث كما يكتبها app.js */
 :is(#feedView,#profileClips) .post-actions{flex-wrap:nowrap;justify-content:space-between;gap:2px;margin-top:var(--s3);padding-top:var(--s2);border-color:var(--edge)}
 :is(#feedView,#profileClips) .act-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:6px 10px;border-radius:12px;white-space:nowrap;transition:background .15s,color .15s}

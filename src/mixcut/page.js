@@ -18,9 +18,10 @@ if (config) {
     client, root, cdnHost: config.cdnHost,
     repost(source, comment) {
       const profile = createProfileStore(localStorage);
-      profile.setAccount(savedSessionUserId(localStorage), null);
+      const owner = savedSessionUserId(localStorage) ?? undefined;
+      profile.setAccount(owner, null);
       const author = profile.get()?.name || defaultProfile.name;
-      posts.save([createRepost({ source, comment, author }), ...posts.load()]);
+      posts.save([createRepost({ source, comment, author, owner }), ...posts.load()]);
     }
   });
 } else {

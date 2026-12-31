@@ -1,5 +1,6 @@
 import { initAuth } from "./auth.js";
 import { removeAvatar, removeCover } from "./lib/avatar.js";
+import { removePostImages } from "./lib/remotePosts.js";
 import { hasPassword } from "./lib/emailAuth.js";
 import { cleanArabicText } from "./generated/InboxRepository.js";
 import { readConfig } from "./lib/config.js";
@@ -268,6 +269,8 @@ async function connect({ url, key }, use, toast, onSession) {
     async deleteAccount() {
       // حذف الحساب لا يحذف ملفات Storage. الفشل هنا لا يمنع المستخدم من حذف حسابه
       await Promise.all([removeAvatar, removeCover].map(remove => remove(client, userId).catch(() => {})));
+      // صور المنشورات خاصة، ولا يستطيع أحد حذفها بعد زوال الحساب: إن تعذّر حذفها يعيد المستخدم المحاولة
+      try { await removePostImages(client, userId); } catch (error) { return { error }; }
       return client.rpc("delete_my_account").abortSignal(AbortSignal.timeout(15000));
     }
   });
