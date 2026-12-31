@@ -23,12 +23,34 @@ export function linkHtml(link) {
   } catch { return ""; }
 }
 
+/** رابط صورة صريح عبر https، أو null. SVG مستبعد، وما لا يُعرف نوعه يبقى رابطاً. */
+export function imageLink(link) {
+  try {
+    const url = new URL(link);
+    return url.protocol === "https:" && !url.username && /\.(jpe?g|png|webp|gif|avif)$/i.test(url.pathname) ? url : null;
+  } catch { return null; }
+}
+
+/** الصورة بطلب القارئ لكل منشور وحده. قبل الضغط لا يوجد أي عنصر يحمل رابطها. */
+function imageHtml(url, state) {
+  const shown = Boolean(state);
+  const host = `<bdi dir="ltr">${esc(url.hostname)}</bdi>`;
+  return `<div class="community-image">
+      <button class="btn sm ghost" data-community="image" type="button" aria-expanded="${shown}">${shown ? "إخفاء الصورة" : "إظهار الصورة"}</button>
+      ${shown ? "" : `<p class="muted">من موقع خارجي. عند إظهارها يتصل جهازك بـ ${host}، فيعرف عنوانه.</p>`}
+      ${state === "failed" ? '<div class="media-box remote failed"></div>' : ""}
+      ${state === "shown" ? `<div class="media-box remote"><img src="${esc(url.href)}" alt="صورة من ${esc(url.hostname)}" referrerpolicy="no-referrer" onload="this.parentElement.classList.add('loaded')" /></div>` : ""}
+    </div>`;
+}
+
 /** ما بعد نص المنشور. الصور في مجلد خاص، والإعجاب والتعليق على منشورات الآخرين لا مكان لهما على الخادم بعد. */
-export function extrasHtml({ link, hasImage, clip, sharesPost }) {
+export function extrasHtml({ link, hasImage, clip, sharesPost }, { imageState = null } = {}) {
+  const image = imageLink(link);
   const parts = [
     clip && `<button class="btn sm ghost" data-act="source" data-source="${esc(clip)}" type="button">فتح المقطع المشارَك في MixCut</button>`,
     sharesPost && '<p class="muted">يشارك منشوراً لا يُعرض هنا.</p>',
     hasImage && '<p class="muted">فيه صورة لا تظهر للآخرين بعد.</p>',
+    image && imageHtml(image, imageState),
     link && linkHtml(link)
   ].filter(Boolean).join("");
   return `<div class="community-extras">${parts}</div>`;
@@ -43,6 +65,8 @@ export function createCommunityFeed({ onChange }) {
   let status = "signedOut";
   // رد سبق تبديل الحساب أو طلباً أحدث يُهمل
   let turn = 0;
+  /** منشورات طلب القارئ إظهار صورتها: shown أو failed. في الذاكرة فقط، ولهذه الجلسة وحدها. */
+  const revealed = new Map();
 
   async function load(after) {
     if (!source) return;
@@ -73,6 +97,7 @@ export function createCommunityFeed({ onChange }) {
     find: (id) => posts.find(post => post.id === id),
     /** next = null: زائر. waiting: جلسة محفوظة لم يكتمل تحميلها. */
     setSource(value, { waiting = false } = {}) {
+      revealed.clear();
       turn++;
       source = value;
       posts = [];
@@ -82,6 +107,18 @@ export function createCommunityFeed({ onChange }) {
     /** عند فتح التبويب، فيختفي ما أُزيل أو حُظر صاحبه منذ آخر فتح. */
     refresh: () => load(null),
     more: () => (next ? load(next) : undefined),
+    imageState: (id) => revealed.get(id) ?? null,
+    /** محاولة واحدة لكل ضغطة: إعادة رسم القائمة لا تعيد الاتصال بموقع لم يستجب. */
+    imageFailed(id) {
+      if (revealed.get(id) !== "shown") return;
+      revealed.set(id, "failed");
+      onChange();
+    },
+    toggleImage(id) {
+      if (!posts.some(post => post.id === id)) return;
+      if (!revealed.delete(id)) revealed.set(id, "shown");
+      onChange();
+    },
     drop(matches) { posts = posts.filter(post => !matches(serverRef(post))); }
   };
 }

@@ -320,7 +320,7 @@ function postHtml(p) {
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
       ${!p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
-      ${serverRef(p) ? extrasHtml(p) : actionsHtml(p, commentsHtml)}
+      ${serverRef(p) ? extrasHtml(p, { imageState: community.imageState(p.id) }) : actionsHtml(p, commentsHtml)}
     </article>
   `;
 }
@@ -376,6 +376,12 @@ const postLists = ["feed", "profileClips"].map(id => document.getElementById(id)
 
 for (const list of postLists) list.addEventListener("click", (e) => {
   const step = e.target.closest("[data-community]")?.dataset.community;
+  if (step === "image") {
+    const { id } = e.target.closest(".post").dataset;
+    community.toggleImage(id);
+    // القائمة رُسمت من جديد
+    return list.querySelector(`.post[data-id="${CSS.escape(id)}"] [data-community="image"]`)?.focus({ preventScroll: true });
+  }
   if (step) return void (step === "more" ? community.more() : community.refresh());
   if (e.target.closest("[data-more-clips]")) {
     clips.loadMore();
@@ -518,6 +524,11 @@ const postMenu = createPostMenu({
     ];
   }
 });
+
+// error لا يصعد في الصفحة، فيُلتقط نزولاً
+document.getElementById("feed").addEventListener("error", (e) => {
+  if (e.target.closest(".community-image")) community.imageFailed(e.target.closest(".post").dataset.id);
+}, true);
 
 for (const list of postLists) list.addEventListener("submit", (e) => {
   const form = e.target.closest("[data-cform]");
