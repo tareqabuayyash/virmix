@@ -82,3 +82,13 @@ it("اللوحة: معاينة 9:16 من صورة العنصر، وحالات د
   // المعاينة صورة فقط: لا مشغّل ثانٍ ولا مصدر بث هنا
   expect(sheet).not.toMatch(/<video|createElement\("video"\)|\.m3u8|attach\(/);
 });
+
+it("رأس المشاركة: صورة من شارك وحده، والأصل المضمّن لا يأخذها، والمنشور العادي كما هو", () => {
+  const app = read("src/app.js");
+  expect(app).toContain('class="mini-ava"${repostOf(p) && isOwn(p) ? " data-sharer" : ""}');
+  const paint = app.slice(app.indexOf("function paintSharers("), app.indexOf("function postHtml("));
+  expect(paint).toContain("paintLoadedAvatar(avatar, profileStore.get()?.avatarUrl, letter)");
+  for (const root of ["feed", "list"]) expect(app).toContain(`paintSharers(${root});`);
+  const embedded = app.slice(app.indexOf("function repostHtml("), app.indexOf("const sharerAvatars"));
+  expect(embedded).not.toMatch(/data-sharer|avatarUrl/);
+});

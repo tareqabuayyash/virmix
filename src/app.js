@@ -5,7 +5,7 @@ import { createSoundPref } from "./lib/soundPref.js";
 import { sharedId } from "./mixcut/core.js";
 import { createMixcutView } from "./mixcutView.js";
 import { initComposer } from "./composer.js";
-import { initOnboarding, paintAvatar, paintCover, paintPhoto } from "./onboarding.js";
+import { initOnboarding, paintAvatar, paintCover, paintLoadedAvatar, paintPhoto } from "./onboarding.js";
 import { initProfileLater } from "./profileLater.js";
 import { createAccountRemote } from "./lib/account.js";
 import { initProfilePhotos } from "./profilePhotos.js";
@@ -182,6 +182,7 @@ function renderFeed() {
     feed.innerHTML = order(list, shown)
       .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
   }, authorOfClip);
+  paintSharers(feed);
   clips.pauseHidden();
 }
 
@@ -234,6 +235,21 @@ function repostHtml(post) {
     ${source.text ? `<p dir="auto">${esc(source.text)}</p>` : ""}${parseMedia(source.media)}</div>`;
 }
 
+/** عنصر الصورة نفسه يبقى بين مرات الرسم، فلا يعود الحرف لحظة عند كل إعجاب. */
+const sharerAvatars = new Map();
+
+/** رأس المشاركة: صورة من شارك، من المصدر نفسه الذي يقرأ منه الهيدر. الحرف يبقى إن لم توجد صورة أو تعذّر تحميلها. */
+function paintSharers(root) {
+  for (const slot of root.querySelectorAll("[data-sharer]")) {
+    const { id } = slot.closest(".post").dataset;
+    const letter = slot.textContent;
+    if (!sharerAvatars.has(id)) sharerAvatars.set(id, slot);
+    const avatar = sharerAvatars.get(id);
+    if (avatar !== slot) slot.replaceWith(avatar);
+    paintLoadedAvatar(avatar, profileStore.get()?.avatarUrl, letter);
+  }
+}
+
 function postHtml(p) {
   const commentsHtml = (p.comments || []).map(c =>
     `<div class="c-item"><strong>${esc(c.author)}:</strong> ${esc(c.text)}</div>`
@@ -243,7 +259,7 @@ function postHtml(p) {
     <article class="post" data-id="${esc(p.id)}">
       <div class="post-head">
         <div class="post-author">
-          <div class="mini-ava">${esc((p.author[0] || "V").toUpperCase())}</div>
+          <div class="mini-ava"${repostOf(p) && isOwn(p) ? " data-sharer" : ""}>${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
             <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
             <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)}</div>
@@ -511,6 +527,7 @@ function renderProfilePage() {
     list.innerHTML = !items.length ? `<div class="card muted feed-state">${EMPTY_TEXT[profileTab]}</div>`
       : grid ? `<div class="clip-grid">${html}</div>` : html;
   }, authorOfClip);
+  paintSharers(list);
   document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
   const current = account;
   current?.followCounts().then((counts) => {
