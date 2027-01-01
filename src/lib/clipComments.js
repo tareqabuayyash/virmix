@@ -9,6 +9,7 @@ export const COMMENT_BUCKET = "comment-images";
 export const COMMENTS_PAGE = 10;
 export const MAX_COMMENT = 300;
 export const MAX_MENTIONS = 5;
+export const PREVIEWS = 3;
 const MISSING = ["PGRST202", "42883"];
 
 export const COMMENT_ERRORS = {
@@ -61,10 +62,22 @@ export function createClipCommentsApi({ client, userId }) {
     if (!error) return data;
     throw fail(MISSING.includes(error.code) ? "unavailable" : error.message in COMMENT_ERRORS || error.message === "image_missing" ? error.message : "failed");
   }
+  let previews = true;
   const removeFile = (path) => files().remove([path]).catch(() => {});
 
   return {
-    counts: (ids) => call("clip_comment_counts", { p_ids: ids }),
+    /** العدد وأفضل 3 تعليقات لكل مقطع، في طلب واحد. قبل 20270123: العدد وحده، دون comments. */
+    async overview(ids) {
+      if (previews) {
+        try {
+          return await call("clip_comment_previews", { p_ids: ids });
+        } catch (error) {
+          if (error.code !== "unavailable") throw error;
+          previews = false;
+        }
+      }
+      return call("clip_comment_counts", { p_ids: ids });
+    },
     page: (clipId, after = null) => call("clip_comments_page", { p_mixcut_id: clipId, p_before: after?.created_at ?? null, p_before_id: after?.id ?? null }),
     /** clientId نفسه عند إعادة المحاولة: لا ملف ثانٍ ولا تعليق ثانٍ. blob: صورة جاهزة أو null. */
     async add(clipId, clientId, body, blob = null) {
@@ -107,13 +120,15 @@ export function createClipCommentsApi({ client, userId }) {
 export const removeCommentImages = createFileCleaner(COMMENT_BUCKET);
 
 /**
- * أعداد التعليقات. ready: true بعد رد الخادم، وfalse قبل الهجرة أو للزائر: تبقى تعليقات الجهاز.
+ * أعداد التعليقات ومعاينتها. ready: true بعد رد الخادم، وfalse قبل الهجرة أو للزائر: تبقى تعليقات الجهاز.
  * onChange(): وصلت أعداد أو عُرف أن الخادم لا يدعمها.
  */
 export function createCommentCounts({ onChange, gatherMs = GATHER_MS }) {
   let api = null;
   let ready = false;
   let counts = new Map();
+  /** المقطع ← أفضل تعليقاته كما وصلت. */
+  let best = new Map();
   let asked = new Set();
   let waiting = [];
 
@@ -123,11 +138,15 @@ export function createCommentCounts({ onChange, gatherMs = GATHER_MS }) {
     if (!current || !ids.length) return;
     if (waiting.length) setTimeout(load);
     try {
-      const rows = await current.counts(ids);
+      const rows = await current.overview(ids);
       if (api !== current) return;
       if (!ready) current.sweep();
       ready = true;
-      for (const { mixcut_id: id, comments_count: count } of rows) counts.set(id, count);
+      const known = new Map(rows.map(row => [row.mixcut_id, row]));
+      for (const id of ids) {
+        counts.set(id, known.get(id)?.comments_count ?? 0);
+        best.set(id, known.get(id)?.comments ?? []);
+      }
       onChange();
     } catch (error) {
       if (api !== current) return;
@@ -137,33 +156,41 @@ export function createCommentCounts({ onChange, gatherMs = GATHER_MS }) {
     }
   }
 
+  function of(id) {
+    if (api && !asked.has(id)) {
+      asked.add(id);
+      if (waiting.push(id) === 1) setTimeout(load, gatherMs);
+    }
+    return counts.get(id) ?? 0;
+  }
+
   return {
     get ready() { return ready; },
+    of,
+    best: (id) => best.get(id) ?? [],
     setApi(next) {
       api = next;
       ready = false;
       counts = new Map();
+      best = new Map();
       asked = new Set();
       waiting = [];
     },
-    of(id) {
-      if (api && !asked.has(id)) {
-        asked.add(id);
-        if (waiting.push(id) === 1) setTimeout(load, gatherMs);
-      }
-      return counts.get(id) ?? 0;
-    },
-    /** تعليق أُضيف أو حُذف في هذه الصفحة. */
-    add(id, change) {
+    /** تعليق أُضيف أو حُذف في هذه الصفحة. comment: تعليقك من الخلاصة، يظهر أولاً حتى القراءة التالية. دونه تُقرأ المعاينة من جديد. */
+    add(id, change, comment = null) {
       counts.set(id, Math.max(0, (counts.get(id) ?? 0) + change));
+      if (comment) best.set(id, [comment, ...(best.get(id) ?? [])].slice(0, PREVIEWS));
       onChange();
+      if (comment) return;
+      asked.delete(id);
+      of(id);
     },
     /** بعد حظر: يتغير ما يظهر من تعليقات. */
     refresh() {
       if (!api) return;
       const ids = [...asked];
       asked = new Set();
-      ids.forEach(id => this.of(id));
+      ids.forEach(of);
     }
   };
 }

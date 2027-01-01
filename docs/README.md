@@ -21,7 +21,7 @@
 | `src/notifications.js`، `src/lib/poller.js` | جرس الهيدر: محادثات جديدة وطلبات صداقة وقبولها، بسؤال دوري مضبوط (`20270118`). لا Realtime ولا Push |
 | `src/lib/badges.js`، `src/plans.js` | شارات الحسابات: الرسم والوصف والجلب (`20270120`)، وتعريف الباقات في الإعدادات. لا دفع |
 | `src/lib/rankedFeed.js`، `src/lib/watchEvents.js` | تغذية MixCut المرتبة مع العودة إلى الأحدث أولاً، وتجميع أحداث المشاهدة (`20270121`) |
-| `src/commentsSheet.js`، `src/lib/clipComments.js` | لوحة تعليقات المقاطع والإشارات والصور (`20270122`). قبلها تعليقات الجهاز في `src/clipActions.js` |
+| `src/commentsSheet.js`، `src/commentPreview.js`، `src/mentionBox.js`، `src/lib/clipComments.js` | لوحة تعليقات المقاطع والإشارات والصور (`20270122`)، ومعاينة أفضل 3 في الرئيسية (`20270123`). قبلها تعليقات الجهاز في `src/clipActions.js` |
 | `src/lib/csp.js` | سياسة أمان المحتوى، يكتبها `vite.config.js` في الصفحة وقت البناء. أي نطاق جديد يتصل به الموقع يُضاف هنا |
 | `src/lib/seenChats.js` | علامة قراءة المحادثات على الجهاز، يشترك فيها الجرس وصندوق الرسائل |
 | `src/search.js` | البحث على الخادم |

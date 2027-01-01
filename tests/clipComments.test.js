@@ -6,7 +6,7 @@ import { commentMessage, commentParts, createClipCommentsApi, createCommentCount
 import { liveEvents, panelHtml } from "../src/notifications.js";
 
 const read = (path) => readFileSync(path, "utf8");
-const sql = read("supabase/migrations/20270122_clip_comments.sql");
+const sql = read("supabase/migrations/20270122_clip_comments.sql") + read("supabase/migrations/20270123_comment_previews.sql");
 const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
 const comment = (change) => ({ id: "c1", author_key: "k1", author_name: "ليلى", is_mine: false, body: "مرحباً", image_path: null, mentions: [], created_at: "2027-01-01T10:00:00Z", ...change });
 
@@ -49,7 +49,7 @@ const names = (client) => client.calls.map(([name]) => name);
 it("أسماء معاملات كل نداء تطابق الترحيل", async () => {
   const client = fakeClient({ rpc: { add_clip_comment: { data: [{ id: "c" }] }, prepare_comment_image: { data: "me/clip/k.jpg" }, delete_clip_comment: { data: "me/clip/k.jpg" }, stale_comment_images: { data: ["old.jpg"] } } });
   const api = createClipCommentsApi({ client, userId: "me" });
-  await api.counts(["a"]);
+  await api.overview(["a"]);
   await api.page("a");
   await api.add("a", "k", "نص", "blob");
   await api.remove("c");
@@ -93,24 +93,48 @@ it("فشل الرفع يقرره الخادم، وكل رفض له رسالة ل
   await expect(createClipCommentsApi({ client: odd, userId: "me" }).page("a")).rejects.toMatchObject({ code: "failed" });
 });
 
-it("الأعداد في طلب واحد، والإضافة والحذف فوراً، وقبل الهجرة تبقى تعليقات الجهاز", async () => {
-  const api = { counts: vi.fn(async () => [{ mixcut_id: "a", comments_count: 2 }]), sweep: vi.fn() };
-  const onChange = vi.fn();
-  const counts = createCommentCounts({ onChange, gatherMs: 0 });
+it("الأعداد والمعاينات في طلب واحد للخلاصة كلها، وتعليقك يظهر فوراً دون طلب، والحذف يقرأ البديل", async () => {
+  const best = [1, 2, 3].map(n => comment({ id: `c${n}` }));
+  const api = { overview: vi.fn(async (ids) => ids.filter(id => id !== "hidden").map(id => ({ mixcut_id: id, comments_count: 5, comments: best }))), sweep: vi.fn() };
+  const counts = createCommentCounts({ onChange: vi.fn(), gatherMs: 0 });
   counts.setApi(api);
-  expect([counts.of("a"), counts.of("b"), counts.ready]).toEqual([0, 0, false]);
+  expect([counts.of("a"), counts.of("b"), counts.of("hidden"), counts.ready, counts.best("a")]).toEqual([0, 0, 0, false, []]);
   await settle();
-  expect([api.counts.mock.calls, counts.ready, counts.of("a"), api.sweep.mock.calls.length]).toEqual([[[["a", "b"]]], true, 2, 1]);
-  counts.add("a", 1);
-  counts.add("a", -5);
-  expect(counts.of("a")).toBe(0);
-  const old = { counts: vi.fn(async () => { throw Object.assign(new Error(), { code: "unavailable" }); }) };
+  expect([api.overview.mock.calls, counts.ready, counts.of("a"), counts.best("hidden"), api.sweep.mock.calls.length]).toEqual([[[["a", "b", "hidden"]]], true, 5, [], 1]);
+  counts.add("a", 1, comment({ id: "mine" }));
+  expect([counts.of("a"), counts.best("a").map(({ id }) => id)]).toEqual([6, ["mine", "c1", "c2"]]);
+  await settle();
+  expect(api.overview).toHaveBeenCalledTimes(1);
+  counts.add("a", -1);
+  await settle();
+  expect(api.overview.mock.calls.at(-1)).toEqual([["a"]]);
+  expect(counts.best("a").map(({ id }) => id)).toEqual(["c1", "c2", "c3"]);
+  const old = { overview: vi.fn(async () => { throw Object.assign(new Error(), { code: "unavailable" }); }) };
   counts.setApi(old);
   counts.of("a");
   await settle();
   counts.of("b");
   await settle();
-  expect([counts.ready, old.counts.mock.calls.length]).toEqual([false, 1]);
+  expect([counts.ready, old.overview.mock.calls.length]).toEqual([false, 1]);
+});
+
+it("قبل 20270123 العدد وحده، ولا يُسأل عن المعاينة مرة أخرى", async () => {
+  const client = fakeClient({ rpc: { clip_comment_previews: { error: { code: "PGRST202" } }, clip_comment_counts: { data: [{ mixcut_id: "a", comments_count: 2 }] } } });
+  const api = createClipCommentsApi({ client, userId: "me" });
+  expect(await api.overview(["a"])).toEqual([{ mixcut_id: "a", comments_count: 2 }]);
+  await api.overview(["b"]);
+  expect(names(client)).toEqual(["clip_comment_previews", "clip_comment_counts", "clip_comment_counts"]);
+  const offline = fakeClient({ rpc: { clip_comment_previews: { error: { message: "x" } } } });
+  await expect(createClipCommentsApi({ client: offline, userId: "me" }).overview(["a"])).rejects.toMatchObject({ code: "failed" });
+});
+
+it("المعاينة في بطاقة الرئيسية وحدها، دون نافذة أو صورة تلقائية", () => {
+  const code = read("src/commentPreview.js");
+  expect(code).not.toMatch(/showModal|createElement\("dialog"|<img/);
+  expect(read("src/clips.js")).toContain('createCard(clip, place === "feed")');
+  const shown = commentHtml(comment({ image_path: "a/b/c.jpg" }));
+  expect(shown).not.toContain("<img");
+  expect(shown).toContain('data-comment-act="image"');
 });
 
 it("قبل الخادم لوحة الجهاز، وبعده اللوحة المشتركة وعددها", () => {
