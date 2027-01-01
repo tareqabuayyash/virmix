@@ -37,7 +37,7 @@ html:has(.mixcut-view[open]){overflow:hidden}
 
 .mixcut-feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 .mixcut-feed::-webkit-scrollbar{display:none}
-/* ثلاثة صفوف: الشريط العلوي، فالفيديو، فصاحب المقطع والوصف. لا شيء منها فوق الفيديو أو تحته */
+/* الكمبيوتر واللوحي: ثلاثة صفوف، الشريط العلوي، فالفيديو، فصاحب المقطع والوصف. الهاتف العمودي: أسفل الملف */
 .mixcut-card{position:relative;display:grid;grid-template:calc(60px + env(safe-area-inset-top)) minmax(0,1fr) auto/minmax(0,1fr);height:100%;max-width:calc(100dvh * 9 / 16);margin-inline:auto;overflow:hidden;
   scroll-snap-align:start;scroll-snap-stop:always;background:#000}
 .mixcut-frame{grid-area:2/1;container-type:size;display:grid;place-items:center}
@@ -87,6 +87,20 @@ html:has(.mixcut-view[open]){overflow:hidden}
 .mixcut-actions .dots{stroke-width:3.2}
 .mixcut-actions [aria-pressed="true"] svg{fill:currentColor}
 .mixcut-actions [data-part="like"][aria-pressed="true"] svg{color:#e05a80}
+
+/* هاتف عمودي: الفيديو خلف كل شيء من الحافة إلى الحافة، والطبقات فوقه.
+   الشاشة أطول من 9:16، فيُقص من جانبي المقطع (نحو 9% من كل جانب على 375×812) */
+@media(max-width:600px) and (orientation:portrait){
+  .mixcut{--mc-glass:rgba(18,14,17,.64)}
+  .mixcut-card{max-width:none}
+  .mixcut-frame,.mixcut-tap,.mixcut-error{grid-row:1/-1}
+  /* مثبّت على الإطار: أبعاد الفيديو نفسه لا توسّع الصف حين يظهر شريط المتصفح وتقصر الشاشة */
+  .mixcut-frame{position:relative}
+  .mixcut-frame video{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+  /* التعتيم يبلغ حده قبل أول سطر، فيُقرأ النص الأبيض فوق مشهد أبيض */
+  .mixcut:not(.publishing) .mixcut-bar{padding-bottom:28px;background:linear-gradient(rgba(0,0,0,.66),rgba(0,0,0,.56) 62%,transparent)}
+  .mixcut-info{position:relative;padding-top:56px;background:linear-gradient(transparent,rgba(0,0,0,.62) 52px,rgba(0,0,0,.72));text-shadow:0 1px 2px rgba(0,0,0,.5)}
+}
 
 .mixcut-notice{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;padding:24px;text-align:center}
 .mixcut-dialog{width:min(440px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid var(--mc-line);border-radius:20px;
