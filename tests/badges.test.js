@@ -78,6 +78,13 @@ it("الشارات للعرض فقط: لا زر شراء ولا سعر ولا م
   expect(read("src/plans.js")).not.toMatch(/fetch\(|\.rpc\(|https?:/);
 });
 
+it("الشارة بجانب الاسم من عائلة بطاقة الإعدادات: أزرق للتوثيق، ولا وصف لون قديم", () => {
+  expect(badgeHtml("verified")).toContain("#1a73e8");
+  expect(new Set(Object.values(BADGES).map(({ art }) => art)).size).toBe(3);
+  expect(plansHtml()).not.toMatch(/نحاسية|فضية|ذهبية/);
+  expect(plansHtml().match(/تظهر بجانب اسمك هكذا/g)).toHaveLength(3);
+});
+
 it("المكوّن نفسه في الملف والخلاصة والرسائل", () => {
   for (const file of ["app", "clips", "publicProfile", "profileCard", "inbox"]) expect(read(`src/${file}.js`), file).toMatch(/badges\.(slot|mark)\(/);
 });

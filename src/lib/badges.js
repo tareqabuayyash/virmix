@@ -8,19 +8,22 @@ const GATHER_MS = 150;
 /** قبل الهجرة: لا شارات ولا سؤال ثانٍ. */
 const MISSING = ["PGRST202", "42883", "42501"];
 
-/** الأشكال مختلفة لا الألوان وحدها، كي تُميَّز دون رؤية اللون. */
+/**
+ * الأشكال مختلفة لا الألوان وحدها، كي تُميَّز دون رؤية اللون. مبسّطة من رسوم planArt.js إلى 16 بكسل: المصافحة صارت قلباً بخط اليد.
+ * ألوان مسطّحة: الشارة تتكرر في الصفحة، والتدرّج يحتاج معرّفاً لا يتكرر.
+ */
 export const BADGES = {
   supporter: {
     name: "داعم المنصة", note: "يساهم في استمرار VirMix",
-    art: '<circle cx="8" cy="8" r="7.5" fill="#a8622c"/><path fill="#fff" d="M8 12.1 4.6 8.8a2.1 2.1 0 0 1 3-3L8 6.2l.4-.4a2.1 2.1 0 0 1 3 3z"/>'
+    art: '<path fill="#c9801f" d="M8 14.6 1.9 8.5A4.1 4.1 0 0 1 7.7 2.7L8 3l.3-.3a4.1 4.1 0 0 1 5.8 5.8z"/><path fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" d="M8.2 3.3 5.6 5.9c-.9.9.4 2.3 1.3 1.5l1.7-1.5 3.7 3.6"/>'
   },
   verified: {
     name: "حساب موثّق", note: "راجع فريق VirMix هذا الحساب",
-    art: '<path fill="#748094" d="m8 .4 1.9 1.5 2.4-.2.8 2.3 2 1.3L14.4 8l.7 2.7-2 1.3-.8 2.3-2.4-.2L8 15.6l-1.9-1.5-2.4.2-.8-2.3-2-1.3L1.6 8 .9 5.3l2-1.3.8-2.3 2.4.2z"/><path fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="m5.1 8.2 2 2 3.9-4.1"/>'
+    art: '<path fill="#1a73e8" d="m8 .4 1.9 1.5 2.4-.2.8 2.3 2 1.3L14.4 8l.7 2.7-2 1.3-.8 2.3-2.4-.2L8 15.6l-1.9-1.5-2.4.2-.8-2.3-2-1.3L1.6 8 .9 5.3l2-1.3.8-2.3 2.4.2z"/><path fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="m5.1 8.2 2 2 3.9-4.1"/>'
   },
   pro: {
     name: "مبدع Pro", note: "صانع محتوى مشترك في Pro",
-    art: '<rect x=".5" y=".5" width="15" height="15" rx="4.5" fill="#b27409"/><path fill="#fff" d="m8 3 1.5 3.1 3.4.5-2.5 2.4.6 3.4L8 10.8l-3 1.6.6-3.4-2.5-2.4 3.4-.5z"/>'
+    art: '<path fill="#c0800f" d="M1.9 5.2c1.1 2 2.2 3.1 3.2 3.1C6.3 8.3 7.3 6.3 8 3.7c.7 2.6 1.7 4.6 2.9 4.6 1 0 2.1-1.1 3.2-3.1l-1.3 8.3c-.1.4-.4.7-.8.7H4c-.4 0-.7-.3-.8-.7z"/><g fill="#c0800f"><circle cx="8" cy="2.8" r="1.5"/><circle cx="1.7" cy="4.6" r="1.3"/><circle cx="14.3" cy="4.6" r="1.3"/></g><path fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" d="M4.6 11.7h6.8"/>'
   }
 };
 
