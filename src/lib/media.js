@@ -23,7 +23,7 @@ export function parseMedia(url) {
     if (/\.(mp4|webm|ogg)(\?|$)/i.test(u.pathname)) {
       return `<div class="media-box"><video src="${esc(u.href)}" controls playsinline preload="metadata"></video></div>`;
     }
-    return `<div class="media-box"><img src="${esc(u.href)}" alt="مرفق" loading="lazy" onerror="this.parentElement.style.display='none'" /></div>`;
+    return `<div class="media-box"><img src="${esc(u.href)}" alt="مرفق" loading="lazy" data-broken="hide" /></div>`;
   } catch { return ""; }
 }
 

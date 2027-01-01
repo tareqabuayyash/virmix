@@ -1,15 +1,16 @@
 import { copyFileSync, writeFileSync } from "node:fs";
 import { defineConfig, loadEnv } from "vite";
 import { ENV_NAMES, readConfig, readMixcutConfig } from "./src/lib/config.js";
+import { contentPolicy } from "./src/lib/csp.js";
 
 const STATIC_FILES = ["manifest.json", "CNAME"];
 
 export default defineConfig(({ command, mode }) => {
   // يوقف البناء إذا كان المفتاح سرياً، قبل أن يُكتب في ملفات المتصفح
+  let policy = "";
   if (command === "build") {
     const env = loadEnv(mode, process.cwd(), ENV_NAMES);
-    readConfig(env);
-    readMixcutConfig(env);
+    policy = contentPolicy(readConfig(env) ?? readMixcutConfig(env), readMixcutConfig(env));
   }
   return {
     base: "./",
@@ -18,6 +19,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [{
       name: "virmix-static",
       apply: "build",
+      // بعد الترميز وقبل أي ملف يُحمَّل
+      transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', (tag) => `${tag}\n  <meta http-equiv="Content-Security-Policy" content="${policy}" />\n  <meta name="referrer" content="strict-origin-when-cross-origin" />`),
       writeBundle({ dir }) {
         // بأسمائها الأصلية لأن الـ manifest يشير إليها
         for (const file of STATIC_FILES) copyFileSync(file, `${dir}/${file}`);

@@ -282,7 +282,21 @@ function readVisible() {
   visiblePosts = postPrefs.filter(moderation.filter(own));
 }
 
+// صورة تعذّر تحميلها أو اكتمل. معالج واحد بدل onerror وonload داخل النص: سياسة الأمان تمنع أي سكربت داخل الصفحة
+document.addEventListener("error", ({ target }) => {
+  const broken = target.dataset?.broken;
+  if (broken === "remove") target.remove();
+  else if (broken === "hide") target.parentElement.style.display = "none";
+}, true);
+document.addEventListener("load", ({ target }) => target.closest?.(".media-box.remote")?.classList.add("loaded"), true);
+
+const robots = document.querySelector('meta[name="robots"]');
+const PUBLIC_ROBOTS = robots.content;
+/** صفحات تخص صاحبها. الملف العام والرئيسية يبقيان للفهرسة والمشاركة. */
+const PRIVATE_TABS = ["رسائل", "حسابي", "إعدادات", "محفوظ", ANALYTICS_TAB];
+
 function renderFeed() {
+  robots.content = PRIVATE_TABS.includes(activeTab) ? "noindex" : PUBLIC_ROBOTS;
   document.body.classList.toggle("gated", gated);
   document.getElementById("onboardingPage").hidden = !gated;
   if (gated) {
@@ -427,7 +441,7 @@ function repostHtml(post) {
     const caption = clip.caption || "مقطع بلا وصف";
     return `<div class="repost"><div class="repost-from">${SHARE_ICON}${esc(clipLabel(clips.isMine(clip.id) ? loadProfile().name : null))}</div>
       <button class="repost-clip" data-act="source" data-source="${esc(clip.id)}" type="button" aria-label="فتح المقطع في MixCut: ${esc(caption)}">
-        <span class="repost-thumb clip"><img src="${esc(clips.poster(clip))}" alt="" loading="lazy" onerror="this.remove()" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+        <span class="repost-thumb clip"><img src="${esc(clips.poster(clip))}" alt="" loading="lazy" data-broken="remove" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span>
         <span dir="auto">${esc(caption)}</span>
       </button></div>`;
   }

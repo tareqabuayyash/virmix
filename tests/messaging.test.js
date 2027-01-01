@@ -33,13 +33,16 @@ it("الصورة: حجز ثم رفع ثم إرسال، بالمفتاح نفسه
   expect(sql).toContain(`'${IMAGE_ONLY}'`);
 });
 
-it("ملف وصل في محاولة سابقة لا يوقف الإرسال، وفشل الرفع يوقفه قبل الرسالة", async () => {
+it("ملف وصل في محاولة سابقة لا يوقف الإرسال، وفشل الرفع يقرره الخادم", async () => {
   const again = fake({ upload: { error: { message: "The resource already exists" } } });
   await createMessageImages({ client: again, userId: ME }).send(CHAT, "", "blob", KEY);
   expect(again.calls.at(-1)[0]).toBe("send_image_message");
-  const broken = fake({ upload: { error: { message: "x" } } });
+  const broken = fake({ upload: { error: { message: "x" } }, rpc: { send_image_message: reply(null, { message: "image_missing" }, 409) } });
   await expect(createMessageImages({ client: broken, userId: ME }).send(CHAT, "", "blob", KEY)).rejects.toMatchObject({ code: "image_upload" });
-  expect(broken.calls.at(-1)[0]).toBe("upload");
+  // الرسالة وصلت وضاع الرد، والخادم يرفض إعادة رفع صورة أُرسلت (20270119): تنجح دون رسالة ثانية
+  const locked = fake({ upload: { error: { message: "new row violates row-level security policy" } } });
+  await createMessageImages({ client: locked, userId: ME }).send(CHAT, "", "blob", KEY);
+  expect(locked.calls.at(-1)[0]).toBe("send_image_message");
 });
 
 it("لكل رفض رسالته، وقبل الهجرة يبقى النص متاحاً", async () => {
