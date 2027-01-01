@@ -5,6 +5,7 @@ import { createCommentPreview } from "./commentPreview.js";
 import { createCommentsSheet } from "./commentsSheet.js";
 import { createClipCommentsApi, createCommentCounts } from "./lib/clipComments.js";
 import { createClipPlayer } from "./clipPlayer.js";
+import { copyLinkHtml } from "./copyLink.js";
 import { createFeedPreview, previewAllowed } from "./feedPreview.js";
 import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
@@ -230,6 +231,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
           </div>
           <button class="author-link" type="button" hidden></button>
         </div>
+        ${copyLinkHtml("clip", clip.id)}
       </div>
       ${clip.caption ? `<div class="post-body" dir="auto">${esc(clip.caption)}</div>` : ""}
       <div class="clip-frame">

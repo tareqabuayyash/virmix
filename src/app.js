@@ -3,7 +3,7 @@ import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
 import { createCommunityFeed, extrasHtml, linkHtml, stateHtml } from "./communityFeed.js";
 import { createSoundPref } from "./lib/soundPref.js";
-import { sharedId } from "./mixcut/core.js";
+import { sharedId, shareUrl } from "./mixcut/core.js";
 import { createMixcutView } from "./mixcutView.js";
 import { initComposer } from "./composer.js";
 import { initOnboarding, paintAvatar, paintCover, paintLoadedAvatar, paintPhoto } from "./onboarding.js";
@@ -36,6 +36,8 @@ import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createNotifications } from "./notifications.js";
 import { plansHtml } from "./plans.js";
+import { copyLinkHtml, initCopyLinks } from "./copyLink.js";
+import { linkedPostId, postUrl } from "./lib/postLink.js";
 import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createShowcase } from "./profileShowcase.js";
@@ -174,6 +176,10 @@ function openPublic(source, userId = authorIds.get(source.key) ?? null) {
 }
 /** الانتقال من الملف إلى تبويب آخر: الرابط يعود إلى الصفحة الرئيسية، وزر الرجوع يعيد الملف. */
 function leavePublic() {
+  if (linkedPostId(location.search)) {
+    history.pushState({}, "", location.pathname);
+    community.link(null);
+  }
   if (!profileSource(location.search)) return;
   history.pushState({}, "", location.pathname);
   publicProfile.close();
@@ -185,9 +191,18 @@ addEventListener("popstate", () => {
     if (activeTab !== PUBLIC_TAB || !sameSource(source, publicProfile.source)) showPublic(source);
     return;
   }
-  if (activeTab !== PUBLIC_TAB) return;
+  const postId = linkedPostId(location.search);
+  // إغلاق عرض MixCut فوق المنشور المفتوح يصل هنا أيضاً: لا شيء يتغير
+  if (postId && activeTab === COMMUNITY_TAB && community.linked?.id === postId) return;
+  const left = community.linked && !postId;
+  community.link(postId);
+  if (activeTab !== PUBLIC_TAB) {
+    if (postId) activeTab = COMMUNITY_TAB;
+    if (postId || left) renderFeed();
+    return;
+  }
   publicProfile.close();
-  activeTab = history.state?.tab ?? "الكل";
+  activeTab = postId ? COMMUNITY_TAB : history.state?.tab ?? "الكل";
   renderFeed();
   scrollTo({ top: history.state?.y ?? 0, behavior: "instant" });
 });
@@ -394,11 +409,17 @@ function renderCommunity(feed) {
   const state = status === "ready" ? (posts.length || community.hasMore ? "" : stateHtml("empty")) : posts.length && status !== "error" ? "" : stateHtml(status);
   const more = status === "ready" && community.hasMore
     ? `<div class="feed-state"><button class="btn sm ghost" data-community="more" type="button">عرض منشورات أقدم</button></div>` : "";
+  const [shared] = community.linked?.post ? moderation.filter([community.linked.post]) : [];
+  // الزائر: دعوة الدخول أدناه تكفي، ويُفتح المنشور بعده
+  const top = !community.linked || status === "signedOut" ? "" : `<h2 class="community-title">المنشور المشارَك</h2>${shared ? postHtml(shared)
+    : `<p class="card muted feed-state" role="status">${{ loading: "جارٍ فتح المنشور…", error: "تعذّر فتح المنشور. تحقق من الاتصال ثم حدّث الصفحة" }[community.linked.status] ?? "لم يعد هذا المنشور متاحاً"}</p>`}`;
   clips.mount(feed, () => {
-    feed.innerHTML = `<h2 class="community-title">منشورات المجتمع</h2>${posts.map(postHtml).join("")}${state}${more}`;
+    // تحت منشور فُتح من رابطه لا يُقال "لا منشورات بعد"
+    const rest = top && status === "ready" && !posts.length && !community.hasMore ? "" : `<h2 class="community-title">منشورات المجتمع</h2>${posts.map(postHtml).join("")}${state}${more}`;
+    feed.innerHTML = top + rest;
   }, authorOfClip);
   interactions.mount(feed);
-  paintPublicAvatars(feed, posts);
+  paintPublicAvatars(feed, shared ? [shared, ...posts] : posts);
   clips.pauseHidden();
 }
 
@@ -486,7 +507,7 @@ function postHtml(p) {
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}${serverRef(p) && !isOwn(p) ? publicAuthorLink(p) : ""}
         </div>
-        <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+        <div class="post-corner">${serverRef(p) && isOwn(p) ? "" : `<button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`}${copyLinkHtml("post", p.id)}</div>
       </div>
       ${!p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
       ${serverRef(p) ? extrasHtml(p, { imageState: community.image(p.id)?.state, imageUrl: community.image(p.id)?.url }) + `<div data-interactions="${esc(serverRef(p).id)}"></div>` : actionsHtml(p, commentsHtml)}
@@ -602,6 +623,15 @@ function publishRepost(source, comment) {
   renderFeed();
   const same = reading && (reading.isConnected ? reading : document.querySelector(`.post[data-id="${CSS.escape(reading.dataset.id)}"]`));
   if (same) scrollBy({ top: same.getBoundingClientRect().top - top, behavior: "instant" });
+}
+
+/** رابط يفتح البطاقة نفسها. منشور خاص أو على هذا الجهاز وحده: لا رابط يفتحه غيرك، فيُقال ذلك بدل نسخ رابط لا يعمل. */
+function linkOf(kind, id) {
+  if (kind === "clip") return { url: shareUrl(id, location.href) };
+  const post = community.find(id) ?? loadPosts().find(each => each.id === id);
+  const remote = serverRef(post ?? {})?.id ?? (post && visibilityOf(post) === "public" ? post.remoteId : null);
+  if (remote) return { url: postUrl(remote, location.href) };
+  return { reason: post?.remoteId ? 'المنشور لك وحدك. غيّر رؤيته إلى "الجميع" لنسخ رابطه' : "هذا المنشور محفوظ على جهازك فقط، فلا رابط له" };
 }
 
 function sharePost(postId, list) {
@@ -1303,6 +1333,7 @@ adminPreviewBtn.addEventListener("click", () => {
 });
 
 document.getElementById("plansCard").innerHTML = plansHtml();
+initCopyLinks({ getLink: linkOf, toast: (message) => toast(message) });
 initBadgeTips();
 
 document.getElementById("resetDemoBtn").addEventListener("click", () => {
@@ -1321,6 +1352,10 @@ if (readConfig(import.meta.env)) {
 community.setSource(null, { waiting: Boolean(postOwner()) });
 // فتح الرابط مباشرة أو تحديث الصفحة. الملف يُحمَّل مع الاتصال
 if (profileSource(location.search)) showPublic(profileSource(location.search));
+else if (linkedPostId(location.search)) {
+  activeTab = COMMUNITY_TAB;
+  community.link(linkedPostId(location.search));
+}
 renderFeed();
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.

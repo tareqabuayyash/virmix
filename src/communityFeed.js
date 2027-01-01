@@ -76,7 +76,10 @@ export function createCommunityFeed({ onChange }) {
   /** منشورات طلب القارئ إظهار صورتها: { state, url }، وstate: loading أو shown أو failed. في الذاكرة فقط، ولهذه الجلسة وحدها. */
   const revealed = new Map();
 
-  const find = (id) => [...posts, ...found].find(post => post.id === id);
+  /** منشور فُتح من رابطه: { id, status, post }، وstatus: loading أو ready أو gone أو error. null: لا رابط. */
+  let linked = null;
+
+  const find = (id) => [...(linked?.post ? [linked.post] : []), ...posts, ...found].find(post => post.id === id);
 
   function conceal(id) {
     const { url } = revealed.get(id) ?? {};
@@ -94,6 +97,18 @@ export function createCommunityFeed({ onChange }) {
     // أُخفيت أو حُظر صاحبها أو خرج المستخدم أثناء التحميل
     if (revealed.get(post.id) !== mark) return;
     revealed.set(post.id, blob ? { state: "shown", url: URL.createObjectURL(blob) } : { state: "failed" });
+    onChange();
+  }
+
+  async function loadLinked() {
+    const mine = linked;
+    if (!source || !mine) return;
+    const from = source;
+    const post = await from.one(mine.id).catch(() => undefined);
+    if (linked !== mine || source !== from) return;
+    // انقطاع أثناء التحديث يُبقي ما ظهر
+    if (post === undefined) mine.status = mine.post ? "ready" : "error";
+    else Object.assign(mine, { post, status: post ? "ready" : "gone" });
     onChange();
   }
 
@@ -122,7 +137,15 @@ export function createCommunityFeed({ onChange }) {
   return {
     get status() { return status; },
     get hasMore() { return Boolean(next); },
-    posts: () => posts,
+    /** دون المنشور المفتوح من رابطه: يظهر مرة واحدة أعلى القائمة. */
+    posts: () => (linked?.post ? posts.filter(({ id }) => id !== linked.post.id) : posts),
+    get linked() { return linked; },
+    /** معرّف المنشور على الخادم، أو null. يُقرأ الآن إن كان الاتصال جاهزاً، وإلا مع refresh. */
+    link(id) {
+      if (linked?.id === id || (!linked && !id)) return;
+      linked = id ? { id, status: "loading", post: null } : null;
+      loadLinked();
+    },
     find,
     setFound(list) { found = list; },
     /** next = null: زائر. waiting: جلسة محفوظة لم يكتمل تحميلها. */
@@ -130,13 +153,17 @@ export function createCommunityFeed({ onChange }) {
       [...revealed.keys()].forEach(conceal);
       turn++;
       source = value;
+      if (linked) linked = { id: linked.id, status: "loading", post: null };
       found = [];
       posts = [];
       next = null;
       status = value || waiting ? "loading" : "signedOut";
     },
     /** عند فتح التبويب، فيختفي ما أُزيل أو حُظر صاحبه منذ آخر فتح. */
-    refresh: () => load(null),
+    refresh() {
+      loadLinked();
+      return load(null);
+    },
     more: () => (next ? load(next) : undefined),
     /** { state, url } أو null. */
     image: (id) => revealed.get(id) ?? null,
@@ -159,6 +186,7 @@ export function createCommunityFeed({ onChange }) {
     drop(matches) {
       posts = posts.filter(post => !matches(serverRef(post)));
       found = found.filter(post => !matches(serverRef(post)));
+      if (linked?.post && matches(serverRef(linked.post))) linked = null;
       for (const id of [...revealed.keys()]) if (!find(id)) conceal(id);
     }
   };
