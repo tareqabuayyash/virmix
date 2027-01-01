@@ -89,7 +89,6 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 #profilePage{max-width:none}
 #profilePage[hidden],#settingsPage[hidden]{display:none}
 #profilePage h2,#settingsPage h2{margin:10px 0 0;font-size:22px;line-height:1.45;overflow-wrap:anywhere}
-#settingsPage h2{margin:0}
 #profilePage h3,#settingsPage h3{margin:0 0 var(--s1);font-size:16px}
 .settings-group{margin:var(--s3) 0 0;font-size:13px;font-weight:700;color:var(--mut)}
 .identity{padding:0}
@@ -131,11 +130,6 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 .settings-card ul{list-style:none;margin:8px 0;padding:0}
 .settings-card li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;overflow-wrap:anywhere}
 .settings-card[hidden]{display:none}
-#passwordForm{margin-top:16px;padding-top:14px;border-top:1px solid var(--edge)}
-.settings-links a{display:block;padding:10px 0;color:var(--txt);font-size:14px;text-decoration:none;border-bottom:1px solid var(--edge)}
-.settings-links a::after{content:"‹";float:inline-end;color:var(--mut)}
-.settings-links a:last-child{border:0;padding-bottom:0}
-.settings-links a:hover{color:var(--acc)}
 
 /* ---------- الرسائل والدخول ---------- */
 #inboxView{width:100%;max-width:600px;justify-self:center;padding:20px}
@@ -340,9 +334,3 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 .post-author .badge{position:relative;z-index:1;cursor:help}
 .badge-tip{position:fixed;z-index:90;max-width:min(260px,calc(100% - 16px));padding:7px 12px;border-radius:10px;background:#2a1d23;color:#fff;font-size:12.5px;line-height:1.6;pointer-events:none}
 .badge-tip[hidden]{display:none}
-.settings-card .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--s3);margin:0}
-.settings-card .plan{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--s2);padding:var(--s3);border:1px solid var(--edge);border-radius:14px}
-.plan .badge{margin-inline-start:0}
-.settings-card .plan .btn{min-height:44px}
-.settings-card .plan ul{flex:1;margin:0;color:var(--mut);font-size:13px}
-.settings-card .plan ul li{display:block;padding:2px 0}

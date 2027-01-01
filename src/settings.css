@@ -1,0 +1,80 @@
+/* صفحة الإعدادات. بعد styles.css وبألوان theme.css */
+#settingsPage{gap:var(--s4)}
+.set-title{padding-inline:var(--s1)}
+#settingsPage .set-title h2{margin:0;font-size:24px;font-weight:800}
+.set-title p{margin:0;font-size:14px}
+#settingsPage .settings-card{margin:0;padding:var(--s5);background:linear-gradient(180deg,#fdf8fa,var(--card) 88px)}
+#settingsPage .settings-group{margin:var(--s2) var(--s1) calc(var(--s2)*-1);font-size:14px}
+/* بطاقتان متجاورتان بارتفاع واحد على الشاشة الواسعة */
+.set-pair{display:grid;gap:var(--s4)}
+.set-pair>.settings-card{display:flex;flex-direction:column}
+.set-pair>.settings-card>:is(.settings-row,.btn,.muted){margin-top:auto}
+
+.set-head{display:flex;align-items:flex-start;gap:var(--s3);margin-bottom:var(--s4)}
+.set-head>div{min-width:0}
+#settingsPage .set-head h3{margin:0;font-size:17px;font-weight:800;line-height:1.5}
+#settingsPage .set-head p{margin:0;font-size:13.5px;line-height:1.7}
+.set-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:var(--tint);color:var(--brand)}
+.set-icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.set-danger .set-icon{background:#fdf0ee;color:var(--bad)}
+#settingsPage .btn{min-height:44px;padding-inline:20px;border-radius:12px;font-size:14px}
+#settingsPage .settings-row .btn{flex:1 1 auto}
+
+/* ---------- الحساب والأمان ---------- */
+.set-label,#passwordForm label{display:block;margin:0 0 6px;font-size:13.5px;font-weight:700}
+.set-email{margin-bottom:var(--s4)}
+#settingsPage .set-readonly{margin:0;padding:11px var(--s4);border:1px solid var(--edge);border-radius:12px;background:var(--bg);font-size:15px;overflow-wrap:anywhere}
+.set-fields{display:grid;gap:var(--s4)}
+.password-box{position:relative}
+/* 16 بكسل: لا يكبّر الآيفون الصفحة عند الكتابة. dir=ltr، فمكان الأيقونة يمين الحقل أو يساره يُحجز بالاسم */
+#passwordForm input{width:100%;min-height:48px;margin:0;padding:0 var(--s4) 0 52px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
+#passwordForm input:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--tint)}
+#passwordForm input[aria-invalid="true"]{border-color:var(--bad)}
+.reveal-icon{position:absolute;inset:2px auto 2px 2px;display:grid;place-items:center;width:44px;padding:0;border:0;border-radius:10px;background:none;color:var(--mut);cursor:pointer}
+.reveal-icon:hover,.reveal-icon[aria-pressed="true"]{color:var(--brand)}
+.reveal-icon:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.reveal-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.reveal-icon[aria-pressed="true"] .eye-off{display:none}
+#settingsPage #newPasswordHint{margin:var(--s2) 0 0;font-size:13px}
+#settingsPage #newPasswordError{margin:var(--s2) 0 0}
+#settingsPage #newPasswordError:empty{display:none}
+#settingsPage .set-save{display:block;min-width:180px;min-height:48px;margin-top:var(--s4);background:var(--brand);font-size:15px}
+#settingsPage .set-save:hover{background:var(--brand-deep)}
+
+/* ---------- الشارات ---------- */
+#settingsPage .plans{display:grid;gap:var(--s3);margin:0}
+#settingsPage .plan{--tone:#a8622c;--soft:#fbf3ec;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--s1);padding:var(--s5) var(--s4) var(--s4);border:1px solid var(--line);border-color:color-mix(in srgb,var(--tone) 28%,var(--edge));border-radius:18px;background:linear-gradient(180deg,var(--soft),var(--card) 65%);text-align:center}
+#settingsPage .plan[data-plan="verified"]{--tone:#748094;--soft:#f2f4f8}
+#settingsPage .plan[data-plan="pro"]{--tone:#b27409;--soft:#fdf6e6}
+.plan .badge{width:64px;height:64px;margin:0 0 var(--s2);cursor:default;filter:drop-shadow(0 6px 10px color-mix(in srgb,var(--tone) 32%,transparent))}
+.plan h4{margin:0;font-size:17px;font-weight:800}
+#settingsPage .plan-summary{margin:0;color:var(--mut);font-size:13.5px;line-height:1.7}
+.plan-status{margin:var(--s2) 0;padding:3px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--mut);font-size:12.5px;font-weight:700}
+.plan details{width:100%}
+.plan summary{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--brand);color:#fff;font-size:14px;font-weight:700;cursor:pointer;list-style:none}
+.plan summary::-webkit-details-marker{display:none}
+.plan summary:hover{background:var(--brand-deep)}
+.plan summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#settingsPage .plan details ul{margin:var(--s3) 0 0;font-size:13.5px;text-align:start}
+#settingsPage .plan details li{display:block;position:relative;padding:3px 18px 3px 0;line-height:1.7}
+.plan details li::before{content:"";position:absolute;top:13px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--tone)}
+
+/* ---------- الروابط ---------- */
+.settings-links a{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--txt);font-size:14.5px;text-decoration:none;border-bottom:1px solid var(--edge)}
+.settings-links a::after{content:"‹";color:var(--mut);font-size:18px}
+.settings-links a:last-child{border:0}
+.settings-links a:hover{color:var(--acc)}
+
+@media(min-width:601px){
+  .set-pair,.set-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #settingsPage .plans{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+  /* سطران دائماً: الأزرار على خط واحد، ولا تتحرك عند فتح التفاصيل */
+  #settingsPage .plan-summary{min-height:3.4em}
+  /* يملآن ما تتركه بطاقة الروابط المجاورة */
+  .set-pair .settings-row{flex-direction:column}
+}
+@media(max-width:600px){
+  #settingsPage .settings-card{padding:var(--s4)}
+  #settingsPage .set-save{width:100%}
+  #settingsPage .set-pair .btn.danger{width:100%}
+}
