@@ -924,6 +924,7 @@ document.getElementById("adoptLater").addEventListener("click", () => {
 });
 // ما نُشر من جهاز آخر يظهر عند العودة إلى الصفحة، وما تعذّر رفعه يُعاد
 addEventListener("online", () => {
+  interactions.refresh();
   postImages.retry();
   postSync.sync();
 });

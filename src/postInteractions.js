@@ -42,6 +42,7 @@ export function createPostInteractions({ toast, getName, onReport, onReady }) {
         <button class="act-btn" data-act="commentToggle" data-ix="toggle" type="button" aria-expanded="false">تعليقات (0)</button>
         <span class="ix-extras"></span>
       </div>
+      <p class="ix-failed" role="status" hidden><span class="muted">تعذّر تحميل الإعجابات والتعليقات.</span> <button class="btn sm ghost" data-ix="retry" type="button">إعادة المحاولة</button></p>
       <div class="comments">
         <form class="c-form" novalidate>
           <input type="text" maxlength="${MAX_COMMENT}" placeholder="اكتب تعليقاً..." aria-label="تعليق على المنشور" autocomplete="off" />
@@ -53,8 +54,8 @@ export function createPostInteractions({ toast, getName, onReport, onReady }) {
         <button class="btn sm ghost" data-ix="more" type="button" hidden>عرض تعليقات أقدم</button>
       </div>`;
     const $ = (selector) => el.querySelector(selector);
-    const [likeButton, toggle, panel, input, send, status, list, more] =
-      ['[data-ix="like"]', '[data-ix="toggle"]', ".comments", "input", '[type="submit"]', ".ix-status", ".ix-list", '[data-ix="more"]'].map($);
+    const [likeButton, toggle, panel, input, send, status, list, more, failed, retry] =
+      ['[data-ix="like"]', '[data-ix="toggle"]', ".comments", "input", '[type="submit"]', ".ix-status", ".ix-list", '[data-ix="more"]', ".ix-failed", '[data-ix="retry"]'].map($);
     const owner = api;
     const bar = { el, extras: $(".ix-extras"), loaded: false, comments: [] };
     let count = 0;
@@ -164,6 +165,15 @@ export function createPostInteractions({ toast, getName, onReport, onReady }) {
         const open = panel.classList.toggle("open");
         toggle.setAttribute("aria-expanded", String(open));
         if (open) read();
+      } else if (act === "retry") {
+        if (retry.getAttribute("aria-busy") === "true") return;
+        retry.setAttribute("aria-busy", "true");
+        // ما انقطع عن منشور انقطع عن جيرانه: سؤال واحد للجميع
+        load([...bars.keys()]).finally(() => {
+          retry.removeAttribute("aria-busy");
+          // أول رد ناجح يعيد رسم الخلاصة، فيضيع التركيز
+          if (document.activeElement === document.body && failed.hidden) likeButton.focus({ preventScroll: true });
+        });
       } else if (act === "more") read(bar.comments.at(-1));
       else if (act === "remove") remove(id, button);
       else if (act === "report") onReport(bar.comments.find(comment => comment.id === id));
@@ -178,8 +188,16 @@ export function createPostInteractions({ toast, getName, onReport, onReady }) {
       showLength();
     });
 
+    /** لم تصل الأعداد بعد: لا يختفي الشريط بصمت، ولا يُعرض صفر كأنه حقيقي. ما وصل سابقاً يبقى. */
+    bar.fail = () => {
+      if (like) return;
+      el.hidden = failed.hidden = false;
+      likeButton.hidden = toggle.hidden = true;
+    };
     bar.update = (row) => {
       el.hidden = !row;
+      failed.hidden = true;
+      likeButton.hidden = toggle.hidden = false;
       if (!row) return;
       count = row.comments_count;
       const initial = { liked: row.liked_by_me, count: row.likes_count };
@@ -204,6 +222,11 @@ export function createPostInteractions({ toast, getName, onReport, onReady }) {
     } catch (error) {
       if (api !== current) return;
       if (error.code === "unavailable") ready = false;
+      else {
+        // منشوراتي العامة تسأل من جديد مع الرسم التالي
+        asking = false;
+        for (const id of ids) bars.get(id)?.fail();
+      }
     }
   }
 
