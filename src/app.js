@@ -118,13 +118,7 @@ const publicProfile = createPublicProfile({
   root: document.getElementById("publicProfile"), cdnHost: mixcutConfig?.cdnHost,
   toast: (message) => toast(message),
   onOpenClip: (id) => openMixcut(id),
-  onMessage(detail) {
-    leavePublic();
-    activeTab = "رسائل";
-    renderFeed();
-    scrollTo({ top: 0 });
-    document.dispatchEvent(new CustomEvent("virmix:message", { detail }));
-  },
+  onMessage: (detail) => openMessages(detail),
   renderPosts(list, all) {
     const posts = postPrefs.filter(moderation.filter(all));
     community.setFound(all);
@@ -151,6 +145,15 @@ const publicProfile = createPublicProfile({
     scrollTo({ top: 0 });
   }
 });
+
+/** detail: { peerId } أو { start }، كما في inbox.js. */
+function openMessages(detail) {
+  leavePublic();
+  activeTab = "رسائل";
+  renderFeed();
+  scrollTo({ top: 0 });
+  document.dispatchEvent(new CustomEvent("virmix:message", { detail }));
+}
 
 function showPublic(source, userId = history.state?.userId ?? null) {
   for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
@@ -523,7 +526,8 @@ function publishPost({ text, media }) {
 }
 const accountMenu = initAccountMenu();
 const notifications = createNotifications({
-  toast: (message) => toast(message), onChange: () => { if (activeTab === "حسابي") renderFeed(); }
+  toast: (message) => toast(message), onChange: () => { if (activeTab === "حسابي") renderFeed(); },
+  onOpenChat: (detail) => openMessages(detail)
 });
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onClipReady: clips.refresh });
 

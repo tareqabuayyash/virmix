@@ -38,15 +38,25 @@ html{scroll-padding:76px 0 16px}
 .notify-badge[hidden]{display:none}
 .post-menu.notify-panel{width:330px;max-height:min(70dvh,460px);overflow:hidden auto}
 .notify-panel:focus{outline:0}
+.notify-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);padding:2px 6px var(--s2);border-bottom:1px solid var(--edge)}
+.notify-head strong{font-size:16px}
 .notify-panel p{margin:0;padding:14px 12px}
 .notify-panel ul{margin:0;padding:0;list-style:none}
-.notify-panel li{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 6px}
+.notify-panel li{display:flex;align-items:center;gap:var(--s2);padding:var(--s1) 6px}
+.notify-panel li+li{border-top:1px solid var(--edge)}
 .notify-panel li[aria-busy="true"]{opacity:.6}
 .notify-panel .mini-ava{flex:none;width:40px;height:40px;background:var(--brand);background-size:cover;background-position:center;color:#fff}
-.notify-panel strong{min-width:24px;padding:0 7px;border-radius:99px;background:var(--brand);color:#fff;font-size:12.5px;text-align:center}
+.notify-person,.notify-more{display:flex;align-items:center;gap:var(--s2);flex:1;min-width:0;min-height:52px;padding:0 var(--s1);border:0;border-radius:11px;background:none;color:inherit;font:inherit;text-align:start;text-decoration:none}
+button.notify-person,a.notify-person,.notify-more{cursor:pointer}
+button.notify-person:hover,a.notify-person:hover,.notify-more:hover{background:var(--tint);color:var(--brand)}
+.notify-more{min-height:44px;color:var(--brand);font-size:13.5px;font-weight:700}
 .notify-name{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
 .notify-name small{display:block;color:var(--mut);font-size:12px;font-weight:500}
 .notify-panel .btn.sm{flex:none;min-width:44px;min-height:44px;padding-inline:12px}
+#notifyStatus{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ring svg{transform-origin:50% 10%;animation:bell-ring .7s ease-in-out}
+@keyframes bell-ring{0%,100%{transform:rotate(0)}25%{transform:rotate(14deg)}50%{transform:rotate(-11deg)}75%{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){.ring svg{animation:none}}
 
 /* الهاتف: البحث يتمدد فوق بقية الشريط عند الكتابة، ويعود بعدها. العناصر تحته تبقى في مسار لوحة المفاتيح */
 @media(max-width:480px){

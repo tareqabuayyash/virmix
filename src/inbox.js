@@ -279,6 +279,13 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     button?.setAttribute("aria-busy", "true");
     try { await (openId === null ? renderList() : renderPage()); } finally { button?.removeAttribute("aria-busy"); }
   }
+  // وصل جديد والصندوق ظاهر: القائمة تتحدث، والمحادثة المفتوحة إن كان القارئ عند آخرها. لا تُسحب من مكانه وهو يقرأ الأقدم
+  document.addEventListener("virmix:activity", ({ detail: { ids } }) => {
+    if (!inbox || sending || $("inboxView").hidden) return;
+    const log = $("inboxLog");
+    if (openId === null) renderList();
+    else if (ids.includes(openId) && log.scrollHeight - log.scrollTop - log.clientHeight < 80) guard(() => renderPage());
+  });
   for (const id of ["inboxRefresh", "inboxReload"]) $(id).addEventListener("click", () => guard(() => refresh($(id))));
   document.addEventListener("click", ({ target }) => { if (target.closest('[data-tab="رسائل"]')) guard(() => refresh()); });
 

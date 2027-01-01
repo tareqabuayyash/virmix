@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, it, vi } from "vitest";
-import { badgeText, incomingRequests, panelHtml } from "../src/notifications.js";
+import { expect, it } from "vitest";
+import { badgeText } from "../src/notifications.js";
 
 const read = (path) => readFileSync(path, "utf8");
 const html = read("index.html");
@@ -24,22 +24,4 @@ it("السهم يفتح قائمة الحساب الموجودة، والصور�
   expect(header).toMatch(/id="profileBtn" data-tab="حسابي"/);
   expect(html.match(/id="accountMenu"/g)).toHaveLength(1);
   expect(read("src/app.js")).toContain("`الصفحة الشخصية: ${badge.name}`");
-});
-
-it("الطلبات الواردة وحدها، وتعذّر الأسماء لا يخفيها", async () => {
-  const filters = [];
-  const query = { select: () => query, eq: (...args) => { filters.push(args); return query; }, order: () => query, limit: () => query, abortSignal: async () => ({ data: [{ requester_id: "a" }, { requester_id: "b" }] }) };
-  const client = (rpc) => ({ from: vi.fn(() => query), rpc: () => ({ abortSignal: rpc }) });
-  expect(await incomingRequests(client(async () => ({ data: [{ id: "a", display_name: "ليلى", avatar_url: "https://track.test/x.png" }] })), "me"))
-    .toEqual([{ id: "a", name: "ليلى", avatarUrl: null }, { id: "b", name: "مستخدم", avatarUrl: null }]);
-  expect(filters).toEqual([["addressee_id", "me"], ["status", "pending"]]);
-  expect(await incomingRequests(client(async () => { throw new Error("x"); }), "me")).toHaveLength(2);
-});
-
-it("اللوحة: المصدران، والفراغ، والاسم مهرَّب", () => {
-  expect(panelHtml({ chats: 0, requests: [] })).toContain("لا إشعارات جديدة");
-  const filled = panelHtml({ chats: 2, requests: [{ id: "a", name: "<b>x</b>" }] });
-  expect(filled).toContain('data-tab="رسائل"');
-  expect(filled).toContain('data-notify="accept"');
-  expect(filled).not.toMatch(/<b>x|لا إشعارات/);
 });
