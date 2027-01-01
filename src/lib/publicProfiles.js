@@ -27,6 +27,7 @@ const SUGGESTED = { none: "none", sent: "pending_sent", received: "pending_recei
 export const relationOf = (friendship) => RELATIONS[friendship] ?? null;
 
 export function createProfileApi(client) {
+  let suggestionKinds = true;
   /** صفوف posts إلى منشورات، بأسماء أصحابها. تعذّر الأسماء لا يمنع القراءة. */
   async function toPosts(rows) {
     const ids = [...new Set(rows.map(row => row.author_id))];
@@ -84,11 +85,18 @@ export function createProfileApi(client) {
       const [row] = await call(client, "set_follow", { p_key: key, p_follow: on });
       return { liked: row.is_following, likes_count: row.followers_count };
     },
-    /** أشخاص مقترحون بحالة العلاقة معهم (20270124). next = null: آخر صفحة. */
-    async suggestions(after = null) {
-      const people = await call(client, "get_community_suggestions", { p_limit: SUGGESTIONS_PAGE, p_cursor: after?.created_at ?? null, p_cursor_id: after?.id ?? null });
+    /**
+     * أشخاص مقترحون. kind: all أو friends أو follow. next = null: آخر صفحة.
+     * kinds = false: خادم قبل 20270126، فالرد القائمة كلها دون أقسام.
+     */
+    async suggestions({ kind = "all", after = null } = {}) {
+      const page = { p_limit: SUGGESTIONS_PAGE, p_cursor: after?.created_at ?? null, p_cursor_id: after?.id ?? null };
+      const people = await (suggestionKinds ? call(client, "get_community_suggestions", { ...page, p_kind: kind }).catch((error) => {
+        if (error.code !== "unavailable") throw error;
+        suggestionKinds = false;
+      }) : null) ?? await call(client, "get_community_suggestions", page);
       const last = people.at(-1);
-      return { people, next: people.length === SUGGESTIONS_PAGE ? { created_at: last.created_at, id: last.id } : null };
+      return { people, next: people.length === SUGGESTIONS_PAGE ? { created_at: last.created_at, id: last.id } : null, kinds: suggestionKinds };
     },
     /** run: follow أو unfollow أو request أو accept أو end. يعيد الحالة كما صارت على الخادم. */
     async relate(key, run) {

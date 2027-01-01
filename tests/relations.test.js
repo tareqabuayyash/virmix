@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProfileApi, SUGGESTIONS_PAGE } from "../src/lib/publicProfiles.js";
 import { relationKind, suggestionButtons } from "../src/lib/relations.js";
 
@@ -32,15 +32,20 @@ const fake = (replies) => {
   return { api: createProfileApi({ rpc }), calls };
 };
 
-it("القائمة بطلب واحد، والمؤشر من آخر صف في صفحة مكتملة", async () => {
+it("القائمة بطلب واحد، والمؤشر من آخر صف في صفحة مكتملة، وقبل 20270126 القائمة كلها", async () => {
   const people = Array.from({ length: SUGGESTIONS_PAGE }, (_, i) => ({ id: `k${i}`, created_at: `t${i}` }));
   const { api, calls } = fake({ get_community_suggestions: { data: people } });
-  const { next } = await api.suggestions();
-  expect(next).toEqual({ created_at: "t19", id: "k19" });
-  await api.suggestions(next);
-  expect(calls).toEqual([["get_community_suggestions", { p_limit: 20, p_cursor: null, p_cursor_id: null }], ["get_community_suggestions", { p_limit: 20, p_cursor: "t19", p_cursor_id: "k19" }]]);
+  const { next, kinds } = await api.suggestions();
+  expect([next, kinds]).toEqual([{ created_at: "t19", id: "k19" }, true]);
+  await api.suggestions({ kind: "follow", after: next });
+  expect(calls.map(([, params]) => params)).toEqual([{ p_limit: 20, p_cursor: null, p_cursor_id: null, p_kind: "all" }, { p_limit: 20, p_cursor: "t19", p_cursor_id: "k19", p_kind: "follow" }]);
   expect((await fake({ get_community_suggestions: { data: people.slice(1) } }).api.suggestions()).next).toBeNull();
+  // لا دالة أصلاً
   await expect(fake({ get_community_suggestions: { error: { code: "PGRST202" } } }).api.suggestions()).rejects.toMatchObject({ code: "unavailable" });
+  // الدالة السابقة: لا تعرف p_kind، ويُسأل مرة واحدة
+  const old = [];
+  const before = createProfileApi({ rpc: (_name, params) => ({ abortSignal: async () => { old.push("p_kind" in params); return "p_kind" in params ? { error: { code: "PGRST202" } } : { data: people }; } }) });
+  expect([(await before.suggestions({ kind: "all" })).kinds, (await before.suggestions()).kinds, old]).toEqual([false, false, [true, false, false]]);
 });
 
 it("الحالة بعد الفعل من رد الخادم لا من التوقع", async () => {
@@ -48,45 +53,96 @@ it("الحالة بعد الفعل من رد الخادم لا من التوقع
   expect([await api.relate("k", "follow"), await api.relate("k", "request")]).toEqual([{ relation: "following", followers_count: 8 }, { relation: "pending_received" }]);
 });
 
-it("القسم: تحديث فوري، وتراجع عند الفشل، وضغطة ثانية أثناء الطلب لا أثر لها", async () => {
+describe("قسم المقترحات", () => {
   // عنصر بديل: ما يلزم createSuggestions وحده
-  const listeners = {};
-  const root = { hidden: true, innerHTML: "", contains: () => false, addEventListener: (name, fn) => { listeners[name] = fn; }, querySelector: () => ({ scrollLeft: 0 }) };
-  vi.stubGlobal("document", { activeElement: null });
-  vi.stubGlobal("CSS", { escape: String });
-  const { createSuggestions } = await import("../src/suggestions.js");
-  const toast = vi.fn();
-  let finish;
-  const api = {
-    suggestions: vi.fn(async () => ({ people: [{ id: "k", display_name: "<b>", account_type: "brand", followers_count: 4, relation: "none", avatar_url: null }], next: null })),
-    relate: vi.fn(() => new Promise((resolve, reject) => { finish = { resolve, reject }; }))
+  const setup = async (suggestions) => {
+    const listeners = {};
+    const root = { hidden: true, innerHTML: "", contains: () => false, addEventListener: (name, fn) => { listeners[name] = fn; }, querySelector: () => ({ scrollLeft: 0 }) };
+    vi.stubGlobal("document", { activeElement: null });
+    vi.stubGlobal("CSS", { escape: String });
+    const { createSuggestions, FRESH_MS } = await import("../src/suggestions.js");
+    const clock = { at: 1000 };
+    const toast = vi.fn();
+    const api = { suggestions: vi.fn(suggestions), relate: vi.fn(() => new Promise((resolve, reject) => { api.finish = { resolve, reject }; })) };
+    const section = createSuggestions({ root, toast, paintAvatar: vi.fn(), now: () => clock.at });
+    const press = (dataset, id = "k") => listeners.click({ target: { closest: () => ({ dataset, closest: () => ({ dataset: { suggestion: id } }) }) } });
+    return { root, toast, api, section, press, clock, FRESH_MS, settle: () => new Promise(resolve => setTimeout(resolve)) };
   };
-  const section = createSuggestions({ root, toast, paintAvatar: vi.fn() });
-  const settle = () => new Promise(resolve => setTimeout(resolve));
-  const press = (run) => listeners.click({ target: { closest: () => ({ dataset: { relate: run }, closest: () => ({ dataset: { suggestion: "k" } }) }) } });
-  section.setApi(api);
-  expect(api.suggestions).not.toHaveBeenCalled();
-  section.show(true);
-  await settle();
-  expect(root.hidden).toBe(false);
-  expect(root.innerHTML).toContain("&lt;b&gt;");
-  press("follow");
-  press("follow");
-  press("unfollow");
-  expect(api.relate).toHaveBeenCalledOnce();
-  expect(root.innerHTML).toMatch(/aria-disabled="true"[^>]*>متابَع/);
-  finish.reject(Object.assign(new Error(), { code: "failed" }));
-  await settle();
-  expect(root.innerHTML).toMatch(/>متابعة</);
-  expect(toast).toHaveBeenCalledWith("تعذّر الاتصال، ولم يتغير شيء");
-  press("follow");
-  finish.resolve({ relation: "following", followers_count: 5 });
-  await settle();
-  expect(root.innerHTML).toMatch(/>متابَع</);
-  section.show(false);
-  section.show(true);
-  await settle();
-  // العودة إلى الصفحة لا تعيد الطلب
-  expect(api.suggestions).toHaveBeenCalledOnce();
-  vi.unstubAllGlobals();
+  const person = (over) => ({ id: "k", display_name: "<b>", account_type: "brand", followers_count: 4, relation: "none", avatar_url: null, ...over });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("تحديث فوري، وتراجع عند الفشل، وضغطة ثانية أثناء الطلب لا أثر لها", async () => {
+    const { root, toast, api, section, press, settle } = await setup(async () => ({ people: [person()], next: null, kinds: true }));
+    section.setApi(api);
+    expect(api.suggestions).not.toHaveBeenCalled();
+    section.show(true);
+    // يظهر فوراً، قبل وصول الرد
+    expect(root.hidden).toBe(false);
+    expect(root.innerHTML).toContain("suggestion-skeleton");
+    await settle();
+    expect(root.innerHTML).toContain("&lt;b&gt;");
+    for (const relate of ["follow", "follow", "unfollow"]) press({ relate });
+    expect(api.relate).toHaveBeenCalledOnce();
+    expect(root.innerHTML).toMatch(/aria-disabled="true"[^>]*>متابَع/);
+    api.finish.reject(Object.assign(new Error(), { code: "failed" }));
+    await settle();
+    expect(root.innerHTML).toMatch(/>متابعة</);
+    expect(root.innerHTML).toContain("المتابعون: 4");
+    expect(toast).toHaveBeenCalledWith("تعذّر الاتصال، ولم يتغير شيء");
+    press({ relate: "follow" });
+    api.finish.resolve({ relation: "following", followers_count: 5 });
+    await settle();
+    expect(root.innerHTML).toMatch(/>متابَع</);
+  });
+
+  it("الأقسام: طلب واحد لكل قسم خلال المدة، والحالة نفسها فيها كلها، ثم تحديث", async () => {
+    const { root, api, section, press, settle, clock, FRESH_MS } = await setup(async () => ({ people: [person()], next: null, kinds: true }));
+    section.setApi(api);
+    section.show(true);
+    await settle();
+    press({ relate: "follow" });
+    api.finish.resolve({ relation: "following", followers_count: 5 });
+    await settle();
+    api.suggestions.mockImplementation(async () => ({ people: [person({ relation: "following", followers_count: 5 })], next: null, kinds: true }));
+    press({ suggestionKind: "follow" });
+    await settle();
+    expect(root.innerHTML).toMatch(/>متابَع</);
+    press({ suggestionKind: "all" });
+    section.show(false);
+    section.show(true);
+    press({ suggestionKind: "follow" });
+    await settle();
+    expect(api.suggestions.mock.calls).toEqual([[{ kind: "all", after: null }], [{ kind: "follow", after: null }]]);
+    clock.at += FRESH_MS;
+    section.show(false);
+    section.show(true);
+    await settle();
+    expect(api.suggestions).toHaveBeenCalledTimes(3);
+  });
+
+  it("تحميل المزيد بالمؤشر دون تكرار، والفشل يبقي الظاهر، وقبل الترحيلات لا أقسام أو لا قسم", async () => {
+    const replies = [{ people: [person({ id: "a" })], next: { id: "a" }, kinds: true }, null, { people: [person({ id: "a" }), person({ id: "b" })], next: null, kinds: true }];
+    const { root, toast, api, section, press, settle } = await setup(async () => replies.shift() ?? Promise.reject(Object.assign(new Error(), { code: "failed" })));
+    section.setApi(api);
+    section.show(true);
+    await settle();
+    press({ suggestionsMore: "" });
+    await settle();
+    expect(toast).toHaveBeenCalledOnce();
+    expect(root.innerHTML).toContain("تحميل المزيد");
+    press({ suggestionsMore: "" });
+    press({ suggestionsMore: "" });
+    await settle();
+    expect(api.suggestions).toHaveBeenCalledTimes(3);
+    expect(api.suggestions).toHaveBeenLastCalledWith({ kind: "all", after: { id: "a" } });
+    expect(root.innerHTML.match(/<li data-suggestion/g)).toHaveLength(2);
+    section.setApi({ ...api, suggestions: async () => ({ people: [person()], next: null, kinds: false }) });
+    await settle();
+    expect(root.innerHTML).not.toContain("data-suggestion-kind");
+    section.setApi({ ...api, suggestions: async () => { throw Object.assign(new Error(), { code: "unavailable" }); } });
+    await settle();
+    expect(root.hidden).toBe(true);
+    section.setApi(null);
+    expect(root.hidden).toBe(true);
+  });
 });

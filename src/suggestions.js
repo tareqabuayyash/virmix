@@ -1,8 +1,12 @@
-// "أشخاص مقترحون" أعلى صفحة المجتمع. طلب واحد للقائمة بحالاتها، مرة في الجلسة. الشكل في profileCard.css.
+// "أشخاص مقترحون" أعلى صفحة المجتمع بثلاثة أقسام. صفحة واحدة لكل قسم بطلب واحد، وتبقى في الذاكرة دقيقتين. الشكل في profileCard.css.
 import { suggestionButtons } from "./lib/relations.js";
 import { esc } from "./lib/text.js";
 
 const NO_NAME = "مستخدم";
+/** تنقّل سريع بين الصفحات أو الأقسام لا يعيد الطلب. بعدها تُحدَّث القائمة، والسابقة ظاهرة حتى يصل الرد. */
+export const FRESH_MS = 120000;
+export const KINDS = { all: "الكل", friends: "أصدقاء مقترحون", follow: "حسابات للمتابعة" };
+const EMPTY = { all: "لا مقترحات جديدة الآن.", friends: "لا أصدقاء مقترحين الآن.", follow: "لا حسابات جديدة للمتابعة الآن." };
 const ERRORS = {
   rate_limited: "وصلت إلى الحد اليومي. حاول لاحقاً",
   not_allowed: "لا يمكن تنفيذ هذا مع هذا الحساب",
@@ -25,57 +29,105 @@ const personHtml = (person, busy) => {
         : `<span class="suggestion-friend">${label}</span>`).join("")}</div>
     </li>`;
 };
+const SKELETON = `<ul class="suggestion-skeleton" aria-hidden="true">${"<li></li>".repeat(4)}</ul><p class="sr-only" role="status">جارٍ تحميل المقترحات…</p>`;
 
 /** root: قسم مخفي في index.html. paintAvatar(element, url, letter). */
-export function createSuggestions({ root, toast, paintAvatar }) {
+export function createSuggestions({ root, toast, paintAvatar, now = Date.now }) {
   /** createProfileApi للمسجّل، أو null. */
   let api = null;
-  let people = [];
-  let next = null;
-  let status = "idle";
   let visible = false;
+  let kind = "all";
+  /** false: خادم قبل 20270126، فقسم واحد. */
+  let kinds = true;
+  /** قبل 20270124: لا قسم. */
+  let missing = false;
+  /** شخص واحد في أكثر من قسم: الحالة نفسها فيها كلها. */
+  const people = new Map();
+  /** القسم ← { ids, next, at, loading, failed }. at = null: لم يُحمَّل. */
+  const pages = new Map();
   const busy = new Set();
 
-  function paint() {
-    root.hidden = !visible || !people.length;
-    if (root.hidden) return;
-    const list = root.querySelector("ul");
-    const scroll = list?.scrollLeft ?? 0;
-    const active = root.contains(document.activeElement) ? document.activeElement : null;
-    const focused = active?.closest("[data-suggestion]")?.dataset.suggestion;
-    root.innerHTML = `<h2 id="suggestionsTitle">أشخاص مقترحون</h2><ul>${people.map(person => personHtml(person, busy.has(person.id))).join("")}${
-      next ? `<li class="suggestion-more"><button class="btn sm ghost" data-suggestions-more type="button"${status === "loading" ? ' aria-busy="true"' : ""}>عرض المزيد</button></li>` : ""}</ul>`;
-    for (const person of people) {
-      if (person.avatar_url) paintAvatar(rowOf(person.id).querySelector(".mini-ava"), person.avatar_url, [...nameOf(person)][0].toUpperCase());
-    }
-    root.querySelector("ul").scrollLeft = scroll;
-    if (focused && active.dataset.relate) (rowOf(focused)?.querySelector("button") ?? rowOf(focused)?.querySelector("a"))?.focus({ preventScroll: true });
-  }
+  const pageOf = (name) => {
+    if (!pages.has(name)) pages.set(name, { ids: [], next: null, at: null, loading: false, failed: false });
+    return pages.get(name);
+  };
   const rowOf = (id) => root.querySelector(`[data-suggestion="${CSS.escape(id)}"]`);
 
-  async function load() {
-    if (!api || status === "loading") return;
+  function bodyHtml(page) {
+    if (page.ids.length) {
+      return `<ul>${page.ids.map(id => personHtml(people.get(id), busy.has(id))).join("")}${
+        page.next ? `<li class="suggestion-more"><button class="btn sm ghost" data-suggestions-more type="button"${page.loading ? ' aria-disabled="true" aria-busy="true"' : ""}>${page.loading ? "جارٍ التحميل…" : "تحميل المزيد"}</button></li>` : ""}</ul>`;
+    }
+    if (page.failed) return '<p class="muted" role="status">تعذّر تحميل المقترحات. تحقق من الاتصال.</p><button class="btn sm ghost" data-suggestions-retry type="button">إعادة المحاولة</button>';
+    return page.at === null ? SKELETON : `<p class="muted" role="status">${EMPTY[kind]}</p>`;
+  }
+
+  function paint({ top = false } = {}) {
+    root.hidden = !visible || !api || missing;
+    if (root.hidden) return;
+    const page = pageOf(kind);
+    const scroll = top ? 0 : root.querySelector("ul")?.scrollLeft ?? 0;
+    const active = root.contains(document.activeElement) ? document.activeElement : null;
+    const { relate, suggestionKind } = active?.dataset ?? {};
+    const more = active && "suggestionsMore" in active.dataset;
+    const focused = active?.closest("[data-suggestion]")?.dataset.suggestion;
+    root.innerHTML = `<h2 id="suggestionsTitle">أشخاص مقترحون</h2>${kinds ? `<div class="suggestion-kinds" role="group" aria-label="أقسام المقترحات">${Object.entries(KINDS).map(([name, label]) =>
+      `<button data-suggestion-kind="${name}" type="button" aria-pressed="${name === kind}">${label}</button>`).join("")}</div>` : ""}${bodyHtml(page)}`;
+    for (const id of page.ids) {
+      const person = people.get(id);
+      if (person.avatar_url) paintAvatar(rowOf(id).querySelector(".mini-ava"), person.avatar_url, [...nameOf(person)][0].toUpperCase());
+    }
+    const list = root.querySelector("ul");
+    if (list) list.scrollLeft = scroll;
+    const again = suggestionKind ? root.querySelector(`[data-suggestion-kind="${suggestionKind}"]`)
+      : focused ? rowOf(focused)?.querySelector(relate ? "button" : "a") ?? rowOf(focused)?.querySelector("a")
+        : more ? root.querySelector("[data-suggestions-more]") : null;
+    again?.focus({ preventScroll: true });
+  }
+
+  /** more: الصفحة التالية. دونها: أول صفحة من جديد، والظاهر يبقى حتى يصل الرد. */
+  async function load({ more = false } = {}) {
+    const name = kind;
+    const page = pageOf(name);
+    if (!api || missing || page.loading) return;
     const current = api;
-    status = "loading";
+    page.loading = true;
+    page.failed = false;
+    if (more || !page.ids.length) paint();
+    const before = page.ids.length;
     try {
-      const page = await current.suggestions(next);
+      const reply = await current.suggestions({ kind: name, after: more ? page.next : null });
       if (api !== current) return;
-      const known = new Set(people.map(({ id }) => id));
-      people = [...people, ...page.people.filter(({ id }) => !known.has(id))];
-      next = page.next;
-      status = "ready";
+      kinds = reply.kinds;
+      for (const person of reply.people) {
+        // طلب جارٍ على هذا الشخص: حالته عندنا أحدث من الرد
+        if (!busy.has(person.id)) people.set(person.id, { ...people.get(person.id), ...person });
+      }
+      const ids = reply.people.map(({ id }) => id);
+      page.ids = more ? [...new Set([...page.ids, ...ids])] : ids;
+      page.next = reply.next;
+      page.at = now();
     } catch (error) {
       if (api !== current) return;
-      // قبل 20270124 لا قسم. انقطاع الاتصال: يُعاد عند فتح الصفحة من جديد أو من الزر
-      status = error.code === "unavailable" ? "ready" : "idle";
-      if (people.length) toast("تعذّر تحميل المزيد. تحقق من الاتصال");
-    }
+      missing = error.code === "unavailable";
+      page.failed = true;
+      if (more) toast("تعذّر تحميل المزيد. تحقق من الاتصال");
+    } finally { page.loading = false; }
+    if (name !== kind) return;
     paint();
+    // آخر صفحة: الزر اختفى، فينتقل التركيز إلى أول من أُضيف
+    if (more && !page.next && page.ids.length > before && document.activeElement === document.body) rowOf(page.ids[before])?.querySelector("a")?.focus({ preventScroll: true });
+  }
+
+  /** القسم الظاهر إن لم يُحمَّل أو قَدُم. */
+  function freshen() {
+    const { at } = pageOf(kind);
+    if (visible && (at === null || now() - at >= FRESH_MS) && !busy.size) void load();
   }
 
   /** تظهر النتيجة فوراً، وتعود الحالة السابقة إن فشل الطلب. ضغطة ثانية أثناء الطلب لا أثر لها. */
   async function relate(id, run) {
-    const person = people.find(each => each.id === id);
+    const person = people.get(id);
     const action = person && suggestionButtons(person).find(each => each.run === run);
     if (!action || busy.has(id)) return;
     const current = api;
@@ -92,7 +144,7 @@ export function createSuggestions({ root, toast, paintAvatar }) {
       Object.assign(person, before);
       if (api === current) {
         toast(ERRORS[error.code] ?? "تعذّر الاتصال، ولم يتغير شيء");
-        if (error.code === "profile_not_found") people = people.filter(each => each !== person);
+        if (error.code === "profile_not_found") for (const page of pages.values()) page.ids = page.ids.filter(each => each !== id);
       }
     }
     if (api !== current) return;
@@ -103,19 +155,28 @@ export function createSuggestions({ root, toast, paintAvatar }) {
   root.addEventListener("click", ({ target }) => {
     const button = target.closest("button");
     if (!button) return;
-    if (button.dataset.relate) void relate(button.closest("[data-suggestion]").dataset.suggestion, button.dataset.relate);
-    else if ("suggestionsMore" in button.dataset) void load();
+    const { relate: run, suggestionKind } = button.dataset;
+    if (run) void relate(button.closest("[data-suggestion]").dataset.suggestion, run);
+    else if (suggestionKind) {
+      if (suggestionKind === kind) return;
+      kind = suggestionKind;
+      paint({ top: true });
+      freshen();
+    } else if ("suggestionsMore" in button.dataset) void load({ more: true });
+    else if ("suggestionsRetry" in button.dataset) void load();
   });
 
   function reset(nextApi) {
     // نسخة جديدة حتى للحساب نفسه: رد طلب سابق لا يُكتب فوقها
     api = nextApi && { ...nextApi };
-    people = [];
-    next = null;
-    status = "idle";
+    kind = "all";
+    kinds = true;
+    missing = false;
+    people.clear();
+    pages.clear();
     busy.clear();
     paint();
-    if (visible) void load();
+    freshen();
   }
 
   return {
@@ -126,7 +187,7 @@ export function createSuggestions({ root, toast, paintAvatar }) {
       if (on === visible) return;
       visible = on;
       paint();
-      if (on && status === "idle" && !people.length) void load();
+      freshen();
     }
   };
 }
