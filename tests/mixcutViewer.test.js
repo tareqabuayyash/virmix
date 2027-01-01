@@ -24,7 +24,7 @@ it("الشريط العلوي: رجوع واسم MixCut وصوت ونشر، وك
   expect(css).toMatch(/\.mixcut-bar\{[^}]*safe-area-inset-top[^}]*linear-gradient/);
 });
 
-it("الفيديو في صف وحده بين الشريط العلوي والوصف، والأزرار 44 بكسل على الأقل داخل المناطق الآمنة", () => {
+it("الكمبيوتر: الفيديو في صف وحده بين الشريط العلوي والوصف، والأزرار 44 بكسل على الأقل داخل المناطق الآمنة", () => {
   expect(css).toMatch(/\.mixcut-frame video\{[^}]*object-fit:cover/);
   expect(css).toMatch(/\.mixcut-frame video\{[^}]*aspect-ratio:9\/16/);
   for (const [part, row] of [["frame", 2], ["tap", 2], ["info", 3]]) expect(css).toMatch(new RegExp(`\\.mixcut-${part}\\{grid-area:${row}/1`));
@@ -34,6 +34,19 @@ it("الفيديو في صف وحده بين الشريط العلوي والو�
   for (const part of ["info", "actions"]) expect(css).toMatch(new RegExp(`\\.mixcut-${part}\\{[^}]*var\\(--mc-bottom\\)`));
   for (const [, height] of css.matchAll(/grid-auto-rows:(\d+)px/g)) expect(Number(height)).toBeGreaterThanOrEqual(44);
   expect(css).not.toMatch(/#f472b6|#be185d/);
+});
+
+it("الهاتف العمودي: الفيديو يملأ الشاشة، والطبقات فوقه بتعتيم، ولا أثر على صفحة النشر", () => {
+  const start = css.indexOf("@media(max-width:600px) and (orientation:portrait){");
+  const phone = css.slice(start, css.indexOf("\n}", start));
+  expect(phone).toContain(".mixcut-card{max-width:none}");
+  expect(phone).toContain(".mixcut-frame,.mixcut-tap,.mixcut-error{grid-row:1/-1}");
+  expect(phone).toMatch(/\.mixcut-frame video\{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0\}/);
+  for (const part of ["mixcut-info", "mixcut:not\\(.publishing\\) \\.mixcut-bar"]) expect(phone).toMatch(new RegExp(`\\.${part}\\{[^}]*linear-gradient`));
+  // المناطق الآمنة من القواعد الأساسية: لا تُلغى هنا
+  expect(phone).not.toMatch(/padding:|safe-area|--mc-(start|end|bottom)/);
+  expect(html).toContain("viewport-fit=cover");
+  expect(css).toContain("position:relative;height:100dvh");
 });
 
 it("الكلمات المفتاحية تُميَّز، والنص كله يبقى كما كتبه صاحبه", () => {
