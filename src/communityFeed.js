@@ -62,13 +62,16 @@ export function extrasHtml({ link, hasImage, clip, sharesPost }, { imageState = 
   return `<div class="community-extras">${parts}</div>`;
 }
 
-/** onChange: تغيّرت القائمة أو الحالة. */
-export function createCommunityFeed({ onChange }) {
+/** onChange: تغيّرت القائمة أو الحالة. saves: createSavedClips لمعرّفات المنشورات المحفوظة على هذا الجهاز. */
+export function createCommunityFeed({ onChange, saves = null }) {
   /** createPublicPosts للمسجّل، أو null. */
   let source = null;
   let posts = [];
   /** نتائج البحث: لها أزرار منشورات المجتمع نفسها. */
   let found = [];
+  /** منشورات محفوظة وصلت من الخادم. keptAsked: طُلبت في هذه الجلسة. */
+  let kept = [];
+  let keptAsked = false;
   let next = null;
   let status = "signedOut";
   // رد سبق تبديل الحساب أو طلباً أحدث يُهمل
@@ -79,7 +82,7 @@ export function createCommunityFeed({ onChange }) {
   /** منشور فُتح من رابطه: { id, status, post }، وstatus: loading أو ready أو gone أو error. null: لا رابط. */
   let linked = null;
 
-  const find = (id) => [...(linked?.post ? [linked.post] : []), ...posts, ...found].find(post => post.id === id);
+  const find = (id) => [...(linked?.post ? [linked.post] : []), ...posts, ...found, ...kept].find(post => post.id === id);
 
   function conceal(id) {
     const { url } = revealed.get(id) ?? {};
@@ -109,6 +112,19 @@ export function createCommunityFeed({ onChange }) {
     // انقطاع أثناء التحديث يُبقي ما ظهر
     if (post === undefined) mine.status = mine.post ? "ready" : "error";
     else Object.assign(mine, { post, status: post ? "ready" : "gone" });
+    onChange();
+  }
+
+  async function loadKept() {
+    const from = source;
+    const ids = saves?.ids() ?? [];
+    if (!from || !ids.length) return;
+    keptAsked = true;
+    const list = await from.many(ids).catch(() => null);
+    if (source !== from) return;
+    // انقطاع: يُعاد مع أول رسم لاحق بعد التحديث
+    if (!list) return void (keptAsked = false);
+    kept = list;
     onChange();
   }
 
@@ -148,6 +164,18 @@ export function createCommunityFeed({ onChange }) {
     },
     find,
     setFound(list) { found = list; },
+    /** المحفوظ بترتيب الحفظ. أول نداء يطلبه من الخادم. */
+    saved() {
+      if (!keptAsked) loadKept();
+      return (saves?.ids() ?? []).map(id => kept.find(({ server }) => server.id === id)).filter(Boolean);
+    },
+    isSaved: (post) => Boolean(saves?.has(serverRef(post)?.id)),
+    /** يعيد الحالة الجديدة. يرمي إن امتلأت مساحة المتصفح. */
+    toggleSaved(post) {
+      const on = saves.toggle(serverRef(post).id);
+      if (on && !kept.some(({ id }) => id === post.id)) kept = [...kept, post];
+      return on;
+    },
     /** next = null: زائر. waiting: جلسة محفوظة لم يكتمل تحميلها. */
     setSource(value, { waiting = false } = {}) {
       [...revealed.keys()].forEach(conceal);
@@ -155,6 +183,8 @@ export function createCommunityFeed({ onChange }) {
       source = value;
       if (linked) linked = { id: linked.id, status: "loading", post: null };
       found = [];
+      kept = [];
+      keptAsked = false;
       posts = [];
       next = null;
       status = value || waiting ? "loading" : "signedOut";
@@ -186,6 +216,7 @@ export function createCommunityFeed({ onChange }) {
     drop(matches) {
       posts = posts.filter(post => !matches(serverRef(post)));
       found = found.filter(post => !matches(serverRef(post)));
+      kept = kept.filter(post => !matches(serverRef(post)));
       if (linked?.post && matches(serverRef(linked.post))) linked = null;
       for (const id of [...revealed.keys()]) if (!find(id)) conceal(id);
     }

@@ -1,6 +1,9 @@
 // قائمة إجراءات المنشور (⋯). قائمة واحدة في الصفحة تُملأ عند الفتح، والتنفيذ كله في app.js.
 import { esc } from "./lib/text.js";
 
+/** زر ⋯ نفسه في كل بطاقة: منشور نص أو صورة أو فيديو، ومقطع MixCut. */
+export const MENU_BUTTON = `<button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`;
+
 const GAP = 8;
 const SUBMENU_WIDTH = 190;
 /** تمرير أقصر من هذا لا يغلق القائمة: قد يكون بقية حركة سبقت الضغط. */
@@ -15,6 +18,35 @@ const ICONS = {
   del: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"
 };
 const icon = (name) => `<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+
+function muteHint(until) {
+  if (!until) return "";
+  if (until === "always") return "مكتوم دائماً";
+  return `مكتوم حتى ${new Date(until).toLocaleString("ar", { weekday: "long", hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** الخيارات نفسها لكل أنواع البطاقات. ما لا يصح لصاحب البطاقة أو لمصدرها يُحذف بالعلامات، لا بقائمة أخرى. */
+export function postGroups({ saved, mutedUntil, muteNote, canReport, canBlock, canDelete }) {
+  const mute = (option, label) => ({ act: "mute", option, label });
+  return [
+    [
+      { act: "save", label: saved ? "إزالة من المحفوظات" : "حفظ المنشور" },
+      {
+        act: "mute", label: "كتم الإشعارات", hint: muteHint(mutedUntil),
+        submenu: {
+          items: [mute("hour", "ساعة واحدة"), mute("day", "يوم واحد"), mute("always", "دائماً"), ...(mutedUntil ? [mute("off", "إلغاء الكتم")] : [])],
+          note: muteNote
+        }
+      },
+      { act: "hide", label: "إخفاء المنشور" }
+    ],
+    [
+      ...(canReport ? [{ act: "report", label: "إبلاغ عن المنشور", danger: true }] : []),
+      ...(canBlock ? [{ act: "block", label: "حظر صاحب المنشور" }] : []),
+      ...(canDelete ? [{ act: "del", label: "حذف المنشور" }] : [])
+    ]
+  ];
+}
 
 /** تصطف مع حافة الزر اليسرى، وتبقى داخل الشاشة. تفتح إلى أعلى إن لم تتسع أسفل الزر. */
 export function placeMenu(trigger, menu, view) {
@@ -100,12 +132,16 @@ export function createPostMenu({ getGroups, onSelect }) {
     if (show && sub.dataset.side !== "inline" && extra > 0) sub.style.marginTop = `${-extra}px`;
   }
 
+  /** الخلاصة يُعاد رسمها أثناء الفتح أو بعد الاختيار، فيُبحث عن الزر من جديد. */
+  function focusTrigger() {
+    [...document.querySelectorAll(`.post[data-id="${CSS.escape(postId)}"] [data-act="menu"]`)].find(button => button.offsetParent)?.focus({ preventScroll: true });
+  }
+
   function close({ focus = false } = {}) {
     if (menu.hidden) return;
     menu.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
-    // الخلاصة قد يُعاد رسمها أثناء الفتح، فيُبحث عن الزر من جديد
-    if (focus) document.querySelector(`.post[data-id="${CSS.escape(postId)}"] [data-act="menu"]`)?.focus();
+    if (focus) focusTrigger();
   }
 
   function open(button, id) {
@@ -136,6 +172,7 @@ export function createPostMenu({ getGroups, onSelect }) {
     const chosen = { act: item.dataset.menuAct, option: item.dataset.option, postId };
     close({ focus: true });
     onSelect(chosen);
+    if (document.activeElement === document.body) focusTrigger();
   });
 
   menu.addEventListener("pointerover", (e) => {
