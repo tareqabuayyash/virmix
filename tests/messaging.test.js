@@ -77,7 +77,7 @@ it("القائمة: الجديد يُعرف على هذا الجهاز وحده�
   const query = { select: () => query, order: () => query, limit: () => query, abortSignal: async () => ({ data, error: null }) };
   const inbox = createRemoteInbox({ client: { from: () => query, rpc: () => reply([]) }, userId: ME, storage: memory() });
   const chats = await inbox.conversations();
-  expect(chats.map(({ id, unread }) => [id, unread])).toEqual([["new", true], ["mine", false], ["opened-by-me", false]]);
+  expect(chats.map(({ id, unread }) => [id, unread])).toEqual([["new", 1], ["mine", 0], ["opened-by-me", 0]]);
   expect(chats[0].name).toBe("مستخدم");
 });
 

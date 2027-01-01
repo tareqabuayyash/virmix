@@ -64,3 +64,40 @@
 @media(max-width:600px){#inboxView{padding:var(--s3)}}
 /* 320: الأيقونة والنص معاً ما دام الصف يتسع */
 @media(max-width:359px){.inbox-tool{padding:0 var(--s2);font-size:13px}}
+
+/* ---------- المجلدان ---------- */
+.inbox-folders{display:flex;gap:var(--s1);margin-bottom:var(--s2);border-bottom:1px solid var(--edge)}
+.inbox-folders[hidden]{display:none}
+.inbox-folders button{position:relative;display:inline-flex;flex:1;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 var(--s1);border:0;background:none;color:var(--mut);font:inherit;font-size:14.5px;font-weight:700;white-space:nowrap;cursor:pointer}
+.inbox-folders button[aria-pressed="true"]{color:var(--brand)}
+.inbox-folders button[aria-pressed="true"]::after{content:"";position:absolute;inset:auto 0 -1px;height:3px;border-radius:3px;background:var(--brand)}
+.inbox-folders button:focus-visible{outline:2px solid var(--brand);outline-offset:-3px;border-radius:10px}
+.inbox-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--brand);color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
+.inbox-count[hidden]{display:none}
+.inbox-new .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#inboxChats>.btn{display:flex;justify-content:center;min-height:44px;margin:var(--s3) auto 0}
+.inbox-request{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:var(--s3);padding:var(--s3);border-radius:12px;background:var(--tint);font-size:13.5px}
+.inbox-request[hidden]{display:none}
+.inbox-request p{flex:1 1 200px;margin:0;line-height:1.7}
+.inbox-request .btn{min-height:44px;background:var(--brand)}
+#inboxThread:has(.inbox-request:not([hidden])) .inbox-log{height:clamp(150px,calc(100dvh - 600px),460px)}
+.inbox-empty{display:none}
+
+/* القائمة بجانب المحادثة. hidden على القائمة يخص الهاتف وحده */
+@media(min-width:921px){
+  #inboxView:not([hidden]){display:grid;grid-template-columns:300px minmax(0,1fr);max-width:none;padding:0;align-items:stretch}
+  #inboxList,#inboxList[hidden]{display:block;max-height:calc(100dvh - 110px);min-height:520px;padding:var(--s4);border-inline-end:1px solid var(--edge);overflow-y:auto}
+  #inboxThread{min-width:0;padding:var(--s4)}
+  #inboxBack{display:none}
+  .inbox-empty:not([hidden]){display:grid;place-items:center;margin:0}
+  /* زائر: لا محادثة بجانبها */
+  #inboxView:has(#inboxThread[hidden]):has(#inboxEmpty[hidden]) #inboxList{grid-column:1/-1;min-height:0;border:0}
+  .inbox-chat[aria-current]{border-color:var(--brand);background:var(--tint)}
+  #inboxView .inbox-log{height:clamp(200px,calc(100dvh - 440px),620px)}
+  #inboxThread:has(.inbox-request:not([hidden])) .inbox-log{height:clamp(150px,calc(100dvh - 530px),530px)}
+}
+#inboxOlder{min-height:44px}
+.inbox-msg .link-btn{min-width:44px}
+/* العدد تحت الوقت لا بجانبه: مساحة أوسع للمعاينة */
+.inbox-chat{position:relative}
+.inbox-chat .inbox-new{position:absolute;bottom:10px;left:12px}

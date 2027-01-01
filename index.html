@@ -241,12 +241,17 @@
           <button class="btn" data-auth-open="signIn" type="button">تسجيل الدخول</button>
           <button class="btn ghost" data-auth-open="signUp" type="button">إنشاء حساب</button>
         </div>
+        <div class="inbox-folders" id="inboxFolders" role="group" aria-label="مجلدات الرسائل" hidden>
+          <button data-folder="inbox" type="button" aria-pressed="true">الوارد<span class="inbox-count" data-unread="inbox" hidden></span></button>
+          <button data-folder="requests" type="button" aria-pressed="false">طلبات الرسائل<span class="inbox-count" data-unread="requests" hidden></span></button>
+        </div>
         <div id="inboxChats"></div>
         <details class="blocked-peers" id="inboxBlocked" hidden>
           <summary>الحسابات المحظورة (<span id="inboxBlockedCount">0</span>)</summary>
           <ul id="inboxBlockedList"></ul>
         </details>
       </div>
+      <p class="inbox-empty muted" id="inboxEmpty">اختر محادثة لعرض رسائلها.</p>
       <div id="inboxThread" hidden>
         <div class="inbox-head">
           <button class="inbox-tool" id="inboxBack" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>رجوع</span></button>
@@ -257,8 +262,12 @@
           <button class="inbox-tool" id="inboxReportChat" type="button" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg><span>إبلاغ</span></button>
           <button class="inbox-tool danger" id="inboxBlock" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M6.4 6.4l11.2 11.2"/></svg><span>حظر</span></button>
         </div>
+        <div class="inbox-request" id="inboxRequest" hidden>
+          <p>هذا طلب رسالة من شخص ليس صديقك. ردّك عليه قبول أيضاً.</p>
+          <button class="btn sm" id="inboxAccept" type="button">قبول الطلب</button>
+        </div>
         <div class="inbox-log" id="inboxLog" role="log" aria-label="رسائل المحادثة" tabindex="0">
-          <button class="btn sm ghost" id="inboxOlder" type="button" hidden>رسائل أقدم</button>
+          <button class="btn sm ghost" id="inboxOlder" type="button" hidden>تحميل أقدم</button>
           <div class="inbox-messages" id="inboxMessages"></div>
         </div>
         <form class="inbox-form" id="inboxForm">

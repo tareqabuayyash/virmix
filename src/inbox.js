@@ -48,11 +48,15 @@ const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "sho
 
 const NOTES = {
   local: "رسائل نصية تجريبية، محفوظة على هذا الجهاز فقط ولا تصل إلى أحد.",
-  remote: "نصوص وصور خاصة بينك وبين الطرف الآخر. اضغط تحديث لرؤية الجديد.",
+  remote: "رسائل نصية خاصة بينك وبين الطرف الآخر.",
   signedOut: "سجّل الدخول أو أنشئ حساباً لعرض رسائلك."
 };
 
-const STATUS = { pending: " • لم تُرسل بعد", failed: " • لم تُرسل" };
+/** الرسائل نصية فقط. صور أُرسلت من قبل تبقى وتُفتح بضغطة. */
+const TEXT_ONLY = true;
+
+const EMPTY = { inbox: 'لا توجد محادثات بعد. افتح ملف شخص واضغط "رسالة".', requests: "لا طلبات. رسائل من ليسوا أصدقاءك تظهر هنا حتى تقبلها." };
+const STATUS = { sending: " • جارٍ الإرسال", pending: " • لم تُرسل بعد", failed: " • لم تُرسل" };
 /** وقت رسائل اليوم، وتاريخ ما قبله. */
 const shortTime = (iso) => {
   const at = new Date(iso);
@@ -69,6 +73,15 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
   let nextCursor = null;
   /** @type {Map<string, { id: string, name: string, peerId: string | null }>} */
   let chatsById = new Map();
+  let folder = "inbox";
+  /** معرّفات القائمة الظاهرة بترتيبها. chatsById قد تحوي محادثة مفتوحة من خارجها. */
+  let listed = [];
+  let nextThreads = null;
+  /** { inbox, requests }، أو null دون مجلدات: الوضع المحلي وما قبل 20270125. */
+  let unread = null;
+  let blockedKnown = false;
+  // القائمة والمحادثة متجاورتان (inbox.css)
+  const wide = matchMedia("(min-width:921px)");
   // مفتاح المسودة ثابت حتى تُرسل أو يتغير نصها، فالضغط المكرر لا يكرر الرسالة
   let draftKey = null;
 
@@ -84,7 +97,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
   const imageHtml = (m) => (!m.image ? "" : `<div class="inbox-image">${opened.has(m.id)
     ? `<img src="${esc(opened.get(m.id))}" alt="صورة في المحادثة" />`
     : `<button data-open-image="${esc(m.id)}" type="button"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M4 16l5-5 5 5 2-2 4 4"/></svg>عرض الصورة</button>`}</div>`);
-  const unsent = (m) => mode === "remote" && m.mine && m.status !== "sent";
+  const unsent = (m) => mode === "remote" && m.mine && ["pending", "failed"].includes(m.status);
   const messageHtml = (m) => `
     <div class="inbox-msg ${m.mine ? "mine" : ""}${unsent(m) ? " inbox-unsent" : ""}" data-message="${esc(m.id)}">
       ${imageHtml(m)}<div class="inbox-body" dir="auto">${esc(m.body)}</div>
@@ -92,38 +105,90 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
       ${unsent(m) ? `<div><button class="link-btn" data-resend="${esc(m.idempotencyKey)}" type="button">إعادة الإرسال</button> <button class="link-btn" data-discard="${esc(m.idempotencyKey)}" type="button">حذف</button></div>` : ""}
     </div>`;
 
-  async function renderList() {
+  const showUnread = () => {
+    $("inboxFolders").hidden = !unread;
+    for (const button of $("inboxFolders").children) {
+      const count = unread?.[button.dataset.folder] ?? 0;
+      const badge = button.querySelector(".inbox-count");
+      button.setAttribute("aria-pressed", String(button.dataset.folder === folder));
+      badge.hidden = !count;
+      badge.textContent = count > 99 ? "99+" : count;
+      badge.setAttribute("aria-label", `غير مقروءة: ${count}`);
+    }
+  };
+
+  const chatHtml = (c) => `
+      <button class="inbox-chat${c.unread ? " unread" : ""}" data-chat="${esc(c.id)}" type="button"${c.id === openId ? ' aria-current="true"' : ""}>
+        <span class="mini-ava" aria-hidden="true">${esc(letterOf(c.name))}</span>
+        <span class="inbox-chat-text"><strong><bdi>${esc(c.name)}</bdi>${badges.slot(c.peerId)}</strong><span class="muted inbox-last" dir="auto">${c.last?.mine ? "أنت: " : ""}${esc(c.last?.body ?? "لا رسائل بعد")}</span></span>
+        ${c.unread ? `<span class="inbox-new">${unread ? `<span class="sr-only">غير مقروءة: </span>${c.unread > 99 ? "99+" : c.unread}` : "جديد"}</span>` : ""}${c.at ? `<time datetime="${esc(c.at)}">${esc(shortTime(c.at))}</time>` : ""}
+      </button>`;
+
+  /** من الذاكرة، دون طلب. */
+  function paintList() {
+    showUnread();
+    const box = $("inboxChats");
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.chat : null;
+    const chats = listed.map(id => chatsById.get(id));
+    box.innerHTML = chats.length ? chats.map(chatHtml).join("") + (nextThreads ? '<button class="btn sm ghost" data-more-chats type="button">محادثات أقدم</button>' : "")
+      : `<p class="muted">${EMPTY[folder]}</p>`;
+    const rowOf = (id) => box.querySelector(`[data-chat="${CSS.escape(id)}"]`);
+    for (const c of chats) if (c.avatarUrl) paintLoadedAvatar(rowOf(c.id).querySelector(".mini-ava"), c.avatarUrl, letterOf(c.name));
+    if (focused) rowOf(focused)?.focus({ preventScroll: true });
+  }
+
+  /** آخر رسالة في محادثة تغيّرت هنا: تصعد في القائمة دون طلب. */
+  function touchChat(id, last, at) {
+    const chat = chatsById.get(id);
+    if (!chat) return;
+    chatsById.set(id, { ...chat, last, at });
+    if (listed.includes(id)) listed = [id, ...listed.filter(each => each !== id)];
+    paintList();
+  }
+
+  function clearUnread(id) {
+    const chat = chatsById.get(id);
+    if (!chat?.unread) return;
+    chatsById.set(id, { ...chat, unread: 0 });
+    if (unread) unread = { ...unread, [chat.folder]: Math.max(0, unread[chat.folder] - 1) };
+    paintList();
+  }
+
+  let listTurn = 0;
+  /** more: الصفحة التالية تحت الظاهرة. */
+  async function renderList({ more = false } = {}) {
     if (!inbox) return;
     const current = inbox;
-    let chats;
+    const turn = ++listTurn;
+    let page;
     try {
-      chats = await current.conversations();
+      page = current.threads ? await current.threads({ folder, after: more ? nextThreads : null }) : { items: await current.conversations(), next: null, unread: null };
     } catch {
-      if (current === inbox) {
-        $("inboxChats").innerHTML = `<p class="muted">تعذّر تحميل المحادثات.</p>
+      if (current !== inbox || turn !== listTurn) return;
+      if (more) return toast("تعذّر تحميل المزيد. تحقق من الاتصال");
+      $("inboxChats").innerHTML = `<p class="muted">تعذّر تحميل المحادثات.</p>
           <button class="btn sm ghost" data-retry type="button">إعادة المحاولة</button>`;
-      }
       return;
     }
-    if (current !== inbox) return;
-    chatsById = new Map(chats.map(c => [c.id, c]));
-    renderBlocked(current);
-    if (!chats.length) {
-      $("inboxChats").innerHTML = `<p class="muted">لا توجد محادثات بعد. افتح ملف شخص واضغط "رسالة".</p>`;
-      return;
-    }
-    $("inboxChats").innerHTML = chats.map(c => `
-      <button class="inbox-chat${c.unread ? " unread" : ""}" data-chat="${esc(c.id)}" type="button">
-        <span class="mini-ava" aria-hidden="true">${esc(letterOf(c.name))}</span>
-        <span class="inbox-chat-text"><strong><bdi>${esc(c.name)}</bdi>${badges.slot(c.peerId)}</strong><span class="muted inbox-last" dir="auto">${esc(c.last?.body ?? "لا رسائل بعد")}</span></span>
-        ${c.unread ? '<span class="inbox-new">جديد</span>' : ""}${c.at ? `<time datetime="${esc(c.at)}">${esc(shortTime(c.at))}</time>` : ""}
-      </button>`).join("");
-    for (const c of chats) if (c.avatarUrl) paintLoadedAvatar($("inboxChats").querySelector(`[data-chat="${CSS.escape(c.id)}"] .mini-ava`), c.avatarUrl, letterOf(c.name));
+    // مجلد آخر أو تحديث أحدث: الرد قديم
+    if (current !== inbox || turn !== listTurn) return;
+    const open = chatsById.get(openId);
+    chatsById = new Map([...(more ? chatsById : []), ...(open ? [[openId, open]] : []), ...page.items.map(c => [c.id, c])]);
+    listed = [...new Set([...(more ? listed : []), ...page.items.map(({ id }) => id)])];
+    nextThreads = page.next;
+    unread = page.unread;
+    paintList();
+    // الرد سبق تسجيل القراءة، ورسائلها ظاهرة أمام القارئ
+    const shown = chatsById.get(openId);
+    if (shown?.unread && Date.parse(shownMessages[0]?.createdAt) >= Date.parse(shown.at)) clearUnread(openId);
+    if (!blockedKnown) renderBlocked(current);
   }
 
   async function renderBlocked(current) {
-    const list = await current.blocked().catch(() => []);
-    if (current !== inbox) return;
+    const list = await current.blocked().catch(() => null);
+    if (current !== inbox || !list) return;
+    // لا يتغير إلا بحظر أو إلغائه، فلا يُسأل عنه مع كل تحديث للقائمة
+    blockedKnown = true;
     $("inboxBlocked").hidden = !list.length;
     $("inboxBlockedCount").textContent = list.length;
     $("inboxBlockedList").innerHTML = list.map(({ id, name }) =>
@@ -133,6 +198,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
 
   async function block({ name, peerId }) {
     await inbox.block(peerId);
+    blockedKnown = false;
     showThread(null);
     await renderList();
     toast(`حُظر ${name} واختفت المحادثة`);
@@ -152,6 +218,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     if (cursor) $("inboxMessages").insertAdjacentHTML("afterbegin", html);
     else $("inboxMessages").innerHTML = html;
     nextCursor = page.nextCursor;
+    if (!cursor) clearUnread(id);
     $("inboxOlder").hidden = !nextCursor;
     log.scrollTop = cursor ? log.scrollHeight - fromBottom : log.scrollHeight;
     // ارتفاع الصورة يُعرف بعد رسمها، فيُعاد النزول إلى آخر رسالة
@@ -162,7 +229,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     sending = busy;
     $("inboxSend").setAttribute("aria-busy", String(busy));
     $("inboxSend").textContent = busy ? "جارٍ الإرسال…" : "إرسال";
-    $("inboxFile").disabled = $("inboxDetach").disabled = text.readOnly = busy;
+    $("inboxFile").disabled = $("inboxDetach").disabled = busy;
   }
 
   function dropAttachment() {
@@ -194,10 +261,16 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     openId = id;
     $("inboxList").hidden = id !== null;
     $("inboxThread").hidden = id === null;
+    $("inboxEmpty").hidden = id !== null || !["remote", "local"].includes(mode);
+    $("inboxRequest").hidden = chat?.folder !== "requests";
+    for (const row of $("inboxChats").querySelectorAll("[data-chat]")) {
+      if (row.dataset.chat === id) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
+    }
     $("inboxTitle").textContent = chat?.name ?? "";
     badges.mark($("inboxBadge"), chat?.peerId);
     paintLoadedAvatar($("inboxAvatar"), chat?.avatarUrl, letterOf(chat?.name ?? ""));
-    $("inboxAttach").hidden = !inbox?.sendImage;
+    $("inboxAttach").hidden = TEXT_ONLY || !inbox?.sendImage;
     $("inboxReportChat").hidden = true;
     shownMessages = [];
     forgetImages();
@@ -212,16 +285,57 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
 
   $("inboxChats").addEventListener("click", (e) => {
     if (e.target.closest("[data-retry]")) return void guard(renderList);
+    const more = e.target.closest("[data-more-chats]");
+    if (more) {
+      if (more.disabled) return;
+      more.disabled = true;
+      return void guard(() => renderList({ more: true }).finally(() => { more.disabled = false; }));
+    }
     const chat = e.target.closest("[data-chat]");
     if (!chat) return;
     showThread(chat.dataset.chat);
     guard(() => renderPage());
   });
 
-  $("inboxBack").addEventListener("click", () => {
-    showThread(null);
+  $("inboxFolders").addEventListener("click", ({ target }) => {
+    const next = target.closest("[data-folder]")?.dataset.folder;
+    if (!next || next === folder) return;
+    folder = next;
+    listed = [];
+    nextThreads = null;
+    showUnread();
+    $("inboxChats").innerHTML = '<p class="muted" role="status">جارٍ التحميل…</p>';
     guard(renderList);
   });
+
+  $("inboxBack").addEventListener("click", () => {
+    const id = openId;
+    showThread(null);
+    // القائمة محدّثة في الذاكرة، والجديد يصل من السؤال الدوري أو زر التحديث
+    paintList();
+    $("inboxChats").querySelector(`[data-chat="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  });
+
+  /** الطلب صار في الوارد: بالقبول أو بالرد. */
+  function leaveRequests(id) {
+    const chat = chatsById.get(id);
+    if (chat?.folder !== "requests") return;
+    chatsById.set(id, { ...chat, folder: "inbox" });
+    if (folder === "requests") listed = listed.filter(each => each !== id);
+    if (id === openId) $("inboxRequest").hidden = true;
+    paintList();
+  }
+  $("inboxAccept").addEventListener("click", () => guard(async () => {
+    const id = openId;
+    if ($("inboxAccept").disabled || id === null) return;
+    $("inboxAccept").disabled = true;
+    try {
+      await inbox.accept(id);
+      leaveRequests(id);
+      toast("انتقلت المحادثة إلى الوارد");
+      if (id === openId) text.focus({ preventScroll: true });
+    } finally { $("inboxAccept").disabled = false; }
+  }));
 
   // بطاقة الطرف الآخر
   $("inboxPerson").addEventListener("click", () => {
@@ -261,6 +375,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
   });
 
   // حظر من خارج الرسائل: قائمة المحظورين والمحادثات تتحدث دون إعادة فتح الصفحة
+  document.addEventListener("virmix:blocked", () => { blockedKnown = false; });
   document.addEventListener("virmix:blocked", () => renderList());
 
   // زر "رسالة" في الملف العام. app.js ينتقل إلى الصفحة، وهنا تُفتح المحادثة
@@ -269,8 +384,10 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     if (!current?.start) return;
     showThread(null);
     const id = await (detail.start ? detail.start() : current.start(detail.peerId));
-    await renderList();
-    if (current !== inbox || !chatsById.has(id)) return;
+    // قد تكون في المجلد الآخر أو بعد الصفحة الأولى
+    const [chat] = await Promise.all([current.thread(id), renderList()]);
+    if (current !== inbox || !chat) return;
+    chatsById.set(id, chat);
     showThread(id);
     await renderPage();
     text.focus({ preventScroll: true });
@@ -280,14 +397,14 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
   async function refresh(button) {
     if (!inbox || button?.getAttribute("aria-busy") === "true") return;
     button?.setAttribute("aria-busy", "true");
-    try { await (openId === null ? renderList() : renderPage()); } finally { button?.removeAttribute("aria-busy"); }
+    try { await Promise.all([(openId === null || wide.matches) && renderList(), openId !== null && renderPage()]); } finally { button?.removeAttribute("aria-busy"); }
   }
   // وصل جديد والصندوق ظاهر: القائمة تتحدث، والمحادثة المفتوحة إن كان القارئ عند آخرها. لا تُسحب من مكانه وهو يقرأ الأقدم
   document.addEventListener("virmix:activity", ({ detail: { ids } }) => {
     if (!inbox || sending || $("inboxView").hidden) return;
     const log = $("inboxLog");
-    if (openId === null) renderList();
-    else if (ids.includes(openId) && log.scrollHeight - log.scrollTop - log.clientHeight < 80) guard(() => renderPage());
+    if (openId === null || wide.matches) renderList();
+    if (openId !== null && ids.includes(openId) && log.scrollHeight - log.scrollTop - log.clientHeight < 80) guard(() => renderPage());
   });
   for (const id of ["inboxRefresh", "inboxReload"]) $(id).addEventListener("click", () => guard(() => refresh($(id))));
   document.addEventListener("click", ({ target }) => { if (target.closest('[data-tab="رسائل"]')) guard(() => refresh()); });
@@ -323,6 +440,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     const button = e.target.closest("[data-unblock-peer]");
     if (button) guard(async () => {
       await inbox.unblock(button.dataset.unblockPeer);
+      blockedKnown = false;
       await renderList();
     });
   });
@@ -385,9 +503,18 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
 
   $("inboxOlder").addEventListener("click", () => {
     const cursor = nextCursor;
+    const id = openId;
     nextCursor = null;
-    if (cursor) guard(() => renderPage(cursor));
+    if (cursor) guard(() => renderPage(cursor).catch((error) => {
+      if (id === openId) nextCursor = cursor;
+      throw error;
+    }));
   });
+  $("inboxLog").addEventListener("scroll", () => {
+    const log = $("inboxLog");
+    // عند أعلى المحادثة. فشل التحميل يترك الزر
+    if (nextCursor && log.scrollTop < 40 && log.scrollHeight > log.clientHeight) $("inboxOlder").click();
+  }, { passive: true });
 
   text.addEventListener("input", updateDraft);
 
@@ -407,12 +534,24 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
       $("inboxSend").disabled = true;
       let sent = false;
       let refused = false;
+      let delivered = false;
+      // تظهر فوراً، والحقل يفرغ. الرد أدناه يستبدلها بالمحفوظة
+      if (!image) {
+        const createdAt = new Date().toISOString();
+        $("inboxMessages").insertAdjacentHTML("beforeend", messageHtml({ id: `local-${key}`, body: cleanArabicText(body), mine: true, status: "sending", createdAt }));
+        $("inboxLog").scrollTop = $("inboxLog").scrollHeight;
+        text.value = "";
+        updateDraft();
+      }
       try {
         if (image) {
           const messageId = await current.sendImage(id, body, image.blob, key);
           // تظهر فوراً من النسخة المحلية، دون تنزيلها
           if (id === openId) opened.set(messageId, URL.createObjectURL(image.blob));
-        } else if ((await current.send(id, body, key)).status === "pending") toast(ERRORS.offline);
+        } else {
+          delivered = (await current.send(id, body, key)).status !== "pending";
+          if (!delivered) toast(ERRORS.offline);
+        }
         sent = true;
       } catch (error) {
         // لم تُحفظ على الجهاز: يبقى النص في الحقل
@@ -422,17 +561,24 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
         setBusy(false);
         if (id === openId && current === inbox) {
           if (sent) {
-            text.value = "";
             dropAttachment();
             updateDraft();
-          } else if (!refused) $("inboxSend").disabled = false;
-          else {
+          } else if (refused) {
             // الخادم رفضها: تظهر في المحادثة مع "إعادة الإرسال" و"حذف"
-            text.value = "";
             updateDraft();
             await renderPage();
+          } else {
+            // لم تُحفظ: يعود النص إلى الحقل بمفتاحه، إلا إن بدأ المستخدم كتابة غيره
+            $("inboxMessages").querySelector(`[data-message="local-${key}"]`)?.remove();
+            if (!text.value) text.value = body;
+            updateDraft();
+            if (text.value === body) draftKey = key;
           }
         }
+      }
+      if (delivered && current === inbox) {
+        touchChat(id, { body: cleanArabicText(body), mine: true }, new Date().toISOString());
+        leaveRequests(id);
       }
       if (id === openId) await renderPage();
     });
@@ -442,6 +588,12 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     mode = nextMode;
     inbox = nextInbox;
     $("inboxNote").textContent = NOTES[mode];
+    folder = "inbox";
+    chatsById = new Map();
+    listed = [];
+    nextThreads = unread = null;
+    blockedKnown = false;
+    showUnread();
     $("inboxChats").innerHTML = "";
     $("inboxRefresh").hidden = mode !== "remote";
     $("inboxReload").hidden = mode !== "remote";
