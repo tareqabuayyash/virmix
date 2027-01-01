@@ -26,10 +26,11 @@ export function createClipComments(storage) {
 }
 
 /**
+ * preview(clip): { el, render } معاينة التعليقات، في بطاقة الرئيسية وحدها.
  * server: { ready, count(id), open(id) } لتعليقات الخادم (20270122). قبل ready، وللزائر: تعليقات هذا الجهاز.
  * setLike(id, liked) من واجهة MixCut. getName: اسم صاحب التعليق. signedIn: الإعجاب يحتاج حساباً. share(clip): لوحة المشاركة.
  */
-export function createClipActions({ setLike, signedIn, storage, toast, getName, share, onComment = () => {}, server = null }) {
+export function createClipActions({ setLike, signedIn, storage, toast, getName, share, onComment = () => {}, server = null, preview = null }) {
   const comments = createClipComments(storage);
   /** حالة واحدة لكل مقطع، تشترك فيها بطاقتاه في الخلاصة والملف، وعرض MixCut. */
   const clips = new Map();
@@ -47,8 +48,8 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName, 
     return clips.get(clip.id);
   }
 
-  /** عنصر جديد للشريط. لا يعيد رسم الخلاصة، فلا يتحرك المقطع من مكانه. */
-  function createBar(clip) {
+  /** عنصر جديد للشريط. لا يعيد رسم الخلاصة، فلا يتحرك المقطع من مكانه. home: بطاقة الرئيسية. */
+  function createBar(clip, { home = false } = {}) {
     const entry = stateOf(clip);
     const el = document.createElement("div");
     el.className = "clip-bar";
@@ -68,6 +69,8 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName, 
       </div>`;
     const part = (act) => el.querySelector(`[data-act="${act}"]`);
     const panel = el.querySelector(".comments");
+    const best = home ? preview?.(clip) : null;
+    if (best) el.append(best.el);
 
     function render() {
       part("like").textContent = `إعجاب (${entry.count})`;
@@ -80,6 +83,7 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName, 
         part("commentToggle").removeAttribute("aria-expanded");
         part("commentToggle").setAttribute("aria-haspopup", "dialog");
         panel.classList.remove("open");
+        best?.render();
         return;
       }
       const list = comments.list(clip.id);

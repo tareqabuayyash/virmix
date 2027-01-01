@@ -1,14 +1,12 @@
 // لوحة تعليقات المقطع: واحدة للخلاصة والملف وعرض MixCut. الشكل في comments.css.
 import { badges } from "./lib/badges.js";
-import { prepareCommentImage, PHOTO_TYPES, safeAvatarUrl } from "./lib/avatar.js";
-import { commentMessage, commentParts, COMMENT_ERRORS, COMMENTS_PAGE, MAX_COMMENT, MAX_MENTIONS, mentionAt, mentionsIn } from "./lib/clipComments.js";
+import { prepareCommentImage, PHOTO_TYPES } from "./lib/avatar.js";
+import { commentMessage, commentParts, COMMENT_ERRORS, COMMENTS_PAGE, MAX_COMMENT, MAX_MENTIONS, mentionsIn } from "./lib/clipComments.js";
 import { esc } from "./lib/text.js";
-import { paintLoadedAvatar } from "./onboarding.js";
+import { attachMentions } from "./mentionBox.js";
 
 const NO_NAME = "مستخدم";
-const SUGGEST_MS = 200;
 const lengthOf = (text) => [...text.trim()].length;
-const letterOf = (name) => [...name][0].toUpperCase();
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const profileLink = (key, text, kind) => `<a class="${kind}" href="./?u=${esc(key)}" data-profile-key="${esc(key)}">${text}</a>`;
@@ -71,9 +69,7 @@ export function createCommentsSheet({ toast, getName, onReport, onCount }) {
   let photo = null;
   let draftId = null;
   let sending = false;
-  let people = [];
-  let picked = -1;
-  let asking = null;
+  let people = null;
   // رد سبق إغلاق اللوحة أو فتحها لمقطع آخر يُهمل
   let turn = 0;
 
@@ -90,9 +86,7 @@ export function createCommentsSheet({ toast, getName, onReport, onCount }) {
     dialog.addEventListener("click", ({ target }) => { if (target === dialog) dialog.close(); });
     // Escape يغلق الاقتراحات أولاً
     dialog.addEventListener("cancel", (event) => {
-      if (event.target !== dialog || part.people.hidden) return;
-      event.preventDefault();
-      hidePeople();
+      if (event.target === dialog && people.hide()) event.preventDefault();
     });
     dialog.addEventListener("close", reset);
     part.more.addEventListener("click", () => read(comments.at(-1)));
@@ -104,16 +98,8 @@ export function createCommentsSheet({ toast, getName, onReport, onCount }) {
     part.text.addEventListener("input", () => {
       draftId = null;
       showDraft();
-      suggest();
     });
-    part.text.addEventListener("keydown", onKey);
-    part.text.addEventListener("blur", () => setTimeout(hidePeople, 150));
-    // الضغط لا يأخذ التركيز من الحقل، فلا تُغلق لوحة المفاتيح
-    part.people.addEventListener("pointerdown", (event) => event.preventDefault());
-    part.people.addEventListener("click", ({ target }) => {
-      const row = target.closest("[data-person]");
-      if (row) choose(Number(row.dataset.person));
-    });
+    people = attachMentions({ input: part.text, list: part.people, suggest: (prefix) => api.suggest(clipId, prefix) });
     part.file.addEventListener("change", attach);
     part.detach.addEventListener("click", () => {
       // قد تكون رُفعت في محاولة فشل إرسالها
@@ -140,7 +126,7 @@ export function createCommentsSheet({ toast, getName, onReport, onCount }) {
     images = new Map();
     comments = [];
     dropPhoto();
-    hidePeople();
+    people.hide();
     draftId = null;
     sending = false;
     part.text.value = "";
@@ -209,7 +195,7 @@ export function createCommentsSheet({ toast, getName, onReport, onCount }) {
     // المعرّف نفسه حتى ينجح الإرسال أو يتغير المحتوى
     draftId ??= crypto.randomUUID();
     sending = true;
-    hidePeople();
+    people.hide();
     showDraft();
     part.send.setAttribute("aria-busy", "true");
     part.file.disabled = part.detach.disabled = true;
@@ -289,67 +275,6 @@ export function createCommentsSheet({ toast, getName, onReport, onCount }) {
       if (current === turn) paint();
       toast(commentMessage(error));
     }
-  }
-
-  // ---------- اقتراحات الإشارة ----------
-
-  function hidePeople() {
-    clearTimeout(asking);
-    people = [];
-    picked = -1;
-    part.people.hidden = true;
-    part.text.setAttribute("aria-expanded", "false");
-    part.text.removeAttribute("aria-activedescendant");
-  }
-  function showPicked() {
-    [...part.people.children].forEach((row, i) => { row.setAttribute("aria-selected", String(i === picked)); });
-    part.text.setAttribute("aria-activedescendant", `commentPerson${picked}`);
-    part.people.children[picked]?.scrollIntoView({ block: "nearest" });
-  }
-  function suggest() {
-    clearTimeout(asking);
-    const word = mentionAt(part.text.value, part.text.selectionStart);
-    if (!word) return hidePeople();
-    asking = setTimeout(async () => {
-      const current = turn;
-      const rows = await api.suggest(clipId, word.prefix).catch(() => []);
-      const now = mentionAt(part.text.value, part.text.selectionStart);
-      if (current !== turn || now?.prefix !== word.prefix) return;
-      // من أُشير إليه في التعليق لا يُقترح ثانية
-      const used = mentionsIn(part.text.value.slice(0, now.start) + part.text.value.slice(now.start + now.prefix.length + 1));
-      people = rows.filter(({ username }) => !used.includes(username));
-      if (!people.length) return hidePeople();
-      part.people.innerHTML = people.map(({ username, display_name: name }, i) => `<li id="commentPerson${i}" data-person="${i}" role="option" aria-selected="false">
-          <span class="mini-ava" aria-hidden="true">${esc(letterOf(name?.trim() || NO_NAME))}</span><span><bdi>${esc(name?.trim() || NO_NAME)}</bdi><small dir="ltr">@${esc(username)}</small></span></li>`).join("");
-      people.forEach(({ avatar_url: url, display_name: name }, i) => {
-        if (safeAvatarUrl(url)) paintLoadedAvatar(part.people.children[i].querySelector(".mini-ava"), safeAvatarUrl(url), letterOf(name?.trim() || NO_NAME));
-      });
-      part.people.hidden = false;
-      part.text.setAttribute("aria-expanded", "true");
-      picked = 0;
-      showPicked();
-    }, SUGGEST_MS);
-  }
-  function choose(index) {
-    const { value, selectionStart } = part.text;
-    const word = mentionAt(value, selectionStart);
-    if (!word || !people[index]) return hidePeople();
-    const before = `${value.slice(0, word.start)}@${people[index].username} `;
-    part.text.value = before + value.slice(selectionStart).replace(/^ /, "");
-    part.text.focus();
-    part.text.setSelectionRange(before.length, before.length);
-    draftId = null;
-    hidePeople();
-    showDraft();
-  }
-  function onKey(event) {
-    if (part.people.hidden || event.isComposing) return;
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step) picked = (picked + step + people.length) % people.length;
-    else if (event.key === "Enter" || event.key === "Tab") choose(picked);
-    else return;
-    event.preventDefault();
-    if (step) showPicked();
   }
 
   return {

@@ -1,6 +1,7 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
 import { badges } from "./lib/badges.js";
 import { createClipActions } from "./clipActions.js";
+import { createCommentPreview } from "./commentPreview.js";
 import { createCommentsSheet } from "./commentsSheet.js";
 import { createClipCommentsApi, createCommentCounts } from "./lib/clipComments.js";
 import { createClipPlayer } from "./clipPlayer.js";
@@ -82,6 +83,11 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       counts.add(id, change);
       if (change > 0) events?.mark(id, "commented");
     }
+  });
+  /** createClipCommentsApi للمسجّل، أو null. */
+  let comments = null;
+  const commentPreview = (clip) => createCommentPreview({
+    clipId: clip.id, api: comments, counts, toast, getName, onReport: reportComment, onSent: () => events?.mark(clip.id, "commented")
   });
   const server = { get ready() { return counts.ready; }, count: counts.of, open: sheet.open };
 
@@ -210,7 +216,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     document.head.append(link);
   }
 
-  function createCard(clip) {
+  function createCard(clip, home) {
     const urls = playback(clip, cdnHost);
     const el = document.createElement("article");
     el.className = "post clip";
@@ -235,7 +241,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       <p class="clip-error" role="alert"></p>
       <div data-bar></div>
       <a class="clip-open" href="${esc(shareUrl(clip.id, new URL("./mixcut.html", location.href).href))}">فتح في صفحة MixCut</a>`;
-    el.querySelector("[data-bar]").replaceWith(createBar(clip));
+    el.querySelector("[data-bar]").replaceWith(createBar(clip, { home }));
     const frame = el.querySelector(".clip-frame");
     const button = el.querySelector(".clip-play");
     // صورة لم تُجهَّز بعد: تبقى الخلفية وزر التشغيل
@@ -247,7 +253,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
   function card(place, clip, { name: author, avatarUrl, letter, linked, open }) {
     const key = `${place}:${clip.id}`;
     if (!cards.has(key)) {
-      const created = createCard(clip);
+      const created = createCard(clip, place === "feed");
       cards.set(key, created);
       const { frame, urls, button } = created;
       if (place === "feed") {
@@ -338,7 +344,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       userId = nextUserId;
       authors.setClient(client);
       api = client && createApi(client);
-      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share, onComment: (id) => events?.mark(id, "commented"), server });
+      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share, onComment: (id) => events?.mark(id, "commented"), server, preview: commentPreview });
       views = client && userId && createViewTracker({
         storage, storageKey: `virmix_views_v1:${userId}`,
         async send(id) {
@@ -346,7 +352,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
           if (error) throw new Error(error.message);
         }
       });
-      const comments = client && userId ? createClipCommentsApi({ client, userId }) : null;
+      comments = client && userId ? createClipCommentsApi({ client, userId }) : null;
       counts.setApi(comments);
       sheet.setApi(comments);
       events?.stop();
