@@ -1,16 +1,5 @@
 import { hasText } from "./text.js";
 
-/** كلمات لا تكتمل وحدها: "عبد الرحمن" و"أبو علي" اسم أول واحد. */
-const NAME_PREFIXES = ["عبد", "أبو", "ابو", "أبي", "أم", "ام", "ابن", "بن", "بنت", "آل", "أمة"];
-
-/** الاسم الأول كاملاً، للشريط العلوي على الهاتف بدل اسم مقطوع. */
-export function shortName(name) {
-  const words = name.trim().split(/\s+/);
-  let end = 1;
-  while (end < words.length && NAME_PREFIXES.includes(words[end - 1])) end++;
-  return words.slice(0, end).join(" ");
-}
-
 /** شارة الهيدر. دون اسم محفوظ لا يُعرض الاسم الافتراضي كأنه اسم المستخدم. */
 export function profileBadge(saved) {
   const name = hasText(saved?.name) ? saved.name.trim() : null;

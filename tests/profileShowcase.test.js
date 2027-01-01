@@ -1,26 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { profileBadge, shortName } from "../src/lib/profile.js";
 import { pickShowcase, showcaseHtml, showcaseStateHtml, SHOWCASE_FIRST, SHOWCASE_MAX } from "../src/profileShowcase.js";
 
 const read = (path) => readFileSync(path, "utf8");
 const clip = (n, extra = {}) => ({ id: `c${n}`, caption: `مقطع ${n}`, views_count: n, likes_count: 0, created_at: new Date(n * 1000).toISOString(), ...extra });
 const many = (count) => Array.from({ length: count }, (_, i) => clip(i + 1));
 const options = { expanded: false, poster: ({ id }) => `https://cdn.test/${id}.jpg`, viewsText: (n) => `${n} مشاهدة` };
-
-it("الاسم القصير: كلمة كاملة، والاسم المركّب لا يُقسم", () => {
-  for (const [name, short] of [
-    ["سارة التجريبية", "سارة"], ["عبد الرحمن محمد", "عبد الرحمن"], ["أبو عبد الله الهاشمي", "أبو عبد الله"], ["  Tareq  Abu ", "Tareq"], ["طارق", "طارق"], ["عبد", "عبد"]
-  ]) expect(shortName(name)).toBe(short);
-  expect(shortName(profileBadge(null).label)).toBe("حسابي");
-});
-
-it("الاسم الكامل يبقى لقارئ الشاشة، وعلى الهاتف يظهر القصير وحده", () => {
-  expect(read("src/app.js")).toContain("`الصفحة الشخصية: ${badge.name}`");
-  const css = read("src/styles.css");
-  expect(css).toContain("#chipShort{display:none}\n.profile-chip bdi");
-  expect(css).toMatch(/max-width:480px\)\{[^@]*#chipLabel\{display:none\}\s*#chipShort\{display:block/);
-});
 
 it("المختار: 12 على الأكثر، الأكثر مشاهدة ثم إعجاباً ثم الأحدث، ولا قسم لأقل من 3", () => {
   expect(pickShowcase(many(2))).toEqual([]);

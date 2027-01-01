@@ -1,4 +1,4 @@
-// قائمة الحساب من زر الخيارات في الصفحة الشخصية. تفتح وتغلق فقط: كل عنصر فيها ينفّذه معالجه الموجود
+// قائمة الحساب من السهم بجانب الصورة في الهيدر، ومن زر الخيارات في الصفحة الشخصية. تفتح وتغلق فقط: كل عنصر فيها ينفّذه معالجه الموجود
 // ([data-tab] في app.js، و[data-later-open] في profileLater.js، و[data-sign-out] في auth.js).
 import { placeMenu } from "./postMenu.js";
 
@@ -6,7 +6,9 @@ import { placeMenu } from "./postMenu.js";
 const SCROLL_TOLERANCE = 12;
 
 export function initAccountMenu() {
-  const trigger = document.getElementById("accountMenuBtn");
+  const triggers = [document.getElementById("accountMenuBtn"), document.getElementById("headerMenuBtn")];
+  /** الزر الذي فتح القائمة. */
+  let [trigger] = triggers;
   const menu = document.getElementById("accountMenu");
   let openedAt = 0;
   const items = () => [...menu.querySelectorAll("[role=menuitem]:not([hidden])")];
@@ -18,13 +20,16 @@ export function initAccountMenu() {
     if (focus) trigger.focus();
   }
 
-  trigger.addEventListener("click", () => {
-    if (!menu.hidden) return close();
+  for (const each of triggers) each.addEventListener("click", () => {
+    const again = !menu.hidden && trigger === each;
+    close();
+    if (again) return;
+    trigger = each;
     menu.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
     const view = { width: document.documentElement.clientWidth, height: innerHeight, top: 0 };
     const [button, size] = [trigger.getBoundingClientRect(), menu.getBoundingClientRect()];
-    // الزر في الزاوية اليمنى: الحافتان اليمنيان على خط واحد، فتنفتح القائمة إلى داخل البطاقة
+    // زر الصفحة في الزاوية اليمنى: الحافتان اليمنيان على خط واحد، فتنفتح القائمة إلى داخل البطاقة
     const { left, top } = placeMenu({ left: button.right - size.width, top: button.top, bottom: button.bottom }, size, view);
     menu.style.left = `${left}px`;
     menu.style.top = `${top + 4}px`;
@@ -51,7 +56,7 @@ export function initAccountMenu() {
     close({ focus: true });
   });
   document.addEventListener("pointerdown", (e) => {
-    if (!menu.contains(e.target) && !trigger.contains(e.target)) close();
+    if (!menu.contains(e.target) && !triggers.some(each => each.contains(e.target))) close();
   }, true);
 
   // القائمة ثابتة على الشاشة والزر يتحرك مع الصفحة

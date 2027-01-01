@@ -29,9 +29,10 @@ import { clipLabel, createRepost, postLabel, repostOf, sharedClipIds, sourceOf }
 import { openRepostSheet } from "./repostSheet.js";
 import { checkBackup } from "./lib/backup.js";
 import { clearDeviceData, createModeration, isSameName, REASONS } from "./lib/moderation.js";
-import { profileBadge, shortName, statsHtml } from "./lib/profile.js";
+import { profileBadge, statsHtml } from "./lib/profile.js";
 import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
+import { createNotifications } from "./notifications.js";
 import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createShowcase } from "./profileShowcase.js";
@@ -258,8 +259,6 @@ function syncNav() {
 
 function renderHeader() {
   const badge = profileBadge(profileStore.get());
-  document.getElementById("chipLabel").textContent = badge.label;
-  document.getElementById("chipShort").textContent = shortName(badge.label);
   const hasPhoto = paintPhoto(document.getElementById("chipPhoto"), profileStore.get()?.avatarUrl);
   document.getElementById("chipInitial").textContent = hasPhoto ? "" : badge.initial ?? "";
   document.getElementById("chipIcon").toggleAttribute("hidden", hasPhoto || Boolean(badge.initial));
@@ -523,6 +522,9 @@ function publishPost({ text, media }) {
   toast("تم النشر بنجاح");
 }
 const accountMenu = initAccountMenu();
+const notifications = createNotifications({
+  toast: (message) => toast(message), onChange: () => { if (activeTab === "حسابي") renderFeed(); }
+});
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onClipReady: clips.refresh });
 
 /** قائمتا المنشورات: الرئيسية والصفحة الشخصية. تُملأ واحدة منهما في كل وقت، فلا يتكرر منشور في الصفحة. */
@@ -1276,6 +1278,8 @@ renderFeed();
 function onSession({ client, account: next }) {
   account = next && { ...next, remote: createProfileRemote(next.client, next.userId), extra: createAccountRemote(next.client, next.userId) };
   document.getElementById("loginBtn").hidden = Boolean(account);
+  document.getElementById("headerMenuBtn").hidden = !account;
+  notifications.setAccount(account);
   document.getElementById("accountEmail").textContent = account?.email ?? "";
   profileStore.setAccount(account?.userId, account?.remote);
   later.setAccount(account);

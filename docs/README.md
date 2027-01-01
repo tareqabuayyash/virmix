@@ -18,6 +18,7 @@
 | `src/lib/postSafety.js` | الإبلاغ عن منشور على الخادم وحظر صاحبه |
 | `src/communityFeed.js` و`src/lib/publicPosts.js` | تبويب "المجتمع": منشورات الآخرين العامة، للمسجّلين |
 | `src/publicProfile.js` و`src/lib/profileRoute.js` و`src/lib/publicProfiles.js` | صفحة الملف العام ورابطها والمتابعة |
+| `src/notifications.js` | جرس الهيدر: محادثات جديدة وطلبات صداقة واردة |
 | `src/search.js` | البحث على الخادم |
 | `src/profileShowcase.js` | "مقاطع مختارة" في الصفحة الشخصية |
 | `src/postInteractions.js` و`src/lib/interactions.js` | الإعجاب والتعليق على المنشورات العامة |
