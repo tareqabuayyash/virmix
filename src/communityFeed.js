@@ -67,12 +67,16 @@ export function createCommunityFeed({ onChange }) {
   /** createPublicPosts للمسجّل، أو null. */
   let source = null;
   let posts = [];
+  /** نتائج البحث: لها أزرار منشورات المجتمع نفسها. */
+  let found = [];
   let next = null;
   let status = "signedOut";
   // رد سبق تبديل الحساب أو طلباً أحدث يُهمل
   let turn = 0;
   /** منشورات طلب القارئ إظهار صورتها: { state, url }، وstate: loading أو shown أو failed. في الذاكرة فقط، ولهذه الجلسة وحدها. */
   const revealed = new Map();
+
+  const find = (id) => [...posts, ...found].find(post => post.id === id);
 
   function conceal(id) {
     const { url } = revealed.get(id) ?? {};
@@ -119,12 +123,14 @@ export function createCommunityFeed({ onChange }) {
     get status() { return status; },
     get hasMore() { return Boolean(next); },
     posts: () => posts,
-    find: (id) => posts.find(post => post.id === id),
+    find,
+    setFound(list) { found = list; },
     /** next = null: زائر. waiting: جلسة محفوظة لم يكتمل تحميلها. */
     setSource(value, { waiting = false } = {}) {
       [...revealed.keys()].forEach(conceal);
       turn++;
       source = value;
+      found = [];
       posts = [];
       next = null;
       status = value || waiting ? "loading" : "signedOut";
@@ -142,7 +148,7 @@ export function createCommunityFeed({ onChange }) {
       onChange();
     },
     toggleImage(id) {
-      const post = posts.find(each => each.id === id);
+      const post = find(id);
       if (!post) return undefined;
       if (!conceal(id)) {
         if (post.hasImage) return fetchImage(post);
@@ -152,7 +158,8 @@ export function createCommunityFeed({ onChange }) {
     },
     drop(matches) {
       posts = posts.filter(post => !matches(serverRef(post)));
-      for (const id of [...revealed.keys()]) if (!posts.some(post => post.id === id)) conceal(id);
+      found = found.filter(post => !matches(serverRef(post)));
+      for (const id of [...revealed.keys()]) if (!find(id)) conceal(id);
     }
   };
 }

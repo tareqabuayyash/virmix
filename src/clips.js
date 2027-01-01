@@ -50,6 +50,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
   /** أصول المشاركات في الملف. sharedReady: وصل الرد، فالغائب منها أُزيل فعلاً. */
   let shared = [];
   let sharedReady = false;
+  /** نتائج البحث من الخادم، خارج ما حمّلته الخلاصة. */
+  let found = [];
   let status = "idle";
   // نتيجة طلب سبق تبديل الحساب أو التحديث تُهمل
   let turn = 0;
@@ -127,7 +129,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     } catch { /* المشاركة تقول إن الأصل غير ظاهر الآن، ويُعاد الطلب مع التحديث التالي */ }
   }
 
-  const find = (id) => [...items, ...mine, ...saved, ...shared].find(clip => clip.id === id);
+  const find = (id) => [...items, ...mine, ...saved, ...shared, ...found].find(clip => clip.id === id);
 
   function share(clip) {
     openRepostSheet({
@@ -248,6 +250,11 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     likes: { bind: (item, render) => createBar.likes.bind(item, render) },
     comments: { list: (id) => createBar.comments.list(id), add: (id, text) => createBar.comments.add(id, text) },
     items: () => items,
+    /** يعيد القابل للتشغيل منها. */
+    setFound(list) {
+      found = playable(list);
+      return found;
+    },
     mine: () => mine,
     /** null: زائر، أو لا فيديو في هذه النسخة. */
     get mineStatus() { return userId && cdnHost ? mineStatus : null; },
@@ -302,6 +309,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       mineStatus = "loading";
       saved = [];
       shared = [];
+      found = [];
       sharedReady = false;
       refresh();
     },
@@ -309,7 +317,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     mount(root, render, authorOf) {
       const playing = [...cards.values()].map(({ player }) => player).filter(player => player?.video && !player.video.paused);
       render();
-      const byId = new Map([...saved, ...items, ...mine].map(clip => [clip.id, clip]));
+      const byId = new Map([...found, ...saved, ...items, ...mine].map(clip => [clip.id, clip]));
       for (const slot of root.querySelectorAll("[data-clip]")) {
         const clip = byId.get(slot.dataset.clip);
         slot.replaceWith(card(root.id, clip, authorOf(clip)));

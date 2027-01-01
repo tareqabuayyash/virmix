@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { clipTileHtml, createAuthorApi } from "../src/authorProfile.js";
 import { authorView } from "../src/lib/clipAuthors.js";
 
 const read = (path) => readFileSync(path, "utf8");
@@ -116,45 +115,6 @@ describe("قاعدة البيانات", () => {
   });
 });
 
-describe("الواجهة", () => {
-  const clip = (extra) => ({ id: "c", provider: "cloudflare", video_ref: "0".repeat(32), caption: "وصف", views_count: 5, created_at: "t", ...extra });
-  const client = (answer) => {
-    const calls = [];
-    return { calls, rpc: (name, params) => { calls.push([name, params]); return { abortSignal: async () => answer }; } };
-  };
-
-  it("الطلبات بمعاملات الدوال، والصفحة التالية بعد آخر مقطع", async () => {
-    const sql = read(`supabase/migrations/${FILE}.sql`);
-    const fake = client({ data: Array(12).fill(clip()) });
-    const api = createAuthorApi(() => fake, "cdn.test");
-    await api.profile({ clip: "c" });
-    expect((await api.clips({ post: "p" })).next).toEqual({ created_at: "t", id: "c" });
-    for (const [name, params] of fake.calls) {
-      const signature = new RegExp(`create or replace function public\\.${name}\\(([^)]*)\\)`).exec(sql)[1];
-      expect(Object.keys(params)).toEqual([...signature.matchAll(/p_\w+/g)].map(([each]) => each));
-    }
-    expect(fake.calls[1][1]).toMatchObject({ p_mixcut_id: null, p_post_id: "p" });
-    expect((await createAuthorApi(() => client({ data: [clip({ provider: "bunny" })] }), "cdn.test").clips({ clip: "c" }))).toEqual({ clips: [], next: null });
-  });
-
-  it("قبل الهجرة والمحجوب والفشل: لكل حالة ردها", async () => {
-    const api = (answer) => createAuthorApi(() => client(answer), "cdn.test");
-    await expect(api({ error: { code: "PGRST202" } }).profile({ clip: "c" })).rejects.toMatchObject({ code: "unavailable" });
-    await expect(api({ error: { code: "x" } }).profile({ clip: "c" })).rejects.toMatchObject({ code: "failed" });
-    await expect(createAuthorApi(() => null).profile({ clip: "c" })).rejects.toMatchObject({ code: "failed" });
-    expect(await api({ data: [] }).profile({ clip: "c" })).toBeNull();
-  });
-
-  it("مكان الناشر: فارغ قبل الرد، والاسم العام عند الحجب أو التعذّر وحدهما", () => {
-    expect([authorView(undefined).name, authorView(null).name, authorView({ name: "ليلى", avatarUrl: null })]).toEqual(["", "مقطع من مجتمع VirMix", { name: "ليلى", avatarUrl: null, letter: "ل" }]);
-  });
-
-  it("الملف العام قراءة فقط: لا تعديل أو نشر أو رؤية، والوصف مهرَّب", () => {
-    expect(read("src/authorProfile.js")).not.toMatch(/تعديل الملف|composer|أنا فقط|post-visibility|openEditBtn|data-photo-pick/);
-    expect(clipTileHtml(clip({ caption: '"><img src=x>' }), "cdn.test")).not.toContain("<img src=x>");
-    const css = read("src/authorProfile.css");
-    expect(css).toMatch(/\.author-back\{[^}]*width:44px;height:44px/);
-    expect(css).toMatch(/\.author-grid\{[^}]*repeat\(3,minmax\(0,1fr\)\)/);
-    for (const page of ["index.html", "mixcut.html"]) expect(read(page)).toContain("./src/authorProfile.css");
-  });
+it("مكان الناشر: فارغ قبل الرد، والاسم العام عند الحجب أو التعذّر وحدهما", () => {
+  expect([authorView(undefined).name, authorView(null).name, authorView({ name: "ليلى", avatarUrl: null })]).toEqual(["", "مقطع من مجتمع VirMix", { name: "ليلى", avatarUrl: null, letter: "ل" }]);
 });

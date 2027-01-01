@@ -108,7 +108,7 @@ describe("الواجهة", () => {
 
   it("فتح التحليلات يخفي صندوق النشر دون إزالته، ويحترم تقليل الحركة", () => {
     const app = readFileSync("src/app.js", "utf8");
-    expect(app).toMatch(/feed\.hidden = activeTab === ANALYTICS_TAB;[^]{0,160}getElementById\("homeComposer"\)\.hidden = feed\.hidden;/);
+    expect(app).toMatch(/feed\.hidden = activeTab === ANALYTICS_TAB;[^]{0,160}getElementById\("homeComposer"\)\.hidden = feed\.hidden \|\| searching\(\);/);
     expect(app).toMatch(/prefers-reduced-motion: reduce[^]{0,160}scrollIntoView/);
   });
 

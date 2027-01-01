@@ -8,7 +8,7 @@ const MARKUP = /<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1];
 /** ضغطة الرجوع الثانية تصل بعد إغلاق العرض، فتصيب ما كان تحته كحقل البحث. */
 const SHIELD_MS = 400;
 
-/** watch وauthorOf وonAuthor وcomments وsaves وlikes وsound وrepost كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
+/** watch وauthorOf وonAuthor وcomments وsaves وlikes وsound وrepost كما في initMixCut. onProfile وonAuthor(item): يُستدعيان بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
 export function createMixcutView({ cdnHost, watch, authorOf, onAuthor, comments, saves, likes, sound, repost, onProfile, onClose }) {
   let client = null;
   let userId = null;
@@ -23,6 +23,7 @@ export function createMixcutView({ cdnHost, watch, authorOf, onAuthor, comments,
   let byTap = false;
   let changed = false;
   let goToProfile = false;
+  let authorItem = null;
 
   const isOpen = () => Boolean(dialog?.open);
 
@@ -69,7 +70,11 @@ export function createMixcutView({ cdnHost, watch, authorOf, onAuthor, comments,
   function start() {
     if (!current || current.stop || !client || !isOpen()) return;
     current.stop = initMixCut({
-      client, cdnHost, startId: current.startId, watch, authorOf, onAuthor, comments, saves, likes, sound, repost, root: current.root,
+      client, cdnHost, startId: current.startId, watch, authorOf, comments, saves, likes, sound, repost, root: current.root,
+      onAuthor(item) {
+        authorItem = item;
+        leave({ tap: true });
+      },
       onChange: () => { changed = true; },
       onProfile() {
         goToProfile = true;
@@ -92,39 +97,31 @@ export function createMixcutView({ cdnHost, watch, authorOf, onAuthor, comments,
     setTimeout(() => cover.remove(), SHIELD_MS);
   }
 
-  /** مسودة النشر تُحفظ لفتح لاحق، وغيرها يتوقف. */
-  function retire() {
+  function close() {
+    if (byTap) shield();
+    byTap = false;
+    dialog.close();
     if (hasPublishWork(current)) {
       // مسودة أحدث تحل محل السابقة
       draft?.stop?.();
       draft = current;
     } else current.stop?.();
     current = null;
-  }
-
-  function close() {
-    if (byTap) shield();
-    byTap = false;
-    dialog.close();
-    retire();
     dialog.replaceChildren();
     leaving = false;
     onClose(changed);
     changed = false;
     if (goToProfile) onProfile();
     goToProfile = false;
+    if (authorItem) onAuthor(authorItem);
+    authorItem = null;
   }
 
   return {
-    /** id: المقطع الذي يبدأ منه العرض، ومسودة النشر تبقى لفتح لاحق. دونه: المسودة إن وُجدت، وإلا أول مقطع متاح. والعرض المفتوح ينتقل إلى id. */
+    /** id: المقطع الذي يبدأ منه العرض، ومسودة النشر تبقى لفتح لاحق. دونه: المسودة إن وُجدت، وإلا أول مقطع متاح. */
     open(id = null) {
       if (!dialog) build();
-      if (isOpen()) {
-        if (!id) return;
-        retire();
-        show(create(id));
-        return start();
-      }
+      if (isOpen()) return;
       if (draft && !id) {
         show(draft);
         draft = null;
