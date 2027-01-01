@@ -6,12 +6,16 @@ import { PHOTO_TYPES, preparePostImage } from "./lib/avatar.js";
 // استيراد ثابت: تحميلهما عند اختيار الفيديو يفشل في صفحة فُتحت قبل آخر نشر، لأن أسماء الملفات تتغير معه
 import { createApi } from "./mixcut/api.js";
 import { createPublisher, messageOf, readClip, RESULTS, UPLOADED, uploadMessage } from "./mixcut/publisher.js";
+import { fileSize } from "./lib/text.js";
 import { paintLoadedAvatar, profileMessage } from "./onboarding.js";
 
 const MAX_TEXT = 600;
 /** مطابق لحد الوصف في MixCut. */
 const MAX_CAPTION = 300;
 const VIDEO_TYPES = "video/mp4,video/quicktime,video/webm,.mov";
+
+/** الصورة تُضغط قبل النشر، فالحجم المعروض حجم ما سيُحفظ لا الملف الأصلي. */
+const mediaBytes = (media) => Math.floor((media.length - media.indexOf(",") - 1) * 3 / 4);
 
 const isVideo = (file) => file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.name);
 
@@ -114,20 +118,19 @@ export function initComposer({ toast, publishPost, videoReady, onClipReady }) {
     $("attachThumb").dataset.kind = kind;
     note(kind === "video" ? "جارٍ فحص الفيديو…" : "جارٍ تجهيز الصورة…");
     refresh();
-    const size = `${(file.size / 1024 / 1024).toFixed(1)} ميغابايت`;
     try {
       if (kind === "video") {
         if (!videoReady) throw "رفع الفيديو غير مفعّل حالياً";
         const clip = await readClip(file).catch((error) => { throw messageOf(error); });
         if (mine !== turn) return;
         attachment = { kind, clip };
-        note(account ? size : "سجّل الدخول لنشر الفيديو");
+        note(account ? fileSize(file.size) : "سجّل الدخول لنشر الفيديو");
       } else {
         const media = await preparePostImage(file).catch((error) => { throw profileMessage(error); });
         if (mine !== turn) return;
         attachment = { kind, media };
         $("attachThumb").style.backgroundImage = `url("${media}")`;
-        note(size);
+        note(fileSize(mediaBytes(media)));
       }
     } catch (error) {
       if (mine !== turn) return;

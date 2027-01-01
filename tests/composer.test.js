@@ -9,6 +9,7 @@ vi.mock("../src/mixcut/publisher.js", async (original) => ({
 }));
 vi.mock("../src/lib/avatar.js", async (original) => ({ ...await original(), preparePostImage: async () => "data:image/jpeg;base64,AA" }));
 const { initComposer } = await import("../src/composer.js");
+const { fileSize } = await import("../src/lib/text.js");
 
 const html = readFileSync("index.html", "utf8");
 const box = html.slice(html.indexOf('id="composer"'), html.indexOf('id="composerStatus"'));
@@ -57,6 +58,32 @@ it("حقل نص واحد، بلا عنوان إضافي أو قائمة أنوا
   expect(box + readFileSync("src/composer.js", "utf8")).not.toMatch(/جهازك فقط|🔒|🌐|privacy/i);
   expect([...box.matchAll(/<input id="(\w+)" type="file"/g)].map(([, id]) => id)).toEqual(["postImage", "postVideo"]);
   expect(box).toMatch(/maxlength="600"[^]*0 \/ 600[^]*نشر الآن/);
+});
+
+it("بطاقة واحدة: لا إطار ولا خلفية حول النص أو المرفق أو زري الإرفاق، والأزرار الثلاثة في سطر واحد", () => {
+  const css = readFileSync("src/composer.css", "utf8");
+  for (const part of [".composer-box", ".attachment", ".attach-btn", ".composer-status"]) {
+    const rule = new RegExp(`\\n#composer \\${part}\\{([^}]*)\\}`).exec(css)[1];
+    expect(rule, part).not.toMatch(/border:1px|background:var\(--(field|bg|card)\)|box-shadow/);
+  }
+  const bar = box.slice(box.indexOf('class="composer-bar"'));
+  expect([...bar.matchAll(/id="(postImage|attachVideo|postVideo|publishBtn)"/g)].map(([, id]) => id)).toEqual(["postImage", "attachVideo", "postVideo", "publishBtn"]);
+  expect(css).toMatch(/#composer\[data-state="open"\]:focus-within\{/);
+});
+
+it("الحجم: كيلوبايت للصغير، ولا 0.0 ميغابايت، وللصورة حجم ما سيُحفظ", async () => {
+  expect([1, 1000, 43 * 1024, 1023 * 1024, 1024 * 1024, 15.26 * 1024 * 1024].map(fileSize)).toEqual(
+    ["1 كيلوبايت", "1 كيلوبايت", "43 كيلوبايت", "1023 كيلوبايت", "1.0 ميغابايت", "15.3 ميغابايت"]);
+  expect([0, undefined, NaN, -5].map(fileSize)).toEqual(["", "", "", ""]);
+  await pick("postImage", { ...PHOTO, size: 9 * 1024 * 1024 });
+  expect(el("attachNote").textContent).toBe("1 كيلوبايت");
+  await pick("postVideo", { ...VIDEO, size: 40 * 1024 });
+  expect(el("attachNote").textContent).toBe("40 كيلوبايت");
+});
+
+it("الخصوصية في الخلفية: لا يرسلها الصندوق، والقاعدة تبدأ كل منشور خاصاً", () => {
+  expect(readFileSync("src/composer.js", "utf8") + readFileSync("src/app.js", "utf8").match(/function publishPost[^]*?\n\}/)[0]).not.toMatch(/visibility/);
+  expect(readFileSync("supabase/migrations/20270108_post_visibility.sql", "utf8")).toMatch(/visibility[^;]*default 'private'/);
 });
 
 const OPEN_ONLY = ["publishBtn", "composerBox", "composerNameRow", "composerClose", "attachVideo"];
