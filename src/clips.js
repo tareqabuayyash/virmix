@@ -1,4 +1,5 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
+import { badges } from "./lib/badges.js";
 import { createClipActions } from "./clipActions.js";
 import { createClipPlayer } from "./clipPlayer.js";
 import { createFeedPreview, previewAllowed } from "./feedPreview.js";
@@ -186,7 +187,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
         <div class="post-author">
           <div class="mini-ava" aria-hidden="true"></div>
           <div>
-            <div class="clip-author"></div>
+            <div class="clip-name"><span class="clip-author"></span><span class="badge-slot"></span></div>
             <div class="muted clip-meta"><span><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi> ${visibilityHtml("public", { label: "مقطع عام: يراه الجميع" })}</span><span class="clip-views"></span></div>
           </div>
           <button class="author-link" type="button" hidden></button>
@@ -229,6 +230,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     const { el } = cards.get(key);
     paintLoadedAvatar(el.querySelector(".mini-ava"), avatarUrl, letter);
     el.querySelector(".clip-author").textContent = author;
+    badges.mark(el.querySelector(".badge-slot"), author ? clip.id : null);
     // مقطعي يفتح صفحتي، ولا حاجة إليه داخلها. مقطع غيري يفتح ملفه العام إن كشفه الخادم
     const link = el.querySelector(".author-link");
     link.hidden = linked ? place !== "feed" : !open;

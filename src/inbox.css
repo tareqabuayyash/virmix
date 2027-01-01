@@ -17,6 +17,13 @@
 #inboxView .inbox-chat{display:flex;flex-direction:row;align-items:center;gap:var(--s3);min-height:64px;border-radius:14px}
 .inbox-chat-text{display:grid;flex:1;min-width:0}
 .inbox-chat-text>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* الاسم الطويل يُختصر وحده، والشارة تبقى */
+.inbox-chat-text>strong{display:flex;align-items:center}
+.inbox-chat-text>strong bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.inbox-chat-text .badge-slot,#inboxBadge{flex:none}
+/* الاسم بعرضه، فتلاصقه الشارة */
+#inboxPerson #inboxTitle{flex:0 1 auto}
+#inboxBadge{margin-inline-start:calc(-1 * var(--s2))}
 .inbox-chat time{flex:none;align-self:flex-start;color:var(--mut);font-size:12px}
 .inbox-chat.unread{border-color:var(--brand)}
 .inbox-chat.unread .inbox-last{color:var(--txt);font-weight:700}

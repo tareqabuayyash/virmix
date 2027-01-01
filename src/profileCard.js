@@ -1,6 +1,7 @@
 /* From Uiverse.io by andrew-demchenk0 - https://uiverse.io/andrew-demchenk0/chatty-hound-50
    MIT License, Copyright (c) Frank Esteban, andrew-demchenk0 (A) */
 // بطاقة شخص آخر بثلاثة أزرار: متابعة، صداقة، رسالة.
+import { badges } from "./lib/badges.js";
 import { paintAvatar } from "./onboarding.js";
 import { isOwnProfile, statsHtml } from "./lib/profile.js";
 import { esc } from "./lib/text.js";
@@ -95,7 +96,7 @@ export async function renderProfileCard(root, { person, viewerId = null, graph =
       <div class="cover"></div>
       <div class="person-body">
         <div class="avatar" aria-hidden="true"></div>
-        <h2 id="personName"><bdi>${esc(person.name)}</bdi></h2>
+        <h2 id="personName"><bdi>${esc(person.name)}</bdi>${badges.slot(person.id)}</h2>
         ${person.bio ? `<p class="person-bio" dir="auto">${esc(person.bio)}</p>` : ""}
         <div class="person-actions"${isOwn ? " hidden" : ""}></div>
         <p class="person-note muted" role="status"></p>

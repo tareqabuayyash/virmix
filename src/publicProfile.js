@@ -5,6 +5,7 @@ import { createLike } from "./mixcut/core.js";
 import { playback } from "./mixcut/stream.js";
 import { paintCover, paintLoadedAvatar } from "./onboarding.js";
 import { relationOf } from "./lib/publicProfiles.js";
+import { badges } from "./lib/badges.js";
 import { planAction } from "./profileCard.js";
 
 const NO_NAME = "مستخدم";
@@ -78,7 +79,7 @@ const MARKUP = `
     <div class="public-head">
       <div class="avatar" data-public="avatar" aria-hidden="true"></div>
       <div class="public-names">
-        <h1><bdi data-public="name"></bdi></h1>
+        <h1><bdi data-public="name"></bdi><span class="badge-slot" data-public="badge"></span></h1>
         <p class="muted public-username" data-public="username" dir="ltr"></p>
         <p class="public-bio" data-public="bio" dir="auto"></p>
         <p class="public-followers" data-public="followers" aria-live="polite"></p>
@@ -266,6 +267,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
 
   function paint() {
     $("name").textContent = nameOf();
+    badges.mark($("badge"), person.profile_key);
     $("username").textContent = person.username ? `@${person.username}` : "";
     $("bio").textContent = person.bio?.trim() ?? "";
     $("note").textContent = person.is_me ? "هذا ملفك كما يراه الآخرون." : "";

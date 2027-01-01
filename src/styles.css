@@ -332,3 +332,17 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
   .identity-actions .btn{gap:4px;padding-inline:6px;font-size:12.5px}
   .identity-actions .btn::before{width:16px;height:16px}
 }
+
+/* الشارة بعد الاسم مباشرة، فتظهر إلى يساره. المكان فارغ حتى تصل، فلا مسافة لمن لا شارة له */
+.badge{display:inline-block;width:16px;height:16px;margin-inline-start:5px;vertical-align:-2px;line-height:0}
+.badge svg{display:block;width:100%;height:100%}
+/* فوق رابط الصفحة الذي يغطي صف الناشر، فيصلها الضغط */
+.post-author .badge{position:relative;z-index:1;cursor:help}
+.badge-tip{position:fixed;z-index:90;max-width:min(260px,calc(100% - 16px));padding:7px 12px;border-radius:10px;background:#2a1d23;color:#fff;font-size:12.5px;line-height:1.6;pointer-events:none}
+.badge-tip[hidden]{display:none}
+.settings-card .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--s3);margin:0}
+.settings-card .plan{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:var(--s2);padding:var(--s3);border:1px solid var(--edge);border-radius:14px}
+.plan .badge{margin-inline-start:0}
+.settings-card .plan .btn{min-height:44px}
+.settings-card .plan ul{flex:1;margin:0;color:var(--mut);font-size:13px}
+.settings-card .plan ul li{display:block;padding:2px 0}

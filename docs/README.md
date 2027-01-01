@@ -19,6 +19,7 @@
 | `src/communityFeed.js` و`src/lib/publicPosts.js` | تبويب "المجتمع": منشورات الآخرين العامة، للمسجّلين |
 | `src/publicProfile.js` و`src/lib/profileRoute.js` و`src/lib/publicProfiles.js` | صفحة الملف العام ورابطها والمتابعة |
 | `src/notifications.js`، `src/lib/poller.js` | جرس الهيدر: محادثات جديدة وطلبات صداقة وقبولها، بسؤال دوري مضبوط (`20270118`). لا Realtime ولا Push |
+| `src/lib/badges.js`، `src/plans.js` | شارات الحسابات: الرسم والوصف والجلب (`20270120`)، وتعريف الباقات في الإعدادات. لا دفع |
 | `src/lib/csp.js` | سياسة أمان المحتوى، يكتبها `vite.config.js` في الصفحة وقت البناء. أي نطاق جديد يتصل به الموقع يُضاف هنا |
 | `src/lib/seenChats.js` | علامة قراءة المحادثات على الجهاز، يشترك فيها الجرس وصندوق الرسائل |
 | `src/search.js` | البحث على الخادم |
