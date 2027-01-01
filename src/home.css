@@ -279,7 +279,7 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 #homeComposer{margin-bottom:14px}
 /* الكمبيوتر: عمود قراءة واحد في وسط منطقة المنشورات. لوحة التحليلات تبقى بالعرض الكامل */
 @media(min-width:921px){
-  #feed,#homeComposer,#laterCard{max-width:640px;margin-inline:auto}
+  #feed,#homeComposer,#laterCard,#suggestions{max-width:640px;margin-inline:auto}
   #homeComposer{margin-bottom:18px}
   #feed .post{margin-bottom:18px;padding:20px 20px 8px}
 }

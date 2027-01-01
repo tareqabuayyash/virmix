@@ -221,6 +221,8 @@
         <div data-analytics-body></div>
       </section>
 
+      <section class="card suggestions" id="suggestions" aria-labelledby="suggestionsTitle" hidden></section>
+
       <div id="feed">
         <!-- يستبدله app.js. إن لم يُحمَّل تظهر رسالة الفشل بعد ثوانٍ عبر CSS -->
         <div class="card muted boot-error">تعذّر تحميل التطبيق. <a href="./">أعد المحاولة</a></div>
@@ -303,9 +305,10 @@
                 <div class="edit-box"><svg class="solid" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 20.5C4 16 7.5 14 12 14s8 2 8.5 6.5z"/></svg><input id="inName" type="text" maxlength="40" dir="auto" autocomplete="nickname" /></div>
                 <span class="edit-label" id="typeLabel">الحالة (منصة VirMix)</span>
                 <div class="edit-select">
-                  <button id="typeBtn" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="typeList" aria-labelledby="typeLabel typeText"><span data-text id="typeText"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+                  <button id="typeBtn" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="typeList" aria-labelledby="typeLabel typeText" aria-describedby="typeNote"><span data-text id="typeText"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
                   <ul id="typeList" role="listbox" aria-labelledby="typeLabel" hidden></ul>
                 </div>
+                <p class="muted edit-note" id="typeNote" role="status"></p>
               </div>
               <div class="edit-bio">
                 <label for="inBio">النبذة التعريفية</label>

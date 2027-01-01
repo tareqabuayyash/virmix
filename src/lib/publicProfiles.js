@@ -7,6 +7,7 @@ export const CLIPS_PAGE = 12;
 const MISSING = ["PGRST202", "42883", "42501"];
 const KNOWN = ["rate_limited", "profile_not_found", "own_profile", "not_authenticated", "not_allowed", "request_gone"];
 export const POSTS_PAGE = 20;
+export const SUGGESTIONS_PAGE = 20;
 
 async function call(client, name, params) {
   const { data, error } = await client.rpc(name, params).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
@@ -21,6 +22,8 @@ const RELATIONS = {
   received: { friendshipStatus: "pending", isRequester: false },
   accepted: { friendshipStatus: "accepted", isRequester: false }
 };
+/** رد set_friendship بحالات get_community_suggestions. */
+const SUGGESTED = { none: "none", sent: "pending_sent", received: "pending_received", accepted: "friends" };
 export const relationOf = (friendship) => RELATIONS[friendship] ?? null;
 
 export function createProfileApi(client) {
@@ -80,6 +83,20 @@ export function createProfileApi(client) {
     async follow(key, on) {
       const [row] = await call(client, "set_follow", { p_key: key, p_follow: on });
       return { liked: row.is_following, likes_count: row.followers_count };
+    },
+    /** أشخاص مقترحون بحالة العلاقة معهم (20270124). next = null: آخر صفحة. */
+    async suggestions(after = null) {
+      const people = await call(client, "get_community_suggestions", { p_limit: SUGGESTIONS_PAGE, p_cursor: after?.created_at ?? null, p_cursor_id: after?.id ?? null });
+      const last = people.at(-1);
+      return { people, next: people.length === SUGGESTIONS_PAGE ? { created_at: last.created_at, id: last.id } : null };
+    },
+    /** run: follow أو unfollow أو request أو accept أو end. يعيد الحالة كما صارت على الخادم. */
+    async relate(key, run) {
+      if (run === "follow" || run === "unfollow") {
+        const [row] = await call(client, "set_follow", { p_key: key, p_follow: run === "follow" });
+        return { relation: row.is_following ? "following" : "none", followers_count: row.followers_count };
+      }
+      return { relation: SUGGESTED[await friendship(run)(key)] };
     },
     people: (query) => call(client, "search_people", { p_query: query }),
     searchClips: (query) => call(client, "search_clips", { p_query: query }),

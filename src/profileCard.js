@@ -2,13 +2,14 @@
    MIT License, Copyright (c) Frank Esteban, andrew-demchenk0 (A) */
 // بطاقة شخص آخر بثلاثة أزرار: متابعة، صداقة، رسالة.
 import { badges } from "./lib/badges.js";
+import { relationActions } from "./lib/relations.js";
 import { paintAvatar } from "./onboarding.js";
 import { isOwnProfile, statsHtml } from "./lib/profile.js";
 import { esc } from "./lib/text.js";
 
 const TEXT = {
   ar: {
-    follow: "متابعة", following: "متابَع", add: "إضافة صداقة", pending: "قيد الانتظار", accept: "قبول الصداقة", friends: "أصدقاء", message: "إرسال رسالة",
+    follow: "متابعة", following: "متابَع", add: "إضافة صديق", pending: "تم الإرسال", accept: "قبول", friends: "أصدقاء", message: "إرسال رسالة",
     close: "إغلاق", decline: "رفض الطلب", report: "إبلاغ عن الحساب", incoming: "أرسل إليك طلب صداقة",
     unfriend: (name) => `إزالة ${name} من الأصدقاء؟`,
     unavailable: "المتابعة والصداقة غير متاحتين بعد",
@@ -49,16 +50,17 @@ function friendLabel(state) {
 }
 
 /**
- * الأزرار الثلاثة بحالتها. state = null: الحالة غير معروفة، فالرسالة وحدها متاحة.
+ * المتابعة أو الصداقة حسب نوع الحساب (relations.js)، ثم الرسالة. state = null: الحالة غير معروفة، فالرسالة وحدها متاحة.
  * @param {import("./socialGraph.js").Relationship | null} state
  */
-export function cardActions(state) {
+export function cardActions(state, accountType) {
   const friend = friendLabel(state);
+  const shown = relationActions(accountType, state);
   return [
     { action: "follow", label: state?.isFollowing ? "following" : "follow", on: Boolean(state?.isFollowing), disabled: !state },
     { action: "friend", label: friend, on: friend === "friends" || friend === "accept", disabled: !state },
     { action: "message", label: "message", on: false, disabled: false }
-  ];
+  ].filter(({ action }) => action === "message" || shown.includes(action));
 }
 
 /** أثر الضغط على زر: الحالة المتوقعة فوراً، والطلب الذي يثبّتها. */
@@ -78,7 +80,7 @@ export function planAction(action, state, graph, id) {
 
 /**
  * يرسم البطاقة داخل root.
- * person: { id, name, bio?, avatarUrl?, stats? }. stats: { posts, friends, followers }، والغائب منها يظهر "—".
+ * person: { id, name, bio?, avatarUrl?, accountType?, stats? }. stats: { posts, friends, followers }، والغائب منها يظهر "—".
  * viewerId: صاحب الجلسة. على ملفه نفسه لا تظهر المتابعة أو الرسالة أو الإبلاغ.
  * graph: خدمة socialGraph.js. دونها (الوضع المحلي) تبقى المتابعة والصداقة معطّلتين.
  */
@@ -112,11 +114,11 @@ export async function renderProfileCard(root, { person, viewerId = null, graph =
   const decline = root.querySelector(".person-decline");
   function render() {
     const focused = actions.contains(document.activeElement) ? document.activeElement.dataset.card : null;
-    actions.innerHTML = cardActions(state).map(({ action, label, on, disabled }) => `
+    actions.innerHTML = cardActions(state, person.accountType).map(({ action, label, on, disabled }) => `
       <button class="${on ? "on" : ""}" data-card="${action}" type="button"${disabled ? ' aria-disabled="true"' : ""}${busy && action !== "message" ? ' aria-busy="true"' : ""}>
         <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[label]}</svg><span>${t[label]}</span>
       </button>`).join("");
-    if (focused) actions.querySelector(`[data-card="${focused}"]`).focus();
+    if (focused) (actions.querySelector(`[data-card="${focused}"]`) ?? actions.querySelector("button")).focus();
     status.textContent = note || (isIncoming(state) ? t.incoming : "");
     decline.hidden = !isIncoming(state);
   }

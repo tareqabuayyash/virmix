@@ -230,3 +230,25 @@
 .edit-audience .edit-select{flex:none;width:140px}
 .profile-edit button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media(max-width:600px){.edit-fields{grid-template-columns:minmax(0,1fr)}.edit-actions{width:100%}.edit-actions button{flex:1;padding:0 var(--s2)}.edit-audience .edit-select{flex:1 1 100%}}
+.profile-edit .edit-note{margin:6px 0 0;font-size:12.5px;line-height:1.7}
+.edit-note:empty{display:none}
+.edit-select>button:disabled{background:var(--bg);color:var(--mut);cursor:not-allowed}
+.edit-select>button:disabled:hover{border-color:var(--line)}
+.edit-select>button:disabled>svg{display:none}
+.pill-close{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6 6 18'/%3E%3C/svg%3E")}
+
+/* ---------- أشخاص مقترحون ---------- */
+.suggestions{margin-bottom:var(--s4)}
+.suggestions h2{margin:0 0 var(--s3);font-size:17px;font-weight:800}
+.suggestions ul{display:flex;gap:var(--s3);margin:0 calc(var(--s2)*-1);padding:2px var(--s2) var(--s2);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;list-style:none}
+.suggestions li{display:flex;flex:0 0 164px;flex-direction:column;gap:var(--s2);padding:var(--s3);border:1px solid var(--edge);border-radius:14px}
+.suggestion-person{display:flex;flex:1;flex-direction:column;align-items:center;min-width:0;color:var(--txt);text-align:center;text-decoration:none}
+.suggestion-person .mini-ava{width:60px;height:60px;margin-bottom:var(--s2);font-size:22px}
+.suggestion-person>:not(.mini-ava){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.suggestion-person .muted{font-size:12.5px}
+.suggestion-actions{display:flex;gap:6px}
+.suggestion-actions>*{flex:1;justify-content:center;min-width:0;min-height:44px;padding-inline:var(--s1)}
+.suggestion-actions [aria-disabled="true"]{opacity:.65;cursor:progress}
+.suggestion-friend{display:grid;place-items:center;color:var(--mut);font-size:14px;font-weight:700}
+.suggestions .suggestion-more{flex-basis:124px;justify-content:center}
+.suggestion-more .btn{justify-content:center;min-height:44px}

@@ -12,6 +12,14 @@ it("ثلاثة أزرار بالترتيب، والنص يتبع الحالة", 
   expect(labels({ friendshipStatus: "accepted" })).toEqual(["follow", "friends", "message"]);
 });
 
+it("نوع الحساب يحدد الزر: الشخصي للصداقة وغيره للمتابعة، وعلاقة سابقة يبقى زرها حتى تُنهى", () => {
+  const typed = (type, change) => cardActions({ ...none, ...change }, type).map(({ label }) => label);
+  expect(typed("personal")).toEqual(["add", "message"]);
+  for (const type of ["merchant", "creator", "brand"]) expect(typed(type)).toEqual(["follow", "message"]);
+  expect(typed("personal", { isFollowing: true })).toEqual(["following", "add", "message"]);
+  expect(typed("brand", { friendshipStatus: "accepted" })).toEqual(["follow", "friends", "message"]);
+});
+
 it("قبل معرفة الحالة: الرسالة وحدها متاحة", () => {
   expect(cardActions(null).map(({ disabled }) => disabled)).toEqual([true, true, false]);
 });
