@@ -5,6 +5,9 @@ import { createHiddenMessages } from "./moderation.js";
 import { createSeenChats } from "./seenChats.js";
 
 const TIMEOUT_MS = 8000;
+/** my_inbox غير موجودة: قبل 20270125. */
+const MISSING = ["PGRST202", "42883"];
+export const THREADS_PAGE = 20;
 /** مطابق لقيد الجدول messages. */
 const MAX_MESSAGE = 2000;
 
@@ -19,10 +22,16 @@ export function createRemoteInbox({ client, userId, storage }) {
 
   const seen = createSeenChats(storage, userId);
 
+  /** false: قبل 20270125، فلا مجلدات ولا عدّاد على الخادم. null: لم يُعرف بعد. */
+  let folders = null;
+  /** ما يعرفه هذا الجهاز عن كل محادثة: { unread, at }، فلا يُرسل طلب "مقروءة" دون جديد. */
+  const known = new Map();
+
   /** أخطاء PTxxx تصل برسالة ثابتة مثل rate_limited، وهي مفتاح نص الخطأ في الواجهة. */
   async function rpc(name, args) {
-    const { error } = await client.rpc(name, args).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
-    if (error) throw Object.assign(new Error(error.message), { code: error.message });
+    const { data, error } = await client.rpc(name, args).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    if (error) throw Object.assign(new Error(error.message), { code: error.message, missing: MISSING.includes(error.code) });
+    return data;
   }
 
   /** الملف العام للآخرين: الاسم والصورة والنبذة فقط. فشله لا يمنع عرض القائمة. */
@@ -33,6 +42,65 @@ export function createRemoteInbox({ client, userId, storage }) {
       const { data, error } = await client.rpc("public_profiles", { p_ids: known }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
       return new Map(error ? [] : data.map(row => [row.id, row]));
     } catch { return new Map(); }
+  }
+
+  const toThread = (row) => {
+    known.set(row.id, { unread: row.unread_count, at: row.last_id && row.active_at });
+    return {
+      id: row.id,
+      folder: row.folder,
+      name: row.display_name ?? (row.peer_id ? NO_NAME : "محادثة"),
+      peerId: row.peer_id,
+      bio: row.bio ?? "",
+      avatarUrl: row.avatar_url,
+      accountType: row.account_type,
+      unread: row.unread_count,
+      at: row.last_id && row.active_at,
+      last: row.last_id && { body: hidden.has(row.last_id) ? "رسالة أبلغتَ عنها" : row.last_preview, mine: row.last_mine }
+    };
+  };
+
+  /**
+   * صفحة من مجلد: { items, next, unread }. unread: عدد المحادثات غير المقروءة في كل مجلد، أو null قبل 20270125 (قائمة واحدة).
+   * next: يُمرَّر كما هو للصفحة التالية، أو null.
+   */
+  async function threads({ folder = "inbox", after = null } = {}) {
+    if (folders === false) return { items: await conversations(), next: null, unread: null };
+    try {
+      const reply = await rpc("my_inbox", { p_folder: folder, p_limit: THREADS_PAGE, p_cursor: after?.at ?? null, p_cursor_id: after?.id ?? null });
+      folders = true;
+      const last = reply.threads.at(-1);
+      return { items: reply.threads.map(toThread), next: reply.threads.length === THREADS_PAGE ? { at: last.active_at, id: last.id } : null, unread: reply.unread };
+    } catch (error) {
+      if (!error.missing) throw error;
+      folders = false;
+      return threads();
+    }
+  }
+
+  /** محادثة واحدة في أي مجلد، أو null. */
+  async function thread(id) {
+    if (folders !== false) {
+      try {
+        const [row] = (await rpc("my_inbox", { p_only: id })).threads;
+        folders = true;
+        return row ? toThread(row) : null;
+      } catch (error) {
+        if (!error.missing) throw error;
+        folders = false;
+      }
+    }
+    return (await conversations()).find(chat => chat.id === id) ?? null;
+  }
+
+  /** يصفّر العدّاد على الخادم حتى آخر رسالة ظهرت، إن كان فيها جديد. الفشل يعيد المحاولة مع الفتحة التالية. */
+  function markRead(conversationId, newest) {
+    const state = known.get(conversationId);
+    if (!folders || !state || (!state.unread && Date.parse(newest.createdAt) <= Date.parse(state.at ?? 0))) return;
+    known.set(conversationId, { unread: 0, at: newest.createdAt });
+    // الإرسال يصفّره على الخادم
+    if (newest.senderId === userId && !state.unread) return;
+    rpc("mark_conversation_read", { p_conversation_id: conversationId, p_seen_at: newest.createdAt }).catch(() => known.set(conversationId, { ...state, unread: state.unread || 1 }));
   }
 
   async function conversations() {
@@ -60,7 +128,7 @@ export function createRemoteInbox({ client, userId, storage }) {
         bio: profile?.bio ?? "",
         avatarUrl: profile?.avatar_url ?? null,
         accountType: profile?.account_type ?? null,
-        unread: Boolean(c.messages[0]) && c.messages[0].sender_id !== userId && seen.isNew(c.id, c.messages[0].created_at),
+        unread: Number(Boolean(c.messages[0]) && c.messages[0].sender_id !== userId && seen.isNew(c.id, c.messages[0].created_at)),
         at: c.messages[0]?.created_at ?? null,
         last: c.messages[0] && hidden.has(c.messages[0].id) ? { body: "رسالة أبلغتَ عنها" } : c.messages[0] ?? null
       };
@@ -71,7 +139,10 @@ export function createRemoteInbox({ client, userId, storage }) {
     const page = await repository.list(conversationId, options);
     const withImage = page.source === "remote" ? await images.among(page.items.filter(m => m.status === "sent").map(m => m.id)).catch(() => new Set()) : new Set();
     const newest = page.items.find(m => m.status === "sent");
-    if (!options?.cursor && newest) seen.mark(conversationId, newest.createdAt);
+    if (!options?.cursor && newest) {
+      seen.mark(conversationId, newest.createdAt);
+      if (page.source === "remote") markRead(conversationId, newest);
+    }
     return {
       ...page,
       items: hidden.filter(page.items).map(m => {
@@ -102,7 +173,11 @@ export function createRemoteInbox({ client, userId, storage }) {
     userId,
     graph: createSocialGraph({ client, userId }),
     conversations,
+    threads,
+    thread,
     messages,
+    /** طلب رسالة إلى الوارد. */
+    accept: (conversationId) => rpc("accept_message_request", { p_conversation_id: conversationId }),
     send: (conversationId, text, key) => repository.send(conversationId, text, key),
     // الإخفاء ومنع الإرسال في الاتجاهين تفرضهما قاعدة البيانات
     block: (peerId) => rpc("block_user", { p_user_id: peerId }),
