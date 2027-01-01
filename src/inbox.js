@@ -1,5 +1,6 @@
 import { initAuth } from "./auth.js";
 import { prepareMessageImage, removeAvatar, removeCover } from "./lib/avatar.js";
+import { removeCommentImages } from "./lib/clipComments.js";
 import { removeMessageImages } from "./lib/messageImages.js";
 import { removePostImages } from "./lib/remotePosts.js";
 import { hasPassword } from "./lib/emailAuth.js";
@@ -470,7 +471,7 @@ async function connect({ url, key }, use, toast, onSession) {
       // حذف الحساب لا يحذف ملفات Storage. الفشل هنا لا يمنع المستخدم من حذف حسابه
       await Promise.all([removeAvatar, removeCover].map(remove => remove(client, userId).catch(() => {})));
       // صور المنشورات خاصة، ولا يستطيع أحد حذفها بعد زوال الحساب: إن تعذّر حذفها يعيد المستخدم المحاولة
-      try { await Promise.all([removePostImages(client, userId), removeMessageImages(client, userId)]); } catch (error) { return { error }; }
+      try { await Promise.all([removePostImages(client, userId), removeMessageImages(client, userId), removeCommentImages(client, userId)]); } catch (error) { return { error }; }
       return client.rpc("delete_my_account").abortSignal(AbortSignal.timeout(15000));
     }
   });

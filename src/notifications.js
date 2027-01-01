@@ -1,5 +1,5 @@
 // جرس الهيدر: طلبات الصداقة الواردة، وقبول طلباتي، ومحادثات فيها جديد. داخل المنصة فقط: لا Push ولا Realtime.
-// المصدر my_notifications (20270118) بسؤال دوري مضبوط (lib/poller.js). قبلها: الطلبات عند الفتح، وعلامات صندوق الرسائل.
+// المصدر my_notifications (20270118)، ومعها الإشارات في التعليقات (20270122)، بسؤال دوري مضبوط (lib/poller.js). قبلها: الطلبات عند الفتح، وعلامات صندوق الرسائل.
 import { safeAvatarUrl } from "./lib/avatar.js";
 import { createPoller } from "./lib/poller.js";
 import { createProfileApi } from "./lib/publicProfiles.js";
@@ -11,9 +11,11 @@ const TIMEOUT_MS = 8000;
 const MAX_REQUESTS = 20;
 const MISSING = ["PGRST202", "42883"];
 const NO_NAME = "مستخدم";
+const mentionsMissing = new WeakSet();
 /** ما زاد عنها يُجمع في سطر واحد. */
 const SHOWN_CHATS = 3;
 const SHOWN_ACCEPTED = 2;
+const SHOWN_MENTIONS = 3;
 
 /** طلبات الصداقة المعلّقة إليّ قبل 20270118: [{ kind, ref: معرّف الحساب, name, avatarUrl }]. */
 export async function incomingRequests(client, userId) {
@@ -30,12 +32,19 @@ export async function incomingRequests(client, userId) {
 
 /** رد my_notifications دون تكرار: سطر واحد لكل نوع ومرجع. null: الدالة غير موجودة بعد. */
 export async function liveEvents(client) {
-  const { data, error } = await client.rpc("my_notifications").abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  const ask = (name) => client.rpc(name).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+  // 20270122 تضيف الإشارات إلى الأحداث نفسها في طلب واحد. قبلها يُسأل مرة ثم لا يُعاد
+  let reply = mentionsMissing.has(client) ? null : await ask("my_notifications_v2");
+  if (!reply || MISSING.includes(reply.error?.code)) {
+    mentionsMissing.add(client);
+    reply = await ask("my_notifications");
+  }
+  const { data, error } = reply;
   if (error && MISSING.includes(error.code)) return null;
   if (error) throw new Error(error.message);
   const unique = new Map(data.map(row => [`${row.kind}:${row.ref}`, row]));
   return [...unique.values()].map(row => ({
-    kind: row.kind, ref: row.ref, at: row.happened_at, name: row.display_name?.trim() || NO_NAME, avatarUrl: safeAvatarUrl(row.avatar_url)
+    kind: row.kind, ref: row.ref, target: row.target ?? null, at: row.happened_at, name: row.display_name?.trim() || NO_NAME, avatarUrl: safeAvatarUrl(row.avatar_url)
   }));
 }
 
@@ -50,7 +59,7 @@ const nameHtml = ({ name }, note) => `<span class="notify-name"><bdi>${esc(name)
  * messages وrequests وaccepted: أحداث liveEvents. unread: عدد المحادثات قبل 20270118، دون أسماء.
  * linked: المرجع مفتاح ملف، فيُفتح منه.
  */
-export function panelHtml({ messages = [], requests = [], accepted = [], unread = 0, linked = true }) {
+export function panelHtml({ messages = [], requests = [], accepted = [], mentions = [], unread = 0, linked = true }) {
   const person = (item, note) => (linked ? `<a class="notify-person" href="?u=${esc(item.ref)}" data-profile-key="${esc(item.ref)}">${face(item)}${nameHtml(item, note)}</a>`
     : `<span class="notify-person">${face(item)}${nameHtml(item, note)}</span>`);
   const row = (item, html) => `<li data-item="${esc(`${item.kind}:${item.ref}`)}">${html}</li>`;
@@ -64,11 +73,14 @@ export function panelHtml({ messages = [], requests = [], accepted = [], unread 
   const more = accepted.length - SHOWN_ACCEPTED;
   const news = accepted.slice(0, SHOWN_ACCEPTED).map(item => row(item, person(item, "قُبل طلب صداقتك"))).join("")
     + (more > 0 ? `<li><p class="muted">و${othersText(more, "شخص آخر قبل", "شخصان آخران قبلا", "آخرون قبلوا")} طلب صداقتك</p></li>` : "");
-  return chats + asks + news ? `<ul>${chats}${asks}${news}</ul>` : '<p class="muted">لا إشعارات جديدة.</p>';
+  const hidden = mentions.length - SHOWN_MENTIONS;
+  const tags = mentions.slice(0, SHOWN_MENTIONS).map(item => row(item, `<button class="notify-person" data-notify="mention" type="button">${face(item)}${nameHtml(item, "أشار إليك في تعليق")}</button>`)).join("")
+    + (hidden > 0 ? `<li><p class="muted">و${othersText(hidden, "إشارة أخرى", "إشارتان أخريان", "إشارات أخرى")} إليك</p></li>` : "");
+  return chats + asks + tags + news ? `<ul>${chats}${asks}${tags}${news}</ul>` : '<p class="muted">لا إشعارات جديدة.</p>';
 }
 
-/** onChange(): تغيّرت صداقة. onOpenChat({ start }): يفتح محادثة في صندوق الرسائل. */
-export function createNotifications({ toast, onChange, onOpenChat }) {
+/** onChange(): تغيّرت صداقة. onOpenChat({ start }): يفتح محادثة في صندوق الرسائل. onOpenMention(clipId). */
+export function createNotifications({ toast, onChange, onOpenChat, onOpenMention }) {
   const $ = (id) => document.getElementById(id);
   const [button, badge, panel, body, reload, status, inboxList] =
     ["notifyBtn", "notifyBadge", "notifyPanel", "notifyBody", "notifyReload", "notifyStatus", "inboxChats"].map($);
@@ -86,21 +98,23 @@ export function createNotifications({ toast, onChange, onOpenChat }) {
   let version = 0;
   let shownCount = 0;
 
-  const acceptedKey = () => `virmix_notify_accepted_v1:${account.userId}`;
-  const acceptedSeen = () => { try { return Date.parse(localStorage.getItem(acceptedKey())) || 0; } catch { return 0; } };
+  /** ما يُعدّ مقروءاً بفتح اللوحة، لكل نوع وقته على هذا الجهاز. */
+  const NEWS = { accepted: "virmix_notify_accepted_v1", mention: "virmix_notify_mentions_v1" };
+  const seenKey = (kind) => `${NEWS[kind]}:${account.userId}`;
+  const seenAt = (kind) => { try { return (account && Date.parse(localStorage.getItem(seenKey(kind)))) || 0; } catch { return 0; } };
 
   function current() {
     const of = (kind) => events.filter(item => item.kind === kind);
-    const seenAt = account ? acceptedSeen() : 0;
+    const news = (kind) => of(kind).filter(item => Date.parse(item.at) > seenAt(kind));
     return {
       messages: of("message").filter(item => seen.isNew(item.ref, item.at)), requests: of("request"),
-      accepted: of("accepted").filter(item => Date.parse(item.at) > seenAt), unread: live ? 0 : unread, linked: Boolean(live)
+      accepted: news("accepted"), mentions: news("mention"), unread: live ? 0 : unread, linked: Boolean(live)
     };
   }
 
   function paint({ fresh = false } = {}) {
     const groups = current();
-    const count = groups.messages.length + groups.requests.length + groups.accepted.length + groups.unread;
+    const count = groups.messages.length + groups.requests.length + groups.accepted.length + groups.mentions.length + groups.unread;
     badge.textContent = badgeText(count);
     badge.hidden = !count;
     button.setAttribute("aria-label", count ? `الإشعارات، ${count} جديدة` : "الإشعارات");
@@ -116,8 +130,13 @@ export function createNotifications({ toast, onChange, onOpenChat }) {
   }
 
   function paintPanel(groups) {
-    const known = new Set(groups.accepted.map(({ ref }) => ref));
-    const html = panelHtml({ ...groups, accepted: [...groups.accepted, ...pinned.filter(({ ref }) => !known.has(ref))] });
+    const withPinned = (list, kind) => {
+      const known = new Set(list.map(({ ref }) => ref));
+      // تعليق حُذف أو حُجب واللوحة مفتوحة: يختفي إشعاره
+      const valid = new Set(events.map(({ ref }) => ref));
+      return [...list, ...pinned.filter(item => item.kind === kind && !known.has(item.ref) && valid.has(item.ref))];
+    };
+    const html = panelHtml({ ...groups, accepted: withPinned(groups.accepted, "accepted"), mentions: withPinned(groups.mentions, "mention") });
     // سؤال دوري بلا جديد لا يلمس اللوحة: لا يضيع تركيز ولا ضغطة جارية
     if (body.dataset.html === html) return;
     body.dataset.html = html;
@@ -176,10 +195,12 @@ export function createNotifications({ toast, onChange, onOpenChat }) {
     button.classList.remove("ring");
     panel.style.top = `${document.querySelector(".topbar").getBoundingClientRect().bottom + 6}px`;
     panel.style.left = `${Math.max(8, Math.min(button.getBoundingClientRect().left, document.documentElement.clientWidth - panel.offsetWidth - 8))}px`;
-    pinned = current().accepted;
-    if (pinned.length) {
-      const last = pinned.reduce((latest, { at }) => (Date.parse(at) > Date.parse(latest) ? at : latest), pinned[0].at);
-      try { localStorage.setItem(acceptedKey(), last); } catch { /* يظهر من جديد */ }
+    const { accepted, mentions } = current();
+    pinned = [...accepted, ...mentions];
+    for (const list of [accepted, mentions]) {
+      if (!list.length) continue;
+      const last = list.reduce((latest, { at }) => (Date.parse(at) > Date.parse(latest) ? at : latest), list[0].at);
+      try { localStorage.setItem(seenKey(list[0].kind), last); } catch { /* يظهر من جديد */ }
     }
     paint();
     panel.focus({ preventScroll: true });
@@ -204,6 +225,11 @@ export function createNotifications({ toast, onChange, onOpenChat }) {
     if (act === "chat") {
       close();
       return onOpenChat({ start: async () => ref });
+    }
+    if (act === "mention") {
+      const { target: clipId } = events.find(item => item.kind === "mention" && item.ref === ref) ?? {};
+      close();
+      return clipId && onOpenMention(clipId);
     }
     row.setAttribute("aria-busy", "true");
     const from = account;

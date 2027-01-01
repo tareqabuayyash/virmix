@@ -43,7 +43,7 @@ export function showUnavailable(root) {
 /**
  * startId: يبدأ منه العرض، ودونه من ?v= في الرابط أو من أول مقطع. watch(video, id): لاحتساب المشاهدة.
  * authorOf(item): { name, avatarUrl, letter, linked, open }. onAuthor(item): يفتح صفحة الملف العام حين تكون open. حدث virmix:authors: تغيّرت الأسماء.
- * onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها.
+ * onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها. count(id) وopen(id): تعليقات الخادم، وحدث virmix:comments: تغيّرت أعدادها.
  * sound: من createSoundPref، مشترك مع الصفحة.
  * likes: { bind(item, render) } حالة إعجاب مشتركة مع الصفحة. دونها حالة مستقلة لهذا العرض.
  * saves: { has(id), toggle(item) }، ودونها يختفي زر الحفظ.
@@ -166,7 +166,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onA
     const urls = playback(item, cdnHost);
     const el = $("card").content.firstElementChild.cloneNode(true);
     const part = (name) => el.querySelector(`[data-part="${name}"]`);
-    const card = { id: item.id, el, video: null, stream: null, setState, showAuthor };
+    const card = { id: item.id, el, video: null, stream: null, setState, showAuthor, showComments };
     el.dataset.index = index;
     part("caption").append(...captionParts(item.caption).map(({ text, tag }) => {
       if (!tag) return text;
@@ -190,13 +190,14 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onA
       if (!caption.classList.contains("open")) part("expand").hidden = caption.scrollHeight <= caption.clientHeight + 1;
     }
     function showComments() {
-      const count = compact(comments.list(item.id).length);
+      if (!comments) return;
+      const count = compact(comments.count?.(item.id) ?? comments.list(item.id).length);
       part("commentCount").textContent = count;
       part("comment").setAttribute("aria-label", `تعليقات ${count}`);
     }
     showAuthor();
     part("comment").hidden = !comments;
-    if (comments) showComments();
+    showComments();
     part("profile").addEventListener("click", () => onProfile());
     part("openAuthor").addEventListener("click", () => {
       if (authorOf(item).linked) return onProfile();
@@ -294,7 +295,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onA
     });
 
     part("share").addEventListener("click", () => share(item));
-    part("comment").addEventListener("click", () => sheets.comments(item, showComments));
+    part("comment").addEventListener("click", () => { if (!comments.open?.(item.id)) sheets.comments(item, showComments); });
     part("more").addEventListener("click", () => sheets.more(item));
     return card;
   }
@@ -394,6 +395,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onA
     else if (!$("reportDialog").open && !$("blockDialog").open && $("publish").hidden) resume();
   };
   const onAuthors = () => cards.forEach(card => card.showAuthor());
+  const onComments = () => cards.forEach(card => card.showComments());
   const onOnline = () => { if (!feed.done && active >= cards.length - 3) loadMore(); };
 
   $("sound").addEventListener("click", toggleSound);
@@ -402,6 +404,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onA
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("online", onOnline);
   document.addEventListener("virmix:authors", onAuthors);
+  document.addEventListener("virmix:comments", onComments);
   showSound();
   start();
 
@@ -414,6 +417,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onA
       document.removeEventListener("visibilitychange", onVisibility);
       removeEventListener("online", onOnline);
       document.removeEventListener("virmix:authors", onAuthors);
+      document.removeEventListener("virmix:comments", onComments);
       root.removeEventListener("click", restoreSound);
       cards.forEach((card) => {
         card.setState("far");

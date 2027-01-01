@@ -83,6 +83,13 @@ export async function prepareMessageImage(file) {
   return blob;
 }
 
+/** صورة تعليق، JPEG دون موقع التصوير. الحد 512 كيلوبايت يفرضه الخادم أيضاً (20270122). */
+export async function prepareCommentImage(file) {
+  const blob = await shrink(file, POST_SIDE, POST_BYTES);
+  if (blob.size > 512 * 1024) throw avatarError("avatar_size");
+  return blob;
+}
+
 /** صورة منشور كاملة دون قص، بصيغة data: لأن المنشورات محفوظة في localStorage ومساحته نحو 5 ميغابايت. */
 export async function preparePostImage(file) {
   const blob = await shrink(file, POST_SIDE, POST_BYTES);

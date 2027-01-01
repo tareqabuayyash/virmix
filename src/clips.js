@@ -1,6 +1,8 @@
 // مقاطع MixCut المنشورة داخل الخلاصة والملف الشخصي. يقرأ فقط، عبر واجهة MixCut وعرض mixcut_cards الحاليين.
 import { badges } from "./lib/badges.js";
 import { createClipActions } from "./clipActions.js";
+import { createCommentsSheet } from "./commentsSheet.js";
+import { createClipCommentsApi, createCommentCounts } from "./lib/clipComments.js";
 import { createClipPlayer } from "./clipPlayer.js";
 import { createFeedPreview, previewAllowed } from "./feedPreview.js";
 import { createSavedClips } from "./lib/savedClips.js";
@@ -34,9 +36,9 @@ export function matchClips(clips, { tab, query = "" }) {
 
 /**
  * onChange: وصلت مقاطع أو تغيّرت حالة التحميل، فتُرسم الصفحة من جديد.
- * repost(source, comment): ينشر مشاركة في الملف. getSharedIds: معرّفات المقاطع التي شاركها المستخدم.
+ * repost(source, comment): ينشر مشاركة في الملف. reportComment: نافذة الإبلاغ كما في createCommentsSheet. getSharedIds: معرّفات المقاطع التي شاركها المستخدم.
  */
-export function createClips({ cdnHost, onChange, storage, toast, getName, sound, repost, getSharedIds = () => [] }) {
+export function createClips({ cdnHost, onChange, storage, toast, getName, sound, repost, getSharedIds = () => [], reportComment }) {
   let client = null;
   let userId = null;
   let api = null;
@@ -66,6 +68,22 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
 
   const authors = createClipAuthors({ onChange });
   const preview = createFeedPreview({ sound, watch: (video, id) => views?.watch(video, id) });
+
+  const counts = createCommentCounts({
+    onChange() {
+      createBar?.refresh();
+      // عرض MixCut المفتوح
+      globalThis.document?.dispatchEvent(new Event("virmix:comments"));
+    }
+  });
+  const sheet = createCommentsSheet({
+    toast, getName, onReport: reportComment,
+    onCount(id, change) {
+      counts.add(id, change);
+      if (change > 0) events?.mark(id, "commented");
+    }
+  });
+  const server = { get ready() { return counts.ready; }, count: counts.of, open: sheet.open };
 
   function watch(video, id) {
     views?.watch(video, id);
@@ -264,7 +282,14 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     /** يحتسب مشاهدة المقطع أينما عُرض. الزائر لا يُحتسب. */
     watch,
     likes: { bind: (item, render) => createBar.likes.bind(item, render) },
-    comments: { list: (id) => createBar.comments.list(id), add: (id, text) => createBar.comments.add(id, text) },
+    comments: {
+      list: (id) => createBar.comments.list(id), add: (id, text) => createBar.comments.add(id, text),
+      count: (id) => createBar.comments.count(id), open: (id) => createBar.comments.open(id)
+    },
+    /** تعليقات مقطع من إشعار إشارة. */
+    openComments: (id) => sheet.open(id),
+    /** بعد حظر من أي مكان. */
+    refreshComments: () => counts.refresh(),
     items: () => items,
     /** يعيد القابل للتشغيل منها. */
     setFound(list) {
@@ -313,7 +338,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       userId = nextUserId;
       authors.setClient(client);
       api = client && createApi(client);
-      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share, onComment: (id) => events?.mark(id, "commented") });
+      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share, onComment: (id) => events?.mark(id, "commented"), server });
       views = client && userId && createViewTracker({
         storage, storageKey: `virmix_views_v1:${userId}`,
         async send(id) {
@@ -321,6 +346,9 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
           if (error) throw new Error(error.message);
         }
       });
+      const comments = client && userId ? createClipCommentsApi({ client, userId }) : null;
+      counts.setApi(comments);
+      sheet.setApi(comments);
       events?.stop();
       events = client && userId ? createWatchEvents({
         async send(list) {

@@ -48,8 +48,8 @@ export function createMessageImages({ client, userId }) {
 }
 
 /** قبل حذف الحساب: حذفه لا يحذف ملفات Storage. يرمي إن تعذّر. المجلد: <المستخدم>/<المحادثة>/<الملف>. */
-export async function removeMessageImages(client, userId) {
-  const files = client.storage.from(BUCKET);
+export const createFileCleaner = (bucket) => async function removeAll(client, userId) {
+  const files = client.storage.from(bucket);
   async function names(folder) {
     const { data, error } = await files.list(folder, { limit: 100 });
     if (error && /not found/i.test(error.message ?? "")) return []; // قبل الهجرة
@@ -66,4 +66,5 @@ export async function removeMessageImages(client, userId) {
       if (removed.error || !removed.data?.length) throw fail("failed");
     }
   }
-}
+};
+export const removeMessageImages = createFileCleaner(BUCKET);
