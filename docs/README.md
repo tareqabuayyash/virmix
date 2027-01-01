@@ -17,6 +17,8 @@
 | `src/lib/postSync.js` و`src/lib/remotePosts.js` و`src/lib/postImages.js` | منشورات الحساب على كل أجهزته: المزامنة، وطلبات الخادم، والصور الخاصة |
 | `src/lib/postSafety.js` | الإبلاغ عن منشور على الخادم وحظر صاحبه |
 | `src/communityFeed.js` و`src/lib/publicPosts.js` | تبويب "المجتمع": منشورات الآخرين العامة، للمسجّلين |
+| `src/publicProfile.js` و`src/lib/profileRoute.js` و`src/lib/publicProfiles.js` | صفحة الملف العام ورابطها والمتابعة |
+| `src/search.js` | البحث على الخادم |
 | `src/profileShowcase.js` | "مقاطع مختارة" في الصفحة الشخصية |
 | `src/postInteractions.js` و`src/lib/interactions.js` | الإعجاب والتعليق على المنشورات العامة |
 | `src/lib/reposts.js` | المشاركة: منشور محلي يحمل مرجع الأصل وحده، لا نسخة منه |

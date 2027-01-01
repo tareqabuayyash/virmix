@@ -1,7 +1,6 @@
 import { initAccountMenu } from "./accountMenu.js";
 import { createAnalytics } from "./analytics.js";
 import { createClips, matchClips } from "./clips.js";
-import { createAuthorProfile } from "./authorProfile.js";
 import { createCommunityFeed, extrasHtml, linkHtml, stateHtml } from "./communityFeed.js";
 import { createSoundPref } from "./lib/soundPref.js";
 import { sharedId } from "./mixcut/core.js";
@@ -36,13 +35,19 @@ import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUser
 import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createShowcase } from "./profileShowcase.js";
+import { createPublicProfile } from "./publicProfile.js";
+import { createSearch, peopleHtml } from "./search.js";
+import { profileHref, profileSource, sameSource } from "./lib/profileRoute.js";
+import { createProfileApi } from "./lib/publicProfiles.js";
 import { createVisibilityMenu, visibilityHtml } from "./visibilityMenu.js";
 import { createPostPrefs } from "./lib/postPrefs.js";
 import { parseMedia, sharePreview } from "./lib/media.js";
 import { seedPosts, defaultProfile } from "./mocks/seed.js";
 
 let activeTab = "الكل";
-const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات"];
+/** ملف ناشر آخر، وله رابط. لا زر له في التنقل. */
+const PUBLIC_TAB = "ملف عام";
+const OTHER_PAGES = ["رسائل", "حسابي", "إعدادات", PUBLIC_TAB];
 /** لوحة داخل الصفحة الرئيسية تحل محل الخلاصة، لا صفحة مستقلة. */
 const ANALYTICS_TAB = "تحليلات";
 /** منشورات الآخرين العامة، في مكان الخلاصة. */
@@ -87,7 +92,7 @@ const analytics = createAnalytics({
 /** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
 const mixcutView = createMixcutView({
   cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, likes: clips.likes, sound, authorOf: (item) => authorOfClip(item),
-  onAuthor: (item, closed) => authorProfile.open({ clip: item.id }, closed),
+  onAuthor: (item) => openPublic({ clip: item.id }),
   repost(source, comment, item) {
     clips.remember(item);
     publishRepost(source, comment);
@@ -97,26 +102,82 @@ const mixcutView = createMixcutView({
     if (changed) clips.refresh();
   },
   onProfile() {
+    leavePublic();
     activeTab = "حسابي";
     renderFeed();
     scrollTo({ top: 0 });
   }
 });
-/** اتصال الصفحة، للزائر أيضاً. */
-let publicClient = null;
-const mixcutOpen = () => Boolean(document.querySelector(".mixcut-view[open]"));
-const authorProfile = createAuthorProfile({
-  getClient: () => publicClient, cdnHost: mixcutConfig?.cdnHost,
+// ---------- الملف العام ----------
+
+const PAGE_TITLE = document.title;
+const publicProfile = createPublicProfile({
+  root: document.getElementById("publicProfile"), cdnHost: mixcutConfig?.cdnHost,
+  toast: (message) => toast(message),
   onOpenClip: (id) => openMixcut(id),
-  onShow() {
-    for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
-    clips.preview.suspend();
+  onName: (name) => { document.title = name ? `${name} | VirMix` : PAGE_TITLE; },
+  // الرابط الثابت مكان رابط المقطع أو المنشور، دون خطوة جديدة في السجل
+  onKey(key) {
+    publicProfile.rename(key);
+    // مقطع فُتح من الملف نفسه: لا صفحة مكررة قبل الرجوع
+    if (history.state?.from === key) return history.back();
+    history.replaceState(history.state, "", profileHref({ key }));
   },
-  onHide() { if (!mixcutOpen()) clips.preview.resume(); }
+  onBack() {
+    if (history.state?.inApp) return history.back();
+    // فُتح الرابط مباشرة: لا صفحة سابقة في التطبيق
+    leavePublic();
+    activeTab = "الكل";
+    renderFeed();
+    scrollTo({ top: 0 });
+  }
 });
-document.addEventListener("click", ({ target }) => {
-  const link = target.closest(".author-link[data-author-clip], .author-link[data-author-post]");
-  if (link) authorProfile.open(link.dataset.authorPost ? { post: link.dataset.authorPost } : { clip: link.dataset.authorClip });
+
+function showPublic(source) {
+  for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
+  activeTab = PUBLIC_TAB;
+  publicProfile.open(source);
+  renderFeed();
+  scrollTo({ top: 0, behavior: "instant" });
+}
+/** صفحة جديدة في السجل. التبويب والموضع يُحفظان في الخطوة السابقة، فيعود إليهما زر الرجوع. */
+function openPublic(source) {
+  const from = activeTab === PUBLIC_TAB ? publicProfile.source?.key : null;
+  if (activeTab !== PUBLIC_TAB) history.replaceState({ ...history.state, tab: activeTab, y: scrollY }, "");
+  history.pushState({ inApp: true, from }, "", profileHref(source));
+  showPublic(source);
+}
+/** الانتقال من الملف إلى تبويب آخر: الرابط يعود إلى الصفحة الرئيسية، وزر الرجوع يعيد الملف. */
+function leavePublic() {
+  if (!profileSource(location.search)) return;
+  history.pushState({}, "", location.pathname);
+  publicProfile.close();
+}
+addEventListener("popstate", () => {
+  const source = profileSource(location.search);
+  if (source) {
+    // إغلاق عرض MixCut فوق الملف يصل هنا أيضاً
+    if (activeTab !== PUBLIC_TAB || !sameSource(source, publicProfile.source)) showPublic(source);
+    return;
+  }
+  if (activeTab !== PUBLIC_TAB) return;
+  publicProfile.close();
+  activeTab = history.state?.tab ?? "الكل";
+  renderFeed();
+  scrollTo({ top: history.state?.y ?? 0, behavior: "instant" });
+});
+document.addEventListener("click", (event) => {
+  const link = event.target.closest(".author-link[data-author-clip], .author-link[data-author-post], [data-profile-key]");
+  // رابط نتيجة البحث يُفتح في تبويب متصفح جديد كأي رابط
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  const { profileKey, authorPost, authorClip } = link.dataset;
+  openPublic(profileKey ? { key: profileKey } : authorPost ? { post: authorPost } : { clip: authorClip });
+});
+document.addEventListener("click", ({ target }) => { if (target.closest("[data-search-again]")) search.again(); });
+document.addEventListener("virmix:blocked", () => {
+  search.again();
+  publicProfile.reload();
 });
 function openMixcut(id) {
   for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
@@ -132,7 +193,10 @@ const { load: loadPosts, save: savePosts } = postStore;
 const postSync = createPostSync({
   store: postStore, storage: localStorage, getName: () => loadProfile().name, onChange: () => renderFeed()
 });
-const community = createCommunityFeed({ onChange: () => { if (activeTab === COMMUNITY_TAB) renderFeed(); } });
+const community = createCommunityFeed({ onChange: () => { if (activeTab === COMMUNITY_TAB || searching()) renderFeed(); } });
+const search = createSearch({ onChange: () => { if (activeTab === "الكل") renderFeed(); } });
+/** نتائج الخادم مع "الكل" وحده. المحفوظات تُرشَّح محلياً كما كانت. */
+const searching = () => search.active && activeTab === "الكل";
 /** الإعجاب والتعليق على المنشورات العامة. قبل 20270112 يبقى منشورك العام بتفاعله المحلي. */
 const interactions = createPostInteractions({
   toast: (message) => toast(message), getName: () => loadProfile().name,
@@ -198,7 +262,7 @@ function renderFeed() {
   document.body.classList.toggle("gated", gated);
   document.getElementById("onboardingPage").hidden = !gated;
   if (gated) {
-    for (const id of ["feedView", "inboxView", "profilePage", "settingsPage"]) document.getElementById(id).hidden = true;
+    for (const id of ["feedView", "inboxView", "profilePage", "publicProfile", "settingsPage"]) document.getElementById(id).hidden = true;
     return;
   }
   renderHeader();
@@ -207,13 +271,14 @@ function renderFeed() {
   document.getElementById("inboxView").hidden = activeTab !== "رسائل";
   document.getElementById("profilePage").hidden = activeTab !== "حسابي";
   document.getElementById("settingsPage").hidden = activeTab !== "إعدادات";
+  document.getElementById("publicProfile").hidden = activeTab !== PUBLIC_TAB;
   composer.moveTo(document.getElementById(activeTab === "حسابي" ? "profileComposer" : "homeComposer"));
   if (activeTab === "حسابي") renderProfilePage();
   if (activeTab === "إعدادات") renderModeration();
   const feed = document.getElementById("feed");
   feed.hidden = activeTab === ANALYTICS_TAB;
   // إخفاء فقط: المسودة والمرفق والرفع الجاري تبقى كما هي
-  document.getElementById("homeComposer").hidden = feed.hidden;
+  document.getElementById("homeComposer").hidden = feed.hidden || searching();
   analytics.show(feed.hidden);
   if (activeTab === COMMUNITY_TAB) return renderCommunity(feed);
   const q = queryText.trim().toLowerCase();
@@ -231,6 +296,7 @@ function renderFeed() {
   const shown = activeTab === "محفوظ"
     ? matchClips(clips.saved(), { tab: "ريلز", query: queryText })
     : matchClips(clips.items(), { tab: activeTab, query: queryText });
+  if (searching()) return renderSearch(feed, list, shown);
   const isClipTab = mixcutReady && ["الكل", "ريلز"].includes(activeTab);
   let state = "";
   if (isClipTab && clips.status === "loading") state = `<div class="card muted feed-state" role="status">جارٍ تحميل المقاطع…</div>`;
@@ -242,6 +308,36 @@ function renderFeed() {
     feed.innerHTML = order(list, shown)
       .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
   }, authorOfClip);
+  paintSharers(feed);
+  interactions.mount(feed);
+  postImages.paint(feed);
+  clips.pauseHidden();
+}
+
+function paintPublicAvatars(feed, posts) {
+  for (const post of posts) {
+    const avatar = post.avatarUrl && feed.querySelector(`.post[data-id="${CSS.escape(post.id)}"] .mini-ava`);
+    if (avatar) paintLoadedAvatar(avatar, post.avatarUrl, avatar.textContent);
+  }
+}
+
+/** نتائج الجهاز والخادم معاً. ما أخفاه القارئ أو أبلغ عنه يبقى مخفياً. */
+function renderSearch(feed, local, localClips) {
+  const posts = postPrefs.filter(moderation.filter(search.results.posts));
+  community.setFound(search.results.posts);
+  const known = new Set(localClips.map(({ id }) => id));
+  const more = clips.setFound(search.results.clips).filter(({ id }) => !known.has(id));
+  const nothing = search.status === "ready" && !posts.length && !local.length && !localClips.length && !more.length;
+  clips.mount(feed, () => {
+    feed.innerHTML = peopleHtml(search) + [...posts, ...local].map(postHtml).join("")
+      + [...localClips, ...more].map(clip => `<div data-clip="${esc(clip.id)}"></div>`).join("")
+      + (nothing ? '<div class="card muted feed-state">لا منشورات أو مقاطع مطابقة.</div>' : "");
+  }, authorOfClip);
+  for (const person of search.results.people) {
+    const avatar = person.avatar_url && feed.querySelector(`[data-profile-key="${CSS.escape(person.profile_key)}"] .mini-ava`);
+    if (avatar) paintLoadedAvatar(avatar, person.avatar_url, avatar.textContent);
+  }
+  paintPublicAvatars(feed, posts);
   paintSharers(feed);
   interactions.mount(feed);
   postImages.paint(feed);
@@ -260,10 +356,7 @@ function renderCommunity(feed) {
     feed.innerHTML = `<h2 class="community-title">منشورات المجتمع</h2>${posts.map(postHtml).join("")}${state}${more}`;
   }, authorOfClip);
   interactions.mount(feed);
-  for (const post of posts) {
-    const avatar = post.avatarUrl && feed.querySelector(`.post[data-id="${CSS.escape(post.id)}"] .mini-ava`);
-    if (avatar) paintLoadedAvatar(avatar, post.avatarUrl, avatar.textContent);
-  }
+  paintPublicAvatars(feed, posts);
   clips.pauseHidden();
 }
 
@@ -596,9 +689,11 @@ document.addEventListener("click", (e) => {
   if (!nav) return;
   // MixCut غير مفعّل: يبقى التبويب قائمة عادية بمنشورات النوع القديمة
   if (nav.dataset.tab === "ريلز" && mixcutReady) return openMixcut();
+  leavePublic();
   activeTab = nav.dataset.tab;
   // الشعار يعود إلى الرئيسية كاملة، لا إلى نتائج بحث سابق
   if (nav.id === "homeBtn") document.getElementById("q").value = queryText = "";
+  search.set(queryText);
   renderFeed();
   if (activeTab === COMMUNITY_TAB) {
     community.refresh();
@@ -622,7 +717,12 @@ document.getElementById("feed").addEventListener("click", (e) => {
 
 document.getElementById("q").addEventListener("input", (e) => {
   queryText = e.target.value;
-  if ([...OTHER_PAGES, ANALYTICS_TAB, COMMUNITY_TAB].includes(activeTab)) activeTab = "الكل"; // البحث في المنشورات فقط
+  search.set(queryText);
+  // البحث يشمل كل شيء، عدا البحث داخل المحفوظات
+  if (activeTab !== "محفوظ") {
+    leavePublic();
+    activeTab = "الكل";
+  }
   renderFeed();
 });
 
@@ -990,6 +1090,7 @@ async function onServer(action) {
 /** الخادم يحجبها من الآن، فتُزال النسخة المعروضة. */
 function dropServerPosts(matches) {
   community.drop(matches);
+  search.dropPosts(matches);
   savePosts(loadPosts().filter(post => !(serverRef(post) && matches(serverRef(post)))));
   renderFeed();
 }
@@ -1143,6 +1244,8 @@ if (readConfig(import.meta.env)) {
   if (gated) onboarding.checking();
 }
 community.setSource(null, { waiting: Boolean(postOwner()) });
+// فتح الرابط مباشرة أو تحديث الصفحة. الملف يُحمَّل مع الاتصال
+if (profileSource(location.search)) showPublic(profileSource(location.search));
 renderFeed();
 
 // تُستدعى فقط عند ضبط إعدادات Supabase. دونها يبقى الوضع المحلي كما هو.
@@ -1161,7 +1264,9 @@ function onSession({ client, account: next }) {
   community.setSource(account && createPublicPosts(client, account.userId));
   if (activeTab === COMMUNITY_TAB) community.refresh();
   postSync.setAccount(account && { userId: account.userId, remote: remotePosts });
-  publicClient = client;
+  const profiles = client && createProfileApi(client);
+  publicProfile.setApi(profiles, Boolean(account));
+  search.setApi(profiles, Boolean(account));
   clips.setClient(client, account?.userId ?? null);
   mixcutView.setClient(client, account?.userId ?? null);
   analytics.setAccount(account, true);

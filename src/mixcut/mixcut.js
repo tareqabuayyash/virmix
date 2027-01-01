@@ -42,14 +42,14 @@ export function showUnavailable(root) {
 
 /**
  * startId: يبدأ منه العرض، ودونه من ?v= في الرابط أو من أول مقطع. watch(video, id): لاحتساب المشاهدة.
- * authorOf(item): { name, avatarUrl, letter, linked, open }. onAuthor(item, closed): يفتح الملف العام حين تكون open، ويستدعي closed بعد إغلاقه. حدث virmix:authors: تغيّرت الأسماء.
+ * authorOf(item): { name, avatarUrl, letter, linked, open }. onAuthor(item): يفتح صفحة الملف العام حين تكون open. حدث virmix:authors: تغيّرت الأسماء.
  * onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها.
  * sound: من createSoundPref، مشترك مع الصفحة.
  * likes: { bind(item, render) } حالة إعجاب مشتركة مع الصفحة. دونها حالة مستقلة لهذا العرض.
  * saves: { has(id), toggle(item) }، ودونها يختفي زر الحفظ.
  * repost(source, comment, item): ينشر مشاركة المقطع في ملف المستخدم.
  * onChange: نُشر مقطع أو أُخفي، فما يعرضه غير هذا العرض صار قديماً.
- * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onAuthor?: (item: object, closed: () => void) => void, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, sound?: { on: boolean, set: Function }, repost: Function, onChange?: () => void }} options
+ * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onAuthor?: (item: object) => void, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, sound?: { on: boolean, set: Function }, repost: Function, onChange?: () => void }} options
  */
 export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onAuthor, onProfile, comments = null, saves = null, likes = null, sound = createSoundPref(localStorage), repost, onChange = () => {} }) {
   if (!cdnHost) {
@@ -200,8 +200,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onA
     part("profile").addEventListener("click", () => onProfile());
     part("openAuthor").addEventListener("click", () => {
       if (authorOf(item).linked) return onProfile();
-      card.video?.pause();
-      onAuthor(item, resume);
+      onAuthor(item);
     });
     // الخادم لا يرسل معرّف صاحب المقطع، فلا حساب تُرسل إليه المتابعة. الزر يشرح ولا يدّعي نجاحاً
     part("follow").addEventListener("click", () => toast("المتابعة من المقاطع غير متاحة بعد"));

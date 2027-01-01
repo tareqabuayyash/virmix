@@ -129,7 +129,7 @@ it("فشل المقطع: يعود زر التشغيل برسالة، ولا يب
 it("زر V: يفتح الرئيسية كاملة من أعلاها، بمساحة لمس 44", () => {
   const app = readFileSync("src/app.js", "utf8");
   expect(readFileSync("index.html", "utf8")).toMatch(/id="homeBtn" data-tab="الكل"/);
-  expect(app).toMatch(/if \(nav\.id === "homeBtn"\) document\.getElementById\("q"\)\.value = queryText = "";\s+renderFeed\(\);/);
+  expect(app).toMatch(/if \(nav\.id === "homeBtn"\) document\.getElementById\("q"\)\.value = queryText = "";\s+search\.set\(queryText\);\s+renderFeed\(\);/);
   expect(app).toMatch(/nav\.matches\("#homeBtn,[^"]*"\)\) scrollTo\(\{ top: 0 \}\)/);
   expect(readFileSync("src/home.css", "utf8")).toMatch(/\.topbar \.brand\{min-width:44px;min-height:44px/);
 });
