@@ -24,9 +24,12 @@ export function createMessageImages({ client, userId }) {
       const key = { p_conversation_id: conversationId, p_idempotency_key: idempotencyKey };
       const path = await call("prepare_message_image", key);
       const { error } = await files().upload(path, blob, { contentType: "image/jpeg", upsert: false });
-      // وصل الملف في محاولة سابقة
-      if (error && !/exists|duplicate/i.test(error.message ?? "")) throw fail("image_upload");
-      return (await call("send_image_message", { p_conversation_id: conversationId, p_body: body, p_idempotency_key: idempotencyKey })).id;
+      try {
+        return (await call("send_image_message", { p_conversation_id: conversationId, p_body: body, p_idempotency_key: idempotencyKey })).id;
+      } catch (reason) {
+        // فشل الرفع لا يُحكم به وحده: قد يكون الملف أو الرسالة وصلا في محاولة سابقة، والخادم يعرف
+        throw error && ["image_missing", "offline"].includes(reason.code) ? fail("image_upload") : reason;
+      }
     },
     /** معرّفات الرسائل التي لها صورة. قبل الهجرة أو عند انقطاع: لا شيء، ويبقى نص الرسالة. */
     async among(ids) {

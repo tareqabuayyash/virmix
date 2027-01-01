@@ -40,7 +40,7 @@ function imageHtml({ src, host }, state) {
   const box = {
     loading: '<div class="media-box remote" role="status" aria-label="جارٍ تحميل الصورة"></div>',
     failed: '<div class="media-box remote failed"></div>',
-    shown: src && `<div class="media-box remote"><img src="${esc(src)}" alt="${host ? `صورة من ${esc(host)}` : "صورة المنشور"}" referrerpolicy="no-referrer" onload="this.parentElement.classList.add('loaded')" /></div>`
+    shown: src && `<div class="media-box remote"><img src="${esc(src)}" alt="${host ? `صورة من ${esc(host)}` : "صورة المنشور"}" referrerpolicy="no-referrer" /></div>`
   }[state] ?? "";
   return `<div class="community-image">
       <button class="btn sm ghost" data-community="image" type="button" aria-expanded="${shown}">${shown ? "إخفاء الصورة" : "إظهار الصورة"}</button>

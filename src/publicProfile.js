@@ -64,7 +64,7 @@ export function clipTileHtml(clip, cdnHost) {
   const caption = clip.caption || "مقطع بلا وصف";
   const views = viewsText(clip.views_count);
   return `<li><button class="showcase-clip" data-profile-clip="${esc(clip.id)}" type="button" aria-label="تشغيل: ${esc(caption)}${views && `، ${views}`}">
-      <img src="${esc(playback(clip, cdnHost).poster)}" alt="" loading="lazy" onerror="this.remove()" />
+      <img src="${esc(playback(clip, cdnHost).poster)}" alt="" loading="lazy" data-broken="remove" />
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
       ${clip.views_count > 0 ? `<span class="showcase-views">${views}</span>` : ""}
     </button></li>`;

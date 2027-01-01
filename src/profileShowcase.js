@@ -24,7 +24,7 @@ export function showcaseHtml(picked, { expanded, poster, viewsText }) {
     const caption = clip.caption || "مقطع بلا وصف";
     const views = viewsText(clip.views_count);
     return `<li${!expanded && index >= SHOWCASE_FIRST ? " hidden" : ""}><button class="showcase-clip" data-showcase="${esc(clip.id)}" type="button" aria-label="فتح المقطع في MixCut: ${esc(caption)}${views && `، ${views}`}">
-        <img src="${esc(poster(clip))}" alt="" loading="lazy" onerror="this.remove()" />
+        <img src="${esc(poster(clip))}" alt="" loading="lazy" data-broken="remove" />
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
         ${clip.views_count > 0 ? `<span class="showcase-views">${views}</span>` : ""}
       </button></li>`;
