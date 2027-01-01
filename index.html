@@ -56,6 +56,7 @@
   <link rel="stylesheet" href="./src/repost.css" />
   <link rel="stylesheet" href="./src/comments.css" />
   <link rel="stylesheet" href="./src/inbox.css" />
+  <link rel="stylesheet" href="./src/settings.css" />
 </head>
 <body>
   <!-- data-nosnippet: نصوص الواجهة ورسائلها لا تصلح وصفاً في نتائج البحث. لا أثر له في الصفحة نفسها، ويعمل على div وsection وspan فقط -->
@@ -374,68 +375,86 @@
     <section id="publicProfile" data-nosnippet aria-label="الملف العام" hidden></section>
 
     <section id="settingsPage" data-nosnippet aria-labelledby="settingsTitle" hidden>
-      <h2 id="settingsTitle">الإعدادات</h2>
+      <div class="set-title">
+        <h2 id="settingsTitle">إعدادات الحساب</h2>
+        <p class="muted">أمان حسابك وشاراتك وبياناتك في مكان واحد.</p>
+      </div>
 
-      <p class="settings-group">الحساب</p>
       <section class="card settings-card" id="accountCard" aria-labelledby="accountTitle" hidden>
-        <h3 id="accountTitle">كلمة السر</h3>
-        <p class="muted">الحساب: <bdi id="accountEmail"></bdi></p>
-        <form class="form-card" id="passwordForm" method="post" novalidate>
-          <label for="newPassword">كلمة سر جديدة</label>
-          <div class="password-field">
-            <input id="newPassword" type="password" dir="ltr" autocomplete="new-password" aria-describedby="newPasswordError" />
-            <button class="btn sm ghost" data-reveal="newPassword" type="button" aria-pressed="false">إظهار</button>
+        <div class="set-head"><span class="set-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6zM9 11.8l2.2 2.2 4-4.2"/></svg></span><div><h3 id="accountTitle">الحساب والأمان</h3><p class="muted">بريدك للقراءة فقط. يمكنك تغيير كلمة السر من هنا.</p></div></div>
+        <div class="set-email">
+          <span class="set-label">البريد الإلكتروني</span>
+          <p class="set-readonly"><bdi id="accountEmail"></bdi></p>
+        </div>
+        <form id="passwordForm" method="post" novalidate>
+          <div class="set-fields">
+            <div>
+              <label for="newPassword">كلمة السر الجديدة</label>
+              <div class="password-box">
+                <input id="newPassword" type="password" dir="ltr" autocomplete="new-password" aria-describedby="newPasswordHint newPasswordError" />
+                <button class="reveal-icon" data-reveal="newPassword" data-reveal-name="كلمة السر الجديدة" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/><path class="eye-off" d="M4 4l16 16"/></svg></button>
+              </div>
+            </div>
+            <div>
+              <label for="confirmPassword">تأكيد كلمة السر</label>
+              <div class="password-box">
+                <input id="confirmPassword" type="password" dir="ltr" autocomplete="new-password" aria-describedby="newPasswordError" />
+                <button class="reveal-icon" data-reveal="confirmPassword" data-reveal-name="تأكيد كلمة السر" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/><path class="eye-off" d="M4 4l16 16"/></svg></button>
+              </div>
+            </div>
           </div>
-          <button class="btn sm ghost" id="savePassword" type="submit">تغيير كلمة السر</button>
+          <p class="muted" id="newPasswordHint">8 أحرف على الأقل، ولا تستخدم كلمة سر من موقع آخر.</p>
           <p class="form-error" id="newPasswordError" role="alert"></p>
+          <button class="btn set-save" id="savePassword" type="submit">حفظ التغييرات</button>
         </form>
       </section>
 
       <p class="card settings-card muted" id="accountSignedOut" hidden>تغيير كلمة السر متاح بعد <button class="link-btn" data-auth-open="signIn" type="button">تسجيل الدخول</button></p>
 
-      <p class="settings-group">الباقات</p>
       <section class="card settings-card" id="plansCard" aria-labelledby="plansTitle"></section>
 
-      <p class="settings-group">البيانات</p>
-      <section class="card settings-card" aria-labelledby="backupTitle">
-        <h3 id="backupTitle">النسخ الاحتياطي</h3>
-        <p class="muted">ملف واحد فيه منشوراتك وملفك الشخصي، تحفظه أو تنقله إلى جهاز آخر.</p>
+      <div class="set-pair">
+        <section class="card settings-card" aria-labelledby="backupTitle">
+          <div class="set-head"><span class="set-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/></svg></span><div><h3 id="backupTitle">النسخ الاحتياطي</h3><p class="muted">ملف واحد فيه منشوراتك وملفك الشخصي، تحفظه أو تنقله إلى جهاز آخر.</p></div></div>
+          <div class="settings-row">
+            <button class="btn ghost" id="exportBtn" type="button">تصدير</button>
+            <button class="btn ghost" id="importBtn" type="button">استيراد</button>
+            <input id="importFile" type="file" accept="application/json" hidden />
+          </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="legalTitle">
+          <div class="set-head"><span class="set-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M10 12h5M10 16h5"/></svg></span><div><h3 id="legalTitle">الخصوصية والشروط</h3><p class="muted">كيف نتعامل مع بياناتك، وقواعد الاستخدام.</p></div></div>
+          <nav class="settings-links" aria-labelledby="legalTitle">
+            <a href="./privacy.html">سياسة الخصوصية</a>
+            <a href="./terms.html">شروط الاستخدام</a>
+            <a href="./delete-account.html">حذف الحساب والبيانات</a>
+          </nav>
+        </section>
+      </div>
+
+      <section class="card settings-card" id="moderationBlock" aria-labelledby="hiddenTitle" hidden>
+        <div class="set-head"><span class="set-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.9 5.3A9.7 9.7 0 0 1 21 12a13 13 0 0 1-2.2 3M6.3 7.2A13 13 0 0 0 3 12a9.8 9.8 0 0 0 13 5.6M10 10a3 3 0 0 0 4 4M4 4l16 16"/></svg></span><div><h3 id="hiddenTitle">المحتوى المخفي</h3><p class="muted">ما أخفيته أو أبلغت عنه أو حظرت صاحبه على هذا الجهاز.</p></div></div>
+        <ul id="blockedList"></ul>
         <div class="settings-row">
-          <button class="btn sm ghost" id="exportBtn" type="button">تصدير</button>
-          <button class="btn sm ghost" id="importBtn" type="button">استيراد</button>
-          <input id="importFile" type="file" accept="application/json" hidden />
+          <button class="btn ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
+          <button class="btn ghost" id="showHiddenBtn" type="button">إظهار المنشورات التي أخفيتها</button>
         </div>
       </section>
 
-      <section class="card settings-card" id="moderationBlock" aria-labelledby="hiddenTitle" hidden>
-        <h3 id="hiddenTitle">المحتوى المخفي</h3>
-        <ul id="blockedList"></ul>
-        <button class="btn sm ghost" id="showReportedBtn" type="button">إظهار المنشورات المُبلَّغ عنها</button>
-        <button class="btn sm ghost" id="showHiddenBtn" type="button">إظهار المنشورات التي أخفيتها</button>
-      </section>
-
-      <section class="card settings-card" aria-labelledby="legalTitle">
-        <h3 id="legalTitle">الخصوصية والشروط</h3>
-        <nav class="settings-links" aria-labelledby="legalTitle">
-          <a href="./privacy.html">سياسة الخصوصية</a>
-          <a href="./terms.html">شروط الاستخدام</a>
-          <a href="./delete-account.html">حذف الحساب والبيانات</a>
-        </nav>
-      </section>
-
       <p class="settings-group">إجراءات لا يمكن التراجع عنها</p>
-      <section class="card settings-card" aria-labelledby="deleteAccountTitle">
-        <h3 id="deleteAccountTitle">حذف الحساب</h3>
-        <p class="muted">يحذف حسابك ورسائلك من خادم VirMix نهائياً. ومنه منشوراتك المحفوظة في حسابك. نسخة هذا الجهاز لها القسم التالي.</p>
-        <button class="btn sm ghost danger" id="deleteAccountBtn" type="button" hidden>حذف حسابي نهائياً</button>
-        <p class="muted" id="deleteAccountSignedOut">سجّل الدخول لحذف حسابك من هنا، أو اطّلع على <a href="./delete-account.html">الطرق الأخرى</a>.</p>
-      </section>
+      <div class="set-pair">
+        <section class="card settings-card set-danger" aria-labelledby="deleteAccountTitle">
+          <div class="set-head"><span class="set-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7M3 20a6.5 6.5 0 0 1 11-4.7M16 16l5 5M21 16l-5 5"/></svg></span><div><h3 id="deleteAccountTitle">حذف الحساب</h3><p class="muted">يحذف حسابك ورسائلك ومنشوراتك المحفوظة من خادم VirMix نهائياً.</p></div></div>
+          <button class="btn ghost danger" id="deleteAccountBtn" type="button" hidden>حذف حسابي نهائياً</button>
+          <p class="muted" id="deleteAccountSignedOut">سجّل الدخول لحذف حسابك من هنا، أو اطّلع على <a href="./delete-account.html">الطرق الأخرى</a>.</p>
+        </section>
 
-      <section class="card settings-card" aria-labelledby="wipeTitle">
-        <h3 id="wipeTitle">حذف بيانات هذا الجهاز</h3>
-        <p class="muted">يمسح كل ما حفظه VirMix في هذا المتصفح. لا يحذف حسابك على الخادم.</p>
-        <button class="btn sm ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
-      </section>
+        <section class="card settings-card set-danger" aria-labelledby="wipeTitle">
+          <div class="set-head"><span class="set-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></span><div><h3 id="wipeTitle">حذف بيانات هذا الجهاز</h3><p class="muted">يمسح كل ما حفظه VirMix في هذا المتصفح. لا يحذف حسابك على الخادم.</p></div></div>
+          <button class="btn ghost danger" id="clearDeviceBtn" type="button">حذف بيانات هذا الجهاز</button>
+        </section>
+      </div>
     </section>
 
     <aside class="card side-right" id="launchCard" hidden>

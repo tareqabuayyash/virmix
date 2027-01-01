@@ -9,7 +9,7 @@ const USERNAME_DELAY_MS = 400;
 /** الخطوات داخل نافذة الدخول، ومعرّف عنصر كل منها. */
 const STEPS = { welcome: "authWelcome", signIn: "credentialsForm", signUp: "signupForm", code: "codeForm" };
 const SECRET_FIELDS = [
-  "authPassword", "signupPassword", "signupConfirm", "newPassword", "authCode", "deletePassword"
+  "authPassword", "signupPassword", "signupConfirm", "newPassword", "confirmPassword", "authCode", "deletePassword"
 ];
 
 const codeError = (code) => Object.assign(new Error(code), { code });
@@ -84,7 +84,10 @@ export function initAuth({ client, toast, getInbox, deleteAccount, phoneEnabled 
     $(button.dataset.reveal).type = show ? "text" : "password";
     // أزرار الإعدادات خارج نافذة الدخول تبقى عربية
     const label = screen.contains(button) ? language : "ar";
-    button.textContent = dynamicText(label, show ? "hide" : "show");
+    const text = dynamicText(label, show ? "hide" : "show");
+    // أيقونة داخل الحقل: الاسم لقارئ الشاشة، والشكل في settings.css
+    if (button.dataset.revealName) button.setAttribute("aria-label", `${text} ${button.dataset.revealName}`);
+    else button.textContent = text;
     button.setAttribute("aria-pressed", String(show));
   }
 
@@ -331,10 +334,17 @@ export function initAuth({ client, toast, getInbox, deleteAccount, phoneEnabled 
   $("passwordForm").addEventListener("submit", (e) => {
     e.preventDefault();
     submit($("savePassword"), async () => {
+      if ($("newPassword").value !== $("confirmPassword").value) throw Object.assign(new Error(), { code: "password_mismatch", field: "confirmPassword" });
       await emailAuth.changePassword($("newPassword").value);
-      $("newPassword").value = "";
+      for (const id of ["newPassword", "confirmPassword"]) $(id).value = "";
       toast("تغيّرت كلمة السر");
-    }, (error) => { $("newPasswordError").textContent = error ? authMessage(error) : ""; });
+    }, (error, field = "newPassword") => {
+      $("newPasswordError").textContent = error ? authMessage(error) : "";
+      for (const id of ["newPassword", "confirmPassword"]) $(id).toggleAttribute("aria-invalid", false);
+      if (!error) return;
+      $(field).setAttribute("aria-invalid", "true");
+      $(field).focus();
+    }, "جارٍ الحفظ…");
   });
 
   for (const button of revealButtons) {

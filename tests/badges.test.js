@@ -57,10 +57,22 @@ it("قبل الهجرة سؤال واحد ثم صمت، والانقطاع يُ�
   expect(offline.rpc).toHaveBeenCalledTimes(2);
 });
 
-it("الباقات للعرض فقط: كل زر معطّل، ولا أداة دفع في المشروع", () => {
+it("الشارات للعرض فقط: لا زر شراء ولا سعر ولا متجر، ولا أداة دفع في المشروع", () => {
   const html = plansHtml();
-  expect(html.match(/<button[^>]* disabled>قريباً عبر المتاجر<\/button>/g)).toHaveLength(3);
-  expect(html.match(/<button/g)).toHaveLength(3);
+  expect(html.match(/قريباً عبر المتاجر/g)).toHaveLength(3);
+  expect(html.match(/<summary[^>]*>التفاصيل<\/summary>/g)).toHaveLength(3);
+  // "التفاصيل" تفتح النص داخل البطاقة: لا زر ولا رابط ولا نموذج
+  expect(html).not.toMatch(/<button|<a |<form|[$€]|ر\.س|USD|SAR|السعر|شهرياً|الأكثر طلباً|متجر VirMix|شراء|اشترك/);
+  // ثلاثة رسوم للزينة بلا ملف يُحمَّل، ومعرّفات تدرّجها لا تتكرر في الصفحة
+  expect(html.match(/class="plan-art"[^>]*aria-hidden="true"/g)).toHaveLength(3);
+  expect(html).not.toMatch(/<img|xlink|href=/);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const [, id] of html.matchAll(/url\(#(\w+)\)/g)) expect(ids).toContain(id);
+  // الشارة الفعلية بجانب الاسم تظهر في التفاصيل
+  for (const tier of ["supporter", "verified", "pro"]) expect(html).toContain(badgeHtml(tier));
+  const verified = html.slice(html.indexOf('data-plan="verified"'), html.indexOf('data-plan="pro"'));
+  expect(verified.slice(0, verified.indexOf("<details>"))).toContain("تُمنح بعد مراجعة الحساب، لا بالدفع وحده");
   const packages = JSON.parse(read("package.json"));
   expect(Object.keys({ ...packages.dependencies, ...packages.devDependencies }).join()).not.toMatch(/stripe|revenuecat|purchases|billing|admob|paypal/i);
   expect(read("src/plans.js")).not.toMatch(/fetch\(|\.rpc\(|https?:/);
