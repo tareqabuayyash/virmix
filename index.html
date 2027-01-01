@@ -388,6 +388,14 @@
         </div>
         <form id="passwordForm" method="post" novalidate>
           <div class="set-fields">
+            <div class="set-current" id="currentPasswordRow" hidden>
+              <label for="currentPassword">كلمة السر الحالية</label>
+              <div class="password-box">
+                <input id="currentPassword" type="password" dir="ltr" autocomplete="current-password" aria-describedby="currentPasswordHint newPasswordError" />
+                <button class="reveal-icon" data-reveal="currentPassword" data-reveal-name="كلمة السر الحالية" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/><path class="eye-off" d="M4 4l16 16"/></svg></button>
+              </div>
+              <p class="muted" id="currentPasswordHint">نسيتها؟ سجّل الخروج، ثم اضغط "نسيت كلمة السر؟" في شاشة الدخول.</p>
+            </div>
             <div>
               <label for="newPassword">كلمة السر الجديدة</label>
               <div class="password-box">

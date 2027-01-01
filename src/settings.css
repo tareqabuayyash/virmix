@@ -25,6 +25,7 @@
 .set-email{margin-bottom:var(--s4)}
 #settingsPage .set-readonly{margin:0;padding:11px var(--s4);border:1px solid var(--edge);border-radius:12px;background:var(--bg);font-size:15px;overflow-wrap:anywhere}
 .set-fields{display:grid;gap:var(--s4)}
+.set-current{grid-column:1/-1}
 .password-box{position:relative}
 /* 16 بكسل: لا يكبّر الآيفون الصفحة عند الكتابة. dir=ltr، فمكان الأيقونة يمين الحقل أو يساره يُحجز بالاسم */
 #passwordForm input{width:100%;min-height:48px;margin:0;padding:0 var(--s4) 0 52px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px}
@@ -35,7 +36,7 @@
 .reveal-icon:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 .reveal-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .reveal-icon[aria-pressed="true"] .eye-off{display:none}
-#settingsPage #newPasswordHint{margin:var(--s2) 0 0;font-size:13px}
+#settingsPage :is(#newPasswordHint,#currentPasswordHint){margin:var(--s2) 0 0;font-size:13px}
 #settingsPage #newPasswordError{margin:var(--s2) 0 0}
 #settingsPage #newPasswordError:empty{display:none}
 #settingsPage .set-save{display:block;min-width:180px;min-height:48px;margin-top:var(--s4);background:var(--brand);font-size:15px}

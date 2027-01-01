@@ -5,6 +5,8 @@ const TIMEOUT_MS = 15000;
 const CODE_LIFETIME_MS = 60 * 60 * 1000;
 // أقل فاصل بين رسالتين للبريد نفسه في Supabase
 const RESEND_AFTER_MS = 60 * 1000;
+/** المهلة بعد الدخول برمز لتعيين كلمة جديدة دون الحالية. */
+const CODE_ENTRY_MS = 60 * 60 * 1000;
 export const MIN_PASSWORD = 8;
 // حد خوارزمية bcrypt التي يستخدمها Supabase. الحرف العربي بايتان
 const MAX_PASSWORD_BYTES = 72;
@@ -31,6 +33,8 @@ const ERRORS = {
   email_exists: "لهذا البريد حساب. سجّل الدخول بدلاً من ذلك",
   weak_password: "كلمة السر ضعيفة أو مسرّبة سابقاً. اختر كلمة أقوى",
   same_password: "كلمة السر الجديدة مطابقة للحالية",
+  current_password_required: "اكتب كلمة السر الحالية",
+  current_password_invalid: "كلمة السر الحالية غير صحيحة",
   reauthentication_needed: "سجّل الخروج ثم ادخل من جديد لتغيير كلمة السر",
   invalid_code: "اكتب الرمز المكوّن من أرقام كما وصلك",
   code_mismatch: "الرمز غير مطابق. تأكد من أنه آخر رمز وصلك",
@@ -137,11 +141,25 @@ const PASSWORD_SET = { password_set: true };
 
 /** الدخول الحالي بكلمة سر، أو سبق تعيينها. حسابات الرمز وحده تعيد false. */
 export function hasPassword(session) {
-  if (session.user.user_metadata?.password_set === true) return true;
+  return session.user.user_metadata?.password_set === true || signInMethods(session).some(({ method }) => method === "password");
+}
+
+/** كيف بدأت الجلسة ومتى: [{ method, timestamp }] من رمز الدخول. */
+function signInMethods(session) {
   try {
     const payload = session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(payload)).amr?.some(({ method }) => method === "password") ?? false;
-  } catch { return false; }
+    return JSON.parse(atob(payload)).amr ?? [];
+  } catch { return []; }
+}
+
+/**
+ * هل يُطلب من صاحب الجلسة كلمته الحالية قبل تغييرها؟ لا، لمن لا كلمة له، ولا لمن دخل برمز قبل قليل لأنه نسيها.
+ * Supabase يعفي جلسة الرمز ما دامت مفتوحة، ولو بقيت شهوراً، لذلك تُحسب المدة هنا.
+ */
+export function needsCurrentPassword(session, now = Date.now()) {
+  const byCode = signInMethods(session).some(({ method, timestamp }) =>
+    ["otp", "magiclink", "recovery"].includes(method) && now - timestamp * 1000 < CODE_ENTRY_MS);
+  return hasPassword(session) && !byCode;
 }
 
 export const isDeletePhrase = (text) => text.trim().replace(/\s+/g, " ") === "حذف حسابي";
@@ -263,6 +281,35 @@ export function createEmailAuth(auth, now = Date.now) {
     await run(auth.updateUser({ password, data: PASSWORD_SET }));
   }
 
+  /** هوية صاحب الجلسة كما يقبلها signIn. Supabase يحفظ الرقم دون + */
+  const ownIdentifier = (user) => user?.email || (user?.phone ? `+${user.phone}` : "");
+
+  /** من الجلسة المحفوظة، دون طلب. */
+  async function asksCurrentPassword() {
+    const { data } = await auth.getSession();
+    return Boolean(data.session) && needsCurrentPassword(data.session, now());
+  }
+
+  /**
+   * تغيير كلمة السر من الإعدادات. الخادم يتحقق من الحالية بدخول جديد بها، فيصير الدخول حديثاً أيضاً كما يشترط
+   * "Secure password change"، ثم تُرسل مع الجديدة لإعداد "Require current password when updating".
+   */
+  async function replacePassword(current, password) {
+    requireNew(password);
+    if (!current) {
+      if (await asksCurrentPassword()) throw codeError("current_password_required");
+      return changePassword(password);
+    }
+    if (current === password) throw codeError("same_password");
+    const { data } = await auth.getSession();
+    try {
+      await signIn(ownIdentifier(data.session?.user), current);
+    } catch (error) {
+      throw error.code === "invalid_credentials" ? codeError("current_password_invalid") : error;
+    }
+    await run(auth.updateUser({ password, current_password: current, data: PASSWORD_SET }));
+  }
+
   /**
    * تأكيد مزدوج: العبارة، ثم كلمة السر. قاعدة البيانات تشترط دخولاً حديثاً أيضاً،
    * فإعادة الدخول هنا شرط فعلي وليست شكلية.
@@ -270,9 +317,7 @@ export function createEmailAuth(auth, now = Date.now) {
   async function deleteAccount({ password, phrase }, requestDeletion) {
     if (!isDeletePhrase(phrase)) throw codeError("delete_confirmation");
     const { data } = await auth.getSession();
-    const user = data.session?.user;
-    // Supabase يحفظ الرقم دون +
-    await signIn(user?.email || (user?.phone ? `+${user.phone}` : ""), password);
+    await signIn(ownIdentifier(data.session?.user), password);
     const { error } = await requestDeletion();
     if (error) throw codeError(["reauthentication_required", "images_failed", "account_kept", "account_unknown"].includes(error.message) ? error.message : "delete_failed");
     // الحساب لم يعد موجوداً، فرفض الخادم لتسجيل الخروج متوقع
@@ -282,7 +327,7 @@ export function createEmailAuth(auth, now = Date.now) {
   /** من هذا الجهاز فقط. */
   const signOut = () => run(auth.signOut({ scope: "local" }));
 
-  return { signIn, signUp, confirmSignup, resendConfirmation, sendCode, secondsUntilResend, verifyCode, changePassword, deleteAccount, signOut };
+  return { signIn, signUp, confirmSignup, resendConfirmation, sendCode, secondsUntilResend, verifyCode, changePassword, asksCurrentPassword, replacePassword, deleteAccount, signOut };
 }
 
 async function run(request) {
