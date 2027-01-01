@@ -80,4 +80,4 @@
 .repost-clip:hover .repost-thumb svg{background:var(--r-deep)}
 .repost-clip>span:last-child{display:-webkit-box;flex:1;min-width:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:5;font-size:14.5px;line-height:1.8;overflow-wrap:anywhere}
 /* أربعة أزرار تحت المنشور: على الهاتف الأيقونة فوق النص، فتبقى في صف واحد */
-@media(max-width:480px){:is(#feedView,#profileClips) .post:not(.clip) .act-btn{flex:1;min-width:0;flex-direction:column;gap:2px;padding-inline:2px;font-size:12px}}
+@media(max-width:480px){:is(#feedView,#profileClips,#publicPosts) .post:not(.clip) .act-btn{flex:1;min-width:0;flex-direction:column;gap:2px;padding-inline:2px;font-size:12px}}

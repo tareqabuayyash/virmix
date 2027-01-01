@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { profileHref, profileSource } from "../src/lib/profileRoute.js";
 import { createProfileApi } from "../src/lib/publicProfiles.js";
-import { clipTileHtml, followersText, profileActions } from "../src/publicProfile.js";
+import { PROFILE_TABS } from "../src/lib/profileContent.js";
+import { clipTileHtml, followersText, profileActions, PUBLIC_TABS } from "../src/publicProfile.js";
 import { createSearch, isEmailLike, peopleHtml } from "../src/search.js";
 
 const read = (path) => readFileSync(path, "utf8");
@@ -25,7 +26,20 @@ describe("الرابط", () => {
     expect(read("src/publicProfile.js")).not.toMatch(/<dialog|createElement\("dialog"\)|showModal/);
     expect(read("src/app.js")).toContain("if (profileSource(location.search)) showPublic(profileSource(location.search));");
   });
-  it("قراءة ومتابعة فقط، والوصف مهرَّب", () => {
+  it("التبويبات بأسماء الصفحة الشخصية، والمحفوظات لا تطلب شيئاً", () => {
+    expect(Object.entries(PUBLIC_TABS)).toEqual([["الكل", "الكل"], ["ريلز", "MixCut"], ["نقاش", "النقاشات"], ["محفوظ", "المحفوظات"]]);
+    expect(Object.keys(PUBLIC_TABS)).toEqual(PROFILE_TABS);
+    expect(read("src/publicProfile.js")).not.toMatch(/saved|savedClips|localStorage/);
+  });
+  it("المقطع كاملاً في 9:16 دون قص، والصفحة لا تعرض عدد أصدقاء غير معروف", () => {
+    const css = read("src/profileCard.css");
+    expect(css).toMatch(/#publicProfile \.showcase-clip img\{object-fit:contain\}/);
+    expect(css).toMatch(/\.public-actions \.btn\{[^}]*min-height:48px/);
+    // بقوة قاعدة الزر الفعّال نفسها، فلا يبدو المعطّل فعّالاً
+    expect(css).toMatch(/\.public-actions \.btn\.ghost\[aria-disabled="true"\]\{[^}]*dashed/);
+    expect(read("src/publicProfile.js")).not.toMatch(/صديقاً|friends_count/);
+  });
+  it("لا تعديل ولا نشر ولا رؤية، والوصف مهرَّب", () => {
     expect(read("src/publicProfile.js")).not.toMatch(/تعديل الملف|أنا فقط|post-visibility|openEditBtn|data-photo-pick/);
     expect(clipTileHtml({ id: "c", provider: "cloudflare", video_ref: "0".repeat(32), caption: '"><img src=x>' }, "cdn.test")).not.toContain("<img src=x>");
   });
@@ -57,10 +71,25 @@ describe("الخدمة", () => {
 
 describe("المتابعة", () => {
   const person = { profile_key: KEY, is_me: false };
-  it("لا زر في ملفك، والزائر يُرسل إلى الدخول", () => {
+  const labels = (options) => profileActions(person, { signedIn: true, following: false, ...options }).map(({ label }) => label);
+  const off = (options) => profileActions(person, { signedIn: true, following: false, ...options }).filter(action => action.off).map(({ id }) => id);
+  const relation = (friendshipStatus, isRequester = false) => ({ friendshipStatus, isRequester, isFollowing: false });
+  it("لا أزرار في ملفك، والزائر يُرسل إلى الدخول من الثلاثة", () => {
     expect(profileActions({ ...person, is_me: true }, { signedIn: true, following: false })).toEqual([]);
-    expect(profileActions(person, { signedIn: false, following: false })).toMatchObject([{ id: "follow", label: "متابعة", auth: true }]);
-    expect(profileActions(person, { signedIn: true, following: true })).toMatchObject([{ label: "متابَع", title: "إلغاء المتابعة", on: true, auth: false }]);
+    expect(profileActions(person, { signedIn: false, following: false }).map(({ id, auth, off: disabled }) => [id, auth, disabled])).toEqual([["follow", true, undefined], ["friend", true, false], ["message", true, false]]);
+  });
+  it("تسميات كل حالة، والإزالة بضغطتين", () => {
+    expect(labels({ relation: relation("none"), reachable: true })).toEqual(["متابعة", "إضافة صداقة", "رسالة"]);
+    expect(labels({ following: true, relation: relation("pending", true), reachable: true })).toEqual(["تتابع", "طلب مُرسل", "رسالة"]);
+    expect(labels({ relation: relation("pending"), reachable: true })[1]).toBe("قبول الصداقة");
+    expect(labels({ relation: relation("accepted"), reachable: true })[1]).toBe("أصدقاء");
+    expect(labels({ relation: relation("accepted"), reachable: true, confirming: true })[1]).toBe("تأكيد الإزالة");
+    expect(read("src/publicProfile.js")).not.toMatch(/\b(confirm|alert|prompt)\(/);
+  });
+  it("معرّف الحساب غير معروف: الصداقة والرسالة معطّلتان، والمتابعة تعمل", () => {
+    expect(off({})).toEqual(["friend", "message"]);
+    expect(off({ reachable: true })).toEqual(["friend"]);
+    expect(off({ relation: relation("none"), reachable: true })).toEqual([]);
   });
   it("العدد الغائب لا يُعرض صفراً", () => {
     expect([undefined, null, 0, 1, 2, 3].map(followersText)).toEqual(["", "", "لا متابِعين بعد", "متابِع واحد", "متابِعان", "3 متابِعين"]);

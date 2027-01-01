@@ -191,6 +191,19 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
   // حظر من خارج الرسائل: قائمة المحظورين والمحادثات تتحدث دون إعادة فتح الصفحة
   document.addEventListener("virmix:blocked", () => renderList());
 
+  // زر "رسالة" في الملف العام. app.js ينتقل إلى الصفحة، وهنا تُفتح المحادثة
+  document.addEventListener("virmix:message", ({ detail: { peerId } }) => guard(async () => {
+    const current = inbox;
+    if (!current?.start) return;
+    showThread(null);
+    const id = await current.start(peerId);
+    await renderList();
+    if (current !== inbox || !chatsById.has(id)) return;
+    showThread(id);
+    await renderPage();
+    text.focus({ preventScroll: true });
+  }));
+
   $("inboxBlockedList").addEventListener("click", (e) => {
     const button = e.target.closest("[data-unblock-peer]");
     if (button) guard(async () => {
@@ -300,7 +313,8 @@ async function connect({ url, key }, use, toast, onSession) {
           fullName: String(profile?.full_name ?? ""),
           wantedUsername: String(profile?.username ?? ""),
           client,
-          followCounts: next.graph.getFollowCounts
+          followCounts: next.graph.getFollowCounts,
+          graph: next.graph
         }
       });
     });
