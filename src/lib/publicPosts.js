@@ -33,6 +33,13 @@ export function createPublicPosts(client, userId) {
       if (error) throw Object.assign(new Error("image"), { code: "failed" });
       return data;
     },
+    /** منشور عام واحد من رابطه، ولو كان لك. null: غير موجود أو لا يحق للقارئ، دون تمييز. */
+    async one(id) {
+      const [row] = await run(client.from("posts").select(COLUMNS).eq("id", id).eq("visibility", "public").is("removed_at", null).limit(1));
+      if (!row || row.visibility !== "public") return null;
+      const [profile] = await run(client.rpc("public_profiles", { p_ids: [row.author_id] })).catch(() => []);
+      return toPublicPost(row, profile);
+    },
     /**
      * after: { created_at, id } لآخر صف وصل، أو null للأحدث. يعيد { posts, next }، وnext = null في الآخر.
      * authorId: منشورات شخص واحد. دونه منشورات كل الآخرين.

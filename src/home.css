@@ -199,6 +199,19 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 /* ---------- قائمة إجراءات المنشور (⋯) ---------- */
 .post-more{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-2px;margin-inline-end:-6px;border:0;border-radius:12px;background:none;color:var(--mut);cursor:pointer;transition:background .15s,color .15s}
 .post-more svg{width:22px;height:22px;fill:currentColor}
+/* الزاوية العلوية اليسرى: نسخ الرابط أقصى اليسار، وقبله ⋯ */
+.post-corner{display:flex;flex:none}
+.post-corner .post-more{margin-inline-end:0}
+.copy-link{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-2px;margin-inline-end:-6px;padding:0;border:0;border-radius:12px;background:none;color:var(--mut);cursor:pointer;transition:background .15s,color .15s}
+.copy-link svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.copy-link:hover{background:var(--tint);color:var(--brand)}
+.copy-link:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.copy-link .copy-done,.copy-link.copied .copy-idle{display:none}
+.copy-link.copied .copy-done{display:block}
+.copy-link.copied{color:var(--ok)}
+.copy-link.copied svg{stroke-width:2.4}
+/* داخل الشاشة وبلا تكبير: سفاري لا ينسخ من حقل مخفي */
+.copy-field{position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px}
 .post-more:hover,.post-more[aria-expanded="true"]{background:var(--tint);color:var(--brand)}
 .post-menu{position:fixed;z-index:50;width:236px;max-width:calc(100vw - 16px);padding:6px;border:1px solid var(--edge);border-radius:14px;background:var(--card);color:var(--txt);box-shadow:0 1px 3px rgba(74,16,44,.08),0 12px 28px -10px rgba(74,16,44,.28)}
 .post-menu[hidden],.post-submenu[hidden]{display:none}
