@@ -111,14 +111,32 @@ const mixcutView = createMixcutView({
 // ---------- الملف العام ----------
 
 const PAGE_TITLE = document.title;
+/** مفتاح الملف ← معرّف حساب وصل مع منشور عام. في الذاكرة ولهذه الجلسة، وتحتاجه الصداقة والرسالة. */
+const authorIds = new Map();
 const publicProfile = createPublicProfile({
   root: document.getElementById("publicProfile"), cdnHost: mixcutConfig?.cdnHost,
   toast: (message) => toast(message),
   onOpenClip: (id) => openMixcut(id),
+  onMessage(detail) {
+    leavePublic();
+    activeTab = "رسائل";
+    renderFeed();
+    scrollTo({ top: 0 });
+    document.dispatchEvent(new CustomEvent("virmix:message", { detail }));
+  },
+  renderPosts(list, all) {
+    const posts = postPrefs.filter(moderation.filter(all));
+    community.setFound(all);
+    list.innerHTML = posts.map(postHtml).join("");
+    interactions.mount(list);
+    paintPublicAvatars(list, posts);
+    return posts.length;
+  },
   onName: (name) => { document.title = name ? `${name} | VirMix` : PAGE_TITLE; },
   // الرابط الثابت مكان رابط المقطع أو المنشور، دون خطوة جديدة في السجل
-  onKey(key) {
+  onKey(key, userId) {
     publicProfile.rename(key);
+    if (userId) authorIds.set(key, userId);
     // مقطع فُتح من الملف نفسه: لا صفحة مكررة قبل الرجوع
     if (history.state?.from === key) return history.back();
     history.replaceState(history.state, "", profileHref({ key }));
@@ -133,19 +151,19 @@ const publicProfile = createPublicProfile({
   }
 });
 
-function showPublic(source) {
+function showPublic(source, userId = history.state?.userId ?? null) {
   for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
   activeTab = PUBLIC_TAB;
-  publicProfile.open(source);
+  publicProfile.open(source, userId);
   renderFeed();
   scrollTo({ top: 0, behavior: "instant" });
 }
 /** صفحة جديدة في السجل. التبويب والموضع يُحفظان في الخطوة السابقة، فيعود إليهما زر الرجوع. */
-function openPublic(source) {
+function openPublic(source, userId = authorIds.get(source.key) ?? null) {
   const from = activeTab === PUBLIC_TAB ? publicProfile.source?.key : null;
   if (activeTab !== PUBLIC_TAB) history.replaceState({ ...history.state, tab: activeTab, y: scrollY }, "");
-  history.pushState({ inApp: true, from }, "", profileHref(source));
-  showPublic(source);
+  history.pushState({ inApp: true, from, userId }, "", profileHref(source));
+  showPublic(source, userId);
 }
 /** الانتقال من الملف إلى تبويب آخر: الرابط يعود إلى الصفحة الرئيسية، وزر الرجوع يعيد الملف. */
 function leavePublic() {
@@ -171,8 +189,9 @@ document.addEventListener("click", (event) => {
   // رابط نتيجة البحث يُفتح في تبويب متصفح جديد كأي رابط
   if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
-  const { profileKey, authorPost, authorClip } = link.dataset;
-  openPublic(profileKey ? { key: profileKey } : authorPost ? { post: authorPost } : { clip: authorClip });
+  const { profileKey, authorPost, authorId, authorClip } = link.dataset;
+  if (authorPost) openPublic({ post: authorPost }, authorId);
+  else openPublic(profileKey ? { key: profileKey } : { clip: authorClip });
 });
 document.addEventListener("click", ({ target }) => { if (target.closest("[data-search-again]")) search.again(); });
 document.addEventListener("virmix:blocked", () => {
@@ -193,7 +212,10 @@ const { load: loadPosts, save: savePosts } = postStore;
 const postSync = createPostSync({
   store: postStore, storage: localStorage, getName: () => loadProfile().name, onChange: () => renderFeed()
 });
-const community = createCommunityFeed({ onChange: () => { if (activeTab === COMMUNITY_TAB || searching()) renderFeed(); } });
+const community = createCommunityFeed({ onChange() {
+  if (activeTab === PUBLIC_TAB) publicProfile.repaint();
+  else if (activeTab === COMMUNITY_TAB || searching()) renderFeed();
+} });
 const search = createSearch({ onChange: () => { if (activeTab === "الكل") renderFeed(); } });
 /** نتائج الخادم مع "الكل" وحده. المحفوظات تُرشَّح محلياً كما كانت. */
 const searching = () => search.active && activeTab === "الكل";
@@ -385,7 +407,7 @@ function authorOfClip({ id }) {
 
 /** صاحب الحساب إلى صفحته، وناشر منشور عام إلى ملفه العام. */
 const authorLink = (name) => `<button class="author-link" data-tab="حسابي" type="button" aria-label="الصفحة الشخصية: ${esc(name)}"></button>`;
-const publicAuthorLink = (post) => `<button class="author-link" data-author-post="${esc(serverRef(post).id)}" type="button" aria-label="الصفحة الشخصية: ${esc(post.author)}"></button>`;
+const publicAuthorLink = (post) => `<button class="author-link" data-author-post="${esc(serverRef(post).id)}" data-author-id="${esc(serverRef(post).authorId)}" type="button" aria-label="الصفحة الشخصية: ${esc(post.author)}"></button>`;
 
 const SHARE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg>`;
 /** صورة نُشرت من جهاز آخر لا نسخة منها هنا، فيملأ postImages مكانها. */
@@ -504,7 +526,7 @@ const accountMenu = initAccountMenu();
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onClipReady: clips.refresh });
 
 /** قائمتا المنشورات: الرئيسية والصفحة الشخصية. تُملأ واحدة منهما في كل وقت، فلا يتكرر منشور في الصفحة. */
-const postLists = ["feed", "profileClips"].map(id => document.getElementById(id));
+const postLists = ["feed", "profileClips", "publicPosts"].map(id => document.getElementById(id));
 
 for (const list of postLists) list.addEventListener("click", (e) => {
   const step = e.target.closest("[data-community]")?.dataset.community;
@@ -1091,6 +1113,7 @@ async function onServer(action) {
 function dropServerPosts(matches) {
   community.drop(matches);
   search.dropPosts(matches);
+  publicProfile.dropPosts(matches);
   savePosts(loadPosts().filter(post => !(serverRef(post) && matches(serverRef(post)))));
   renderFeed();
 }
@@ -1265,7 +1288,8 @@ function onSession({ client, account: next }) {
   if (activeTab === COMMUNITY_TAB) community.refresh();
   postSync.setAccount(account && { userId: account.userId, remote: remotePosts });
   const profiles = client && createProfileApi(client);
-  publicProfile.setApi(profiles, Boolean(account));
+  authorIds.clear();
+  publicProfile.setApi(profiles, account ? { graph: account.graph, posts: createPublicPosts(client, account.userId) } : {});
   search.setApi(profiles, Boolean(account));
   clips.setClient(client, account?.userId ?? null);
   mixcutView.setClient(client, account?.userId ?? null);

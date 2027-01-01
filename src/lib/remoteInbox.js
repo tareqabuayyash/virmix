@@ -88,6 +88,12 @@ export function createRemoteInbox({ client, userId, storage }) {
     unblock: (peerId) => rpc("unblock_user", { p_user_id: peerId }),
     blocked,
     report,
+    /** محادثة مع شخص، الموجودة أو جديدة. الحد اليومي (10) تفرضه القاعدة. يعيد معرّفها. */
+    async start(peerId) {
+      const { data, error } = await client.rpc("start_direct_conversation", { p_other_user_id: peerId }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+      if (error) throw Object.assign(new Error(error.message), { code: error.message });
+      return data;
+    },
     clearLocal: () => repository.clearLocal(),
     listPending: () => repository.listPending(),
     // لا يستدعيها التطبيق أبداً: تُشغَّل يدوياً من وحدة التحكم (docs/README.md)

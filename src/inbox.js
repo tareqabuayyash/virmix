@@ -12,6 +12,7 @@ import { renderProfileCard } from "./profileCard.js";
 const ERRORS = {
   empty_message: "اكتب رسالة أولاً",
   not_allowed: "لا يمكن الإرسال في هذه المحادثة",
+  profile_not_found: "هذا الحساب لم يعد متاحاً",
   rate_limited: "وصلت إلى الحد اليومي. حاول لاحقاً",
   message_too_long: `الرسالة أطول من ${MAX_MESSAGE} حرف`,
   not_saved: "تعذّر حفظ الرسالة، قد تكون مساحة التخزين ممتلئة"
@@ -191,6 +192,19 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
   // حظر من خارج الرسائل: قائمة المحظورين والمحادثات تتحدث دون إعادة فتح الصفحة
   document.addEventListener("virmix:blocked", () => renderList());
 
+  // زر "رسالة" في الملف العام. app.js ينتقل إلى الصفحة، وهنا تُفتح المحادثة
+  document.addEventListener("virmix:message", ({ detail }) => guard(async () => {
+    const current = inbox;
+    if (!current?.start) return;
+    showThread(null);
+    const id = await (detail.start ? detail.start() : current.start(detail.peerId));
+    await renderList();
+    if (current !== inbox || !chatsById.has(id)) return;
+    showThread(id);
+    await renderPage();
+    text.focus({ preventScroll: true });
+  }));
+
   $("inboxBlockedList").addEventListener("click", (e) => {
     const button = e.target.closest("[data-unblock-peer]");
     if (button) guard(async () => {
@@ -300,7 +314,8 @@ async function connect({ url, key }, use, toast, onSession) {
           fullName: String(profile?.full_name ?? ""),
           wantedUsername: String(profile?.username ?? ""),
           client,
-          followCounts: next.graph.getFollowCounts
+          followCounts: next.graph.getFollowCounts,
+          graph: next.graph
         }
       });
     });

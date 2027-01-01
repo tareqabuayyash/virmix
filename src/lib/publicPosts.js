@@ -33,10 +33,14 @@ export function createPublicPosts(client, userId) {
       if (error) throw Object.assign(new Error("image"), { code: "failed" });
       return data;
     },
-    /** after: { created_at, id } لآخر صف وصل، أو null للأحدث. يعيد { posts, next }، وnext = null في الآخر. */
-    async page(after = null) {
+    /**
+     * after: { created_at, id } لآخر صف وصل، أو null للأحدث. يعيد { posts, next }، وnext = null في الآخر.
+     * authorId: منشورات شخص واحد. دونه منشورات كل الآخرين.
+     */
+    async page(after = null, authorId = null) {
       let query = client.from("posts").select(COLUMNS).eq("visibility", "public").is("removed_at", null).neq("author_id", userId)
         .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE_SIZE);
+      if (authorId) query = query.eq("author_id", authorId);
       if (after) query = query.or(`created_at.lt."${after.created_at}",and(created_at.eq."${after.created_at}",id.lt.${after.id})`);
       const rows = await run(query);
       const authors = [...new Set(rows.map(({ author_id: id }) => id))];
