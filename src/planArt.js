@@ -1,5 +1,5 @@
 // رسوم بطاقات الشارات في الإعدادات وحدها: مصافحة، وتوثيق، وتاج. SVG داخل الصفحة، فلا ملف يُحمَّل.
-// الشارة الصغيرة بجانب الأسماء رسمها في lib/badges.js.
+// الشارة الصغيرة بجانب الأسماء نسخة مبسّطة منها في lib/badges.js: تغيير أحدهما يستلزم الآخر.
 const gradient = (id, stops, angle = 'x1="0" y1="0" x2="0" y2="1"') =>
   `<linearGradient id="${id}" ${angle}>${stops.map(([at, color]) => `<stop offset="${at}" stop-color="${color}"/>`).join("")}</linearGradient>`;
 

@@ -4,9 +4,9 @@ import { planArt } from "./planArt.js";
 
 // أول نقطة تصف الشارة الصغيرة كما تظهر بجانب الاسم، ويُعرض رسمها الفعلي بعدها
 const PLANS = [
-  { tier: "supporter", summary: "لمن يساهم في استمرار المنصة.", points: ["شارة نحاسية بجانب اسمك", "مساهمة في استمرار المنصة"] },
-  { tier: "verified", summary: "تُمنح بعد مراجعة الحساب، لا بالدفع وحده.", points: ["شارة فضية بجانب اسمك", "يراجع فريق VirMix الحساب قبل منحها"] },
-  { tier: "pro", summary: "لصنّاع المقاطع.", points: ["شارة ذهبية بجانب اسمك", "حدود الرفع تُعلن مع الإطلاق"] }
+  { tier: "supporter", summary: "لمن يساهم في استمرار المنصة.", points: ["تظهر بجانب اسمك هكذا", "مساهمة في استمرار المنصة"] },
+  { tier: "verified", summary: "تُمنح بعد مراجعة الحساب، لا بالدفع وحده.", points: ["تظهر بجانب اسمك هكذا", "يراجع فريق VirMix الحساب قبل منحها"] },
+  { tier: "pro", summary: "لصنّاع المقاطع.", points: ["تظهر بجانب اسمك هكذا", "حدود الرفع تُعلن مع الإطلاق"] }
 ];
 
 export const plansHtml = () => `<div class="set-head"><span class="set-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12M8.5 14 7 21l5-2.5L17 21l-1.5-7"/></svg></span><div><h3 id="plansTitle">شارات VirMix</h3><p class="muted">شارة تظهر بجانب اسمك. غير متاحة بعد.</p></div></div>
