@@ -274,6 +274,9 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 .ix-count,.ix-status{margin:var(--s1) var(--s3) 0;font-size:12.5px}
 .ix-count{text-align:left}
 .ix-count:empty,.ix-status:empty{display:none}
+.ix-failed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:var(--s2) var(--s3) 0;font-size:13.5px}
+.ix-failed[hidden],.post-interactions .act-btn[hidden]{display:none!important}
+.ix-failed .btn{min-height:44px}
 
 /* ---------- مقاطع MixCut في الخلاصة والملف ---------- */
 #homeComposer{margin-bottom:14px}

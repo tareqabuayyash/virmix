@@ -78,3 +78,17 @@ it("الحد نفسه في الواجهة والخادم، والتخطيط لا
   expect(css).toMatch(/\.ix-list p\{[^}]*overflow-wrap:anywhere/);
   expect(css).toMatch(/\.ix-head\{[^}]*flex-wrap:wrap/);
 });
+
+it("انقطاع عند أول سؤال لا يعني أن الخادم لا يدعم التفاعل: يُسأل من جديد", async () => {
+  const stats = vi.fn(async () => { throw Object.assign(new Error(), { code: "failed" }); });
+  const onReady = vi.fn();
+  const ui = createPostInteractions({ toast() {}, getName: () => "", onReport() {}, onReady });
+  ui.setAccount({ stats }, A);
+  expect([ui.serves("p"), ui.serves("p")]).toEqual([false, false]);
+  await vi.waitFor(() => expect(stats).toHaveBeenCalledTimes(1));
+  await new Promise(resolve => setTimeout(resolve));
+  stats.mockResolvedValue([]);
+  ui.serves("p");
+  await vi.waitFor(() => expect(onReady).toHaveBeenCalledOnce());
+  expect(ui.serves("p")).toBe(true);
+});

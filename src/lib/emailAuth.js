@@ -48,6 +48,9 @@ const ERRORS = {
   email_address_not_authorized: "لا يمكن الإرسال إلى هذا البريد حالياً",
   delete_confirmation: "اكتب عبارة التأكيد كما هي",
   reauthentication_required: "انتهت مهلة التأكيد. أعد كتابة كلمة السر",
+  images_failed: "تعذّر حذف صورك، فلم نحذف حسابك. قد يكون بعضها حُذف. تحقق من الاتصال ثم أعد المحاولة",
+  account_kept: "حُذفت صورك، لكن حسابك لم يُحذف بعد. أعد المحاولة لإكمال الحذف، أو راسلنا من صفحة حذف الحساب",
+  account_unknown: "انقطع الاتصال قبل تأكيد الحذف. أعد المحاولة: إن رُفضت كلمة السر فقد اكتمل الحذف",
   delete_failed: "تعذّر تأكيد حذف الحساب. حاول لاحقاً أو راسلنا من صفحة حذف الحساب",
   user_banned: "هذا الحساب موقوف"
 };
@@ -271,7 +274,7 @@ export function createEmailAuth(auth, now = Date.now) {
     // Supabase يحفظ الرقم دون +
     await signIn(user?.email || (user?.phone ? `+${user.phone}` : ""), password);
     const { error } = await requestDeletion();
-    if (error) throw codeError(error.message === "reauthentication_required" ? error.message : "delete_failed");
+    if (error) throw codeError(["reauthentication_required", "images_failed", "account_kept", "account_unknown"].includes(error.message) ? error.message : "delete_failed");
     // الحساب لم يعد موجوداً، فرفض الخادم لتسجيل الخروج متوقع
     await run(auth.signOut({ scope: "local" })).catch(() => {});
   }
