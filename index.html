@@ -54,6 +54,7 @@
   <link rel="stylesheet" href="./src/mixcut/mixcut.css" />
   <link rel="stylesheet" href="./src/mixcut/publish.css" />
   <link rel="stylesheet" href="./src/repost.css" />
+  <link rel="stylesheet" href="./src/inbox.css" />
 </head>
 <body>
   <!-- data-nosnippet: نصوص الواجهة ورسائلها لا تصلح وصفاً في نتائج البحث. لا أثر له في الصفحة نفسها، ويعمل على div وsection وspan فقط -->
@@ -220,8 +221,9 @@
     <section class="card" id="inboxView" data-nosnippet aria-label="الرسائل" hidden>
       <div id="inboxList">
         <div class="inbox-head">
-          <strong>الرسائل</strong>
-          </div>
+          <h2>الرسائل</h2>
+          <button class="inbox-tool" id="inboxRefresh" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4.5h-4.5"/></svg><span>تحديث</span></button>
+        </div>
         <p class="muted" id="inboxNote"></p>
         <div class="settings-row" id="inboxSignedOut" hidden>
           <button class="btn" data-auth-open="signIn" type="button">تسجيل الدخول</button>
@@ -235,17 +237,27 @@
       </div>
       <div id="inboxThread" hidden>
         <div class="inbox-head">
-          <button class="btn sm ghost" id="inboxBack" type="button">رجوع</button>
-          <button class="inbox-person" id="inboxPerson" type="button" aria-haspopup="dialog"><strong id="inboxTitle"></strong></button>
-          <button class="btn sm ghost danger" id="inboxBlock" type="button" hidden>حظر</button>
+          <button class="inbox-tool" id="inboxBack" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>رجوع</span></button>
+          <button class="inbox-person" id="inboxPerson" type="button" aria-haspopup="dialog"><span class="mini-ava" id="inboxAvatar" aria-hidden="true"></span><strong id="inboxTitle"></strong></button>
+        </div>
+        <div class="inbox-tools" role="group" aria-label="خيارات المحادثة">
+          <button class="inbox-tool" id="inboxReload" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4.5h-4.5"/></svg><span>تحديث</span></button>
+          <button class="inbox-tool" id="inboxReportChat" type="button" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6"/></svg><span>إبلاغ</span></button>
+          <button class="inbox-tool danger" id="inboxBlock" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M6.4 6.4l11.2 11.2"/></svg><span>حظر</span></button>
         </div>
         <div class="inbox-log" id="inboxLog" role="log" aria-label="رسائل المحادثة" tabindex="0">
           <button class="btn sm ghost" id="inboxOlder" type="button" hidden>رسائل أقدم</button>
           <div class="inbox-messages" id="inboxMessages"></div>
         </div>
-        <form class="composer" id="inboxForm">
-          <textarea id="inboxText" dir="rtl" rows="3" aria-label="نص الرسالة" placeholder="اكتب رسالة..."></textarea>
-          <div class="composer-foot">
+        <form class="inbox-form" id="inboxForm">
+          <div class="inbox-attachment" id="inboxAttachment" hidden>
+            <img id="inboxPreview" alt="معاينة الصورة المرفقة" />
+            <span class="muted" id="inboxAttachmentNote" role="status"></span>
+            <button class="inbox-tool danger" id="inboxDetach" type="button" aria-label="إزالة الصورة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>إزالة</span></button>
+          </div>
+          <textarea id="inboxText" dir="rtl" rows="2" aria-label="نص الرسالة" placeholder="اكتب رسالة..."></textarea>
+          <div class="inbox-foot">
+            <label class="inbox-attach" id="inboxAttach" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1M4 16l5-5 5 5 2-2 4 4"/><circle cx="15.5" cy="8.5" r="1.5"/></svg><span>صورة</span><input id="inboxFile" type="file" accept="image/png,image/jpeg,image/webp" /></label>
             <span class="muted" id="inboxCount" dir="ltr">0 / 2000</span>
             <button class="btn" id="inboxSend" type="submit" disabled>إرسال</button>
           </div>

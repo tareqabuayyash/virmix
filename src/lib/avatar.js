@@ -6,6 +6,10 @@ const SIZE = 256;
 export const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
 const POST_SIDE = 1280;
 const POST_BYTES = 250 * 1024;
+/** صورة الرسالة: هدف الضغط، والحد الذي يفرضه الخادم (20270117). */
+const MESSAGE_SIDE = 1600;
+const MESSAGE_BYTES = 400 * 1024;
+const MESSAGE_MAX_BYTES = 1024 * 1024;
 const MAX_INPUT_BYTES = 15 * 1024 * 1024;
 
 const avatarError = (code) => Object.assign(new Error(code), { code });
@@ -58,17 +62,30 @@ async function prepare(file, width, height) {
   return toJpeg(draw(bitmap, cropTo(bitmap.width, bitmap.height, width / height), width, height), 0.85);
 }
 
-/** صورة منشور كاملة دون قص، بصيغة data: لأن المنشورات محفوظة في localStorage ومساحته نحو 5 ميغابايت. */
-export async function preparePostImage(file) {
+/** كاملة دون قص، وبجودة أقل حتى تصل إلى الحجم المطلوب أو آخر درجة. */
+async function shrink(file, side, bytes) {
   const bitmap = await openImage(file);
   const { width, height } = bitmap;
-  const scale = Math.min(1, POST_SIDE / Math.max(width, height));
+  const scale = Math.min(1, side / Math.max(width, height));
   const canvas = draw(bitmap, { x: 0, y: 0, width, height }, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
   let blob;
   for (const quality of [0.82, 0.65, 0.45]) {
     blob = await toJpeg(canvas, quality);
-    if (blob.size <= POST_BYTES) break;
+    if (blob.size <= bytes) break;
   }
+  return blob;
+}
+
+/** صورة رسالة خاصة، JPEG دون موقع التصوير أو بيانات الملف. */
+export async function prepareMessageImage(file) {
+  const blob = await shrink(file, MESSAGE_SIDE, MESSAGE_BYTES);
+  if (blob.size > MESSAGE_MAX_BYTES) throw avatarError("avatar_size");
+  return blob;
+}
+
+/** صورة منشور كاملة دون قص، بصيغة data: لأن المنشورات محفوظة في localStorage ومساحته نحو 5 ميغابايت. */
+export async function preparePostImage(file) {
+  const blob = await shrink(file, POST_SIDE, POST_BYTES);
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);

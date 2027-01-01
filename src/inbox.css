@@ -1,0 +1,59 @@
+/* صندوق الرسائل: القائمة والمحادثة والمرفق. بعد styles.css وبألوان theme.css */
+#inboxView{max-width:680px;padding:var(--s4)}
+#inboxView .inbox-head{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s2)}
+#inboxList .inbox-head{justify-content:space-between}
+#inboxView h2{margin:0;font-size:19px;font-weight:800}
+#inboxNote{margin:0 0 var(--s3)}
+.inbox-tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-width:44px;min-height:44px;padding:0 var(--s3);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--card);color:var(--txt);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.inbox-tool:hover{border-color:var(--acc);color:var(--brand)}
+.inbox-tool.danger{color:var(--bad)}
+.inbox-tool[hidden],.inbox-attach[hidden],.inbox-attachment[hidden]{display:none}
+.inbox-tool svg,.inbox-attach svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.inbox-tool[aria-busy="true"]{opacity:.6;cursor:progress}
+.inbox-tools{display:flex;flex-wrap:wrap;gap:var(--s2);padding-bottom:var(--s3);border-bottom:1px solid var(--edge)}
+#inboxView .mini-ava{flex:none;width:44px;height:44px;font-size:17px;background:linear-gradient(145deg,var(--brand-bright),var(--brand));background-size:cover;background-position:center;color:#fff}
+
+/* ---------- القائمة ---------- */
+#inboxView .inbox-chat{display:flex;flex-direction:row;align-items:center;gap:var(--s3);min-height:64px;border-radius:14px}
+.inbox-chat-text{display:grid;flex:1;min-width:0}
+.inbox-chat-text>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inbox-chat time{flex:none;align-self:flex-start;color:var(--mut);font-size:12px}
+.inbox-chat.unread{border-color:var(--brand)}
+.inbox-chat.unread .inbox-last{color:var(--txt);font-weight:700}
+.inbox-new{flex:none;padding:1px 9px;border-radius:99px;background:var(--brand);color:#fff;font-size:12px;font-weight:700}
+
+/* ---------- المحادثة ---------- */
+#inboxPerson{display:flex;align-items:center;gap:var(--s2);flex:1}
+/* الرسائل تأخذ ما بقي من الشاشة، والكتابة ظاهرة تحتها */
+#inboxView .inbox-log{height:clamp(200px,calc(100dvh - 470px),560px);margin:var(--s3) 0}
+/* مع مرفق: الرسائل أقصر، فيبقى الحقل وزر الإرسال فوق الشريط السفلي */
+#inboxThread:has(.inbox-attachment:not([hidden])) .inbox-log{height:clamp(120px,calc(100dvh - 568px),460px)}
+#inboxView .inbox-msg{max-width:min(85%,420px)}
+#inboxView .inbox-msg .muted{font-size:12px}
+.inbox-msg .link-btn{min-height:44px;margin-block:-10px;font-size:12.5px}
+.inbox-body:empty{display:none}
+.inbox-image{margin-bottom:var(--s1)}
+.inbox-image img{display:block;max-width:100%;max-height:320px;border-radius:10px;object-fit:contain;background:var(--edge)}
+.inbox-image button{display:flex;align-items:center;justify-content:center;gap:var(--s2);width:200px;max-width:100%;min-height:72px;border:1px dashed var(--line);border-radius:10px;background:var(--card);color:var(--brand);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.inbox-unsent{border:1px dashed var(--bad)}
+
+/* ---------- الكتابة ---------- */
+.inbox-form{display:grid;gap:var(--s2);padding:var(--s2);border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.inbox-form:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--tint)}
+.inbox-form textarea{min-height:56px;max-height:160px;margin:0;padding:var(--s2);border:0;background:none;font-size:16px;line-height:1.6;resize:none}
+.inbox-form textarea:focus{outline:0;box-shadow:none}
+.inbox-foot{display:flex;align-items:center;gap:var(--s2)}
+#inboxCount{margin-inline-start:auto;font-size:12.5px}
+#inboxSend{min-width:88px;min-height:44px;background:var(--brand)}
+#inboxSend:disabled{opacity:.55}
+#inboxView .inbox-attach{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0;padding:0 var(--s3);border:1px solid var(--line);border-radius:12px;color:var(--brand);font-size:13.5px;font-weight:700;cursor:pointer}
+#inboxView .inbox-attach[hidden]{display:none}
+.inbox-attach:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.inbox-attach input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.inbox-attachment{display:flex;align-items:center;gap:var(--s2);padding:var(--s2);border-radius:12px;background:var(--bg)}
+.inbox-attachment img{width:72px;height:72px;border-radius:10px;object-fit:contain;background:var(--edge)}
+.inbox-attachment img:not([src]){display:none}
+.inbox-attachment .muted{flex:1;min-width:0}
+@media(max-width:600px){#inboxView{padding:var(--s3)}}
+/* 320: الأيقونة والنص معاً ما دام الصف يتسع */
+@media(max-width:359px){.inbox-tool{padding:0 var(--s2);font-size:13px}}

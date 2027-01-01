@@ -46,6 +46,8 @@ update public.reports set status = 'actioned' where target_type = 'post' and tar
 commit;
 ```
 
+لصورة رسالة مخالفة: مسارها آخر `snapshot` في البلاغ. احذف الملف من Storage ← `message-images`.
+
 لتعليق مخالف (`target_type = 'comment'`): الأمران نفسهما على `public.post_comments`.
 
 للاستعادة: `update public.posts set removed_at = null where id = 'POST_ID';`. وصورة المنشور في Storage ← `post-images`، ومسارها في `snapshot`.
