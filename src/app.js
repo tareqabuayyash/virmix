@@ -21,6 +21,7 @@ import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
 import { badges, initBadgeTips } from "./lib/badges.js";
 import { authorView } from "./lib/clipAuthors.js";
+import { commentMessage, createClipCommentsApi } from "./lib/clipComments.js";
 import { viewsText } from "./lib/viewsText.js";
 import { createInteractions, INTERACTION_ERRORS } from "./lib/interactions.js";
 import { createPostSafety, SAFETY_ERRORS, serverRef } from "./lib/postSafety.js";
@@ -80,7 +81,7 @@ const sound = createSoundPref(localStorage);
 const clips = createClips({
   cdnHost: mixcutConfig?.cdnHost, storage: localStorage, onChange: () => renderFeed(),
   toast: (message) => toast(message), getName: () => loadProfile().name,
-  repost: publishRepost, getSharedIds: () => sharedClipIds(loadPosts()), sound
+  repost: publishRepost, getSharedIds: () => sharedClipIds(loadPosts()), reportComment: reportClipComment, sound
 });
 
 const analytics = createAnalytics({
@@ -203,6 +204,7 @@ document.addEventListener("click", ({ target }) => { if (target.closest("[data-s
 document.addEventListener("virmix:blocked", () => {
   search.again();
   publicProfile.reload();
+  clips.refreshComments();
 });
 function openMixcut(id) {
   for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
@@ -543,7 +545,8 @@ function publishPost({ text, media }) {
 const accountMenu = initAccountMenu();
 const notifications = createNotifications({
   toast: (message) => toast(message), onChange: () => { if (activeTab === "حسابي") renderFeed(); },
-  onOpenChat: (detail) => openMessages(detail)
+  onOpenChat: (detail) => openMessages(detail),
+  onOpenMention: (clipId) => clips.openComments(clipId)
 });
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onClipReady: clips.refresh });
 
@@ -1165,6 +1168,29 @@ function reportComment(comment) {
       interactions.drop(({ id }) => id === comment.id);
       if (block) return blockServerAuthor({ author: name, server: { id: comment.id, authorId: comment.author_id } });
       toast("وصل بلاغك، وأُخفي التعليق");
+    }
+  });
+}
+/** تعليق على مقطع. done({ blocked }) يخفيه من اللوحة بعد رد الخادم. */
+function reportClipComment(comment, done) {
+  const name = comment.author_name?.trim() || defaultProfile.name;
+  openReport({
+    title: "الإبلاغ عن تعليق",
+    note: "يصل البلاغ ونص التعليق وصورته إلى فريق VirMix، ويختفي التعليق عندك. لا نُعلم صاحبه. الحظر يشمل المقاطع والمنشورات والرسائل بينكما أيضاً.",
+    name,
+    canBlock: true,
+    async onSend({ reason, block }) {
+      const api = createClipCommentsApi({ client: account.client, userId: account.userId });
+      try {
+        // البلاغ أولاً: بعد الحظر لا يعود التعليق معروفاً للقارئ
+        await api.report(comment.id, reason);
+        if (block) await api.block(comment.id);
+      } catch (error) {
+        return toast(commentMessage(error));
+      }
+      done({ blocked: block });
+      if (block) document.dispatchEvent(new Event("virmix:blocked"));
+      toast(block ? `حُظر ${name}. التراجع من "الرسائل"` : "وصل بلاغك، وأُخفي التعليق");
     }
   });
 }
