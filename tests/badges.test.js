@@ -1,0 +1,71 @@
+import { readFileSync } from "node:fs";
+import { expect, it, vi } from "vitest";
+import { BADGES, badgeHtml, createBadges } from "../src/lib/badges.js";
+import { plansHtml } from "../src/plans.js";
+
+const read = (path) => readFileSync(path, "utf8");
+const [A, B] = ["a", "b"].map(each => each.repeat(8));
+const fakeDoc = () => {
+  const slots = {};
+  return { slots, querySelectorAll: (selector) => { const ref = /"(.+)"/.exec(selector)[1]; return [slots[ref] ??= { innerHTML: "" }]; } };
+};
+const client = (reply) => ({ rpc: vi.fn(() => ({ abortSignal: async () => reply })) });
+const settle = () => new Promise(resolve => setTimeout(resolve, 5));
+
+it("ثلاث شارات SVG محلية لها اسم، ولا شيء لقيمة غير معروفة", () => {
+  expect(Object.keys(BADGES)).toEqual(["supporter", "verified", "pro"]);
+  for (const tier of Object.keys(BADGES)) {
+    expect(badgeHtml(tier)).toContain(`role="img" aria-label="${BADGES[tier].name}"`);
+    expect(badgeHtml(tier)).not.toMatch(/https?:|url\(|<image|<use|style=|\son\w+=| id=/);
+  }
+  expect([null, undefined, "none", "admin", "constructor", "<b>"].map(badgeHtml)).toEqual(Array(6).fill(""));
+  expect(read("src/styles.css")).toMatch(/\.badge\{[^}]*width:16px;height:16px/);
+});
+
+it("طلب واحد لكل المراجع، والشارة تملأ مكانها حين تصل، ثم تُرسم فوراً", async () => {
+  const doc = fakeDoc();
+  const badges = createBadges(doc, 0);
+  const server = client({ data: [{ ref: A, badge: "pro" }] });
+  badges.setClient(server);
+  expect(badges.slot(A)).toBe(`<span class="badge-slot" data-badge-ref="${A}"></span>`);
+  badges.slot(B);
+  badges.slot(A);
+  await settle();
+  expect(server.rpc.mock.calls).toEqual([["public_badges", { p_refs: [A, B] }]]);
+  expect(doc.slots[A].innerHTML).toBe(badgeHtml("pro"));
+  expect(badges.slot(A)).toContain('data-badge="pro"');
+  expect(badges.slot(null)).toBe("");
+  badges.setClient(null);
+  expect(badges.slot(A)).not.toContain("data-badge=");
+});
+
+it("قبل الهجرة سؤال واحد ثم صمت، والانقطاع يُعاد مع الرسم التالي", async () => {
+  const missing = client({ error: { code: "PGRST202" } });
+  const badges = createBadges(fakeDoc(), 0);
+  badges.setClient(missing);
+  badges.slot(A);
+  await settle();
+  badges.slot(B);
+  await settle();
+  expect(missing.rpc).toHaveBeenCalledTimes(1);
+  const offline = client({ error: { code: "", message: "x" } });
+  badges.setClient(offline);
+  badges.slot(A);
+  await settle();
+  badges.slot(A);
+  await settle();
+  expect(offline.rpc).toHaveBeenCalledTimes(2);
+});
+
+it("الباقات للعرض فقط: كل زر معطّل، ولا أداة دفع في المشروع", () => {
+  const html = plansHtml();
+  expect(html.match(/<button[^>]* disabled>قريباً عبر المتاجر<\/button>/g)).toHaveLength(3);
+  expect(html.match(/<button/g)).toHaveLength(3);
+  const packages = JSON.parse(read("package.json"));
+  expect(Object.keys({ ...packages.dependencies, ...packages.devDependencies }).join()).not.toMatch(/stripe|revenuecat|purchases|billing|admob|paypal/i);
+  expect(read("src/plans.js")).not.toMatch(/fetch\(|\.rpc\(|https?:/);
+});
+
+it("المكوّن نفسه في الملف والخلاصة والرسائل", () => {
+  for (const file of ["app", "clips", "publicProfile", "profileCard", "inbox"]) expect(read(`src/${file}.js`), file).toMatch(/badges\.(slot|mark)\(/);
+});

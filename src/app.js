@@ -19,6 +19,7 @@ import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { createPostStore, visibilityOf } from "./lib/posts.js";
 import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
+import { badges, initBadgeTips } from "./lib/badges.js";
 import { authorView } from "./lib/clipAuthors.js";
 import { viewsText } from "./lib/viewsText.js";
 import { createInteractions, INTERACTION_ERRORS } from "./lib/interactions.js";
@@ -33,6 +34,7 @@ import { profileBadge, statsHtml } from "./lib/profile.js";
 import { EMPTY_TEXT, profileItems } from "./lib/profileContent.js";
 import { cleanProfile, createProfileRemote, createProfileStore, savedSessionUserId } from "./lib/profileStore.js";
 import { createNotifications } from "./notifications.js";
+import { plansHtml } from "./plans.js";
 import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createShowcase } from "./profileShowcase.js";
@@ -477,7 +479,7 @@ function postHtml(p) {
         <div class="post-author">
           <div class="mini-ava"${repostOf(p) && isOwn(p) ? " data-sharer" : ""}>${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
-            <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
+            <div class="author-name" style="font-weight:700;font-size:14px"><bdi>${esc(p.author)}</bdi>${badges.slot(isOwn(p) ? account?.userId : serverRef(p)?.authorId)}</div>
             <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)} ${isWelcome(p) ? "" : visibilityHtml(visibilityOf(p), { editable: postSync.canChange(p), busy: postSync.isChanging(p.id) })}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}${serverRef(p) && !isOwn(p) ? publicAuthorLink(p) : ""}
@@ -801,6 +803,7 @@ function renderProfilePage() {
   paintCover(document.getElementById("idCover"), cover);
   photos.render({ avatar: saved?.avatarUrl, cover, canEditAvatar: Boolean(account) });
   set("idName", loadProfile().name);
+  badges.mark(document.getElementById("idBadge"), account?.userId);
   set("idBio", saved ? saved.bio : isGuest() ? "سجّل الدخول أو أنشئ حساباً لتنشر، ويبقى ملفك معك على كل أجهزتك." : "أضف اسمك ونبذة عنك");
   // هذه الصفحة لصاحب الحساب دائماً. ملفات الآخرين تُعرض في profileCard.js
   const showStats = () => {
@@ -1273,6 +1276,9 @@ adminPreviewBtn.addEventListener("click", () => {
   adminPreviewBtn.setAttribute("aria-expanded", String(!card.hidden));
 });
 
+document.getElementById("plansCard").innerHTML = plansHtml();
+initBadgeTips();
+
 document.getElementById("resetDemoBtn").addEventListener("click", () => {
   savePosts(seedPosts());
   activeTab = "الكل";
@@ -1298,6 +1304,7 @@ function onSession({ client, account: next }) {
   document.getElementById("loginBtn").hidden = Boolean(account);
   document.getElementById("headerMenuBtn").hidden = !account;
   notifications.setAccount(account);
+  badges.setClient(client);
   document.getElementById("accountEmail").textContent = account?.email ?? "";
   profileStore.setAccount(account?.userId, account?.remote);
   later.setAccount(account);

@@ -9,6 +9,7 @@ import { createLocalInbox, MAX_MESSAGE } from "./lib/localInbox.js";
 import { createRemoteInbox } from "./lib/remoteInbox.js";
 import { esc } from "./lib/text.js";
 import { paintLoadedAvatar } from "./onboarding.js";
+import { badges } from "./lib/badges.js";
 import { renderProfileCard } from "./profileCard.js";
 
 const ERRORS = {
@@ -113,7 +114,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     $("inboxChats").innerHTML = chats.map(c => `
       <button class="inbox-chat${c.unread ? " unread" : ""}" data-chat="${esc(c.id)}" type="button">
         <span class="mini-ava" aria-hidden="true">${esc(letterOf(c.name))}</span>
-        <span class="inbox-chat-text"><strong><bdi>${esc(c.name)}</bdi></strong><span class="muted inbox-last" dir="auto">${esc(c.last?.body ?? "لا رسائل بعد")}</span></span>
+        <span class="inbox-chat-text"><strong><bdi>${esc(c.name)}</bdi>${badges.slot(c.peerId)}</strong><span class="muted inbox-last" dir="auto">${esc(c.last?.body ?? "لا رسائل بعد")}</span></span>
         ${c.unread ? '<span class="inbox-new">جديد</span>' : ""}${c.at ? `<time datetime="${esc(c.at)}">${esc(shortTime(c.at))}</time>` : ""}
       </button>`).join("");
     for (const c of chats) if (c.avatarUrl) paintLoadedAvatar($("inboxChats").querySelector(`[data-chat="${CSS.escape(c.id)}"] .mini-ava`), c.avatarUrl, letterOf(c.name));
@@ -193,6 +194,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     $("inboxList").hidden = id !== null;
     $("inboxThread").hidden = id === null;
     $("inboxTitle").textContent = chat?.name ?? "";
+    badges.mark($("inboxBadge"), chat?.peerId);
     paintLoadedAvatar($("inboxAvatar"), chat?.avatarUrl, letterOf(chat?.name ?? ""));
     $("inboxAttach").hidden = !inbox?.sendImage;
     $("inboxReportChat").hidden = true;
