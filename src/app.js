@@ -45,6 +45,8 @@ const ANALYTICS_TAB = "تحليلات";
 /** منشورات الآخرين العامة، في مكان الخلاصة. */
 const COMMUNITY_TAB = "مجتمع";
 // "ريلز" قيمة محفوظة في منشورات المستخدمين، فتتغير تسميتها عند العرض فقط
+/** منشور الترحيب من التطبيق نفسه: لا رؤية له. */
+const isWelcome = ({ id }) => id.startsWith("seed-");
 const typeLabel = (type) => type === "ريلز" ? "MixCut" : type;
 let queryText = "";
 /** تبويب محتوى الصفحة الشخصية، من PROFILE_TABS. */
@@ -259,16 +261,21 @@ function order(posts, shownClips) {
   ], { now: openedAt, scores });
 }
 
-/** قاعدة البيانات لا تكشف صاحب المقطع للآخرين، فيُعرف مقطع المستخدم نفسه وحده. */
+/** للمسجّل بعد 20270113، دون من بينهما حظر. لا رابط: لا صفحة عامة للآخرين. */
+function publisherOf(id) {
+  const author = clips.author(id);
+  return author && { ...author, letter: [...author.name][0].toUpperCase(), linked: false };
+}
+/** الاسم العام يبقى للزائر، ولمن لا يكشف الخادم اسمه. */
 function authorOfClip({ id }) {
-  if (!clips.isMine(id)) return { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M", linked: false };
+  if (!clips.isMine(id)) return publisherOf(id) ?? { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M", linked: false };
   // المصدر نفسه الذي يقرأ منه renderHeader
   const saved = profileStore.get();
   const { name } = loadProfile();
   return { name, avatarUrl: saved?.avatarUrl, letter: profileBadge(saved).initial ?? name[0], linked: true };
 }
 
-/** صفحة الناشر. متاحة لصاحب الحساب فقط: لا صفحة عامة للآخرين، وصاحب مقاطعهم غير مكشوف. */
+/** صفحة الناشر. متاحة لصاحب الحساب فقط: لا صفحة عامة للآخرين. */
 const authorLink = (name) => `<button class="author-link" data-tab="حسابي" type="button" aria-label="الصفحة الشخصية: ${esc(name)}"></button>`;
 
 const SHARE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg>`;
@@ -324,7 +331,7 @@ function postHtml(p) {
           <div class="mini-ava"${repostOf(p) && isOwn(p) ? " data-sharer" : ""}>${esc((p.author[0] || "V").toUpperCase())}</div>
           <div>
             <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
-            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)} ${visibilityHtml(visibilityOf(p), { editable: postSync.canChange(p), busy: postSync.isChanging(p.id) })}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
+            <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)} ${isWelcome(p) ? "" : visibilityHtml(visibilityOf(p), { editable: postSync.canChange(p), busy: postSync.isChanging(p.id) })}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}
         </div>
@@ -419,7 +426,7 @@ for (const list of postLists) list.addEventListener("click", (e) => {
 const visibilityMenu = createVisibilityMenu({
   async onSelect(postId, value) {
     const saving = postSync.setVisibility(postId, value);
-    // الرسم الفوري استبدل الزر
+    // رسم حالة الانتظار استبدل الزر
     document.querySelector(`.post[data-id="${CSS.escape(postId)}"] [data-act="visibility"]`)?.focus({ preventScroll: true });
     if (!(await saving)) toast("تعذّر حفظ الخصوصية، أعد المحاولة");
   }
@@ -613,6 +620,17 @@ const showcase = createShowcase(document.getElementById("showcase"), {
   open: (id) => openMixcut(id), retry: clips.retryMine, poster: (clip) => clips.poster(clip), viewsText
 });
 
+/** لا جلسة في نسخة فيها حسابات. دون إعدادات الخادم يبقى الملف المحلي كما هو. */
+const isGuest = () => Boolean(readConfig(import.meta.env)) && !postOwner();
+
+/** الزائر يرى الدخول وإنشاء الحساب مكان التعديل والنشر. ما كتبه على جهازه يبقى ظاهراً. */
+function renderGuest(guest) {
+  for (const id of ["profileLoginBtn", "profileSignUpBtn"]) document.getElementById(id).hidden = !guest;
+  for (const id of ["openEditBtn", "profileComposer"]) document.getElementById(id).hidden = guest;
+  document.querySelector('[data-photo-pick="cover"]').hidden = guest;
+  if (guest) document.getElementById("profileEdit").hidden = true;
+}
+
 function renderProfilePage() {
   const saved = profileStore.get();
   const { initial } = profileBadge(saved);
@@ -625,7 +643,7 @@ function renderProfilePage() {
   paintCover(document.getElementById("idCover"), cover);
   photos.render({ avatar: saved?.avatarUrl, cover, canEditAvatar: Boolean(account) });
   set("idName", loadProfile().name);
-  set("idBio", saved ? saved.bio : "أضف اسمك ونبذة عنك");
+  set("idBio", saved ? saved.bio : isGuest() ? "سجّل الدخول أو أنشئ حساباً لتنشر، ويبقى ملفك معك على كل أجهزتك." : "أضف اسمك ونبذة عنك");
   // هذه الصفحة لصاحب الحساب دائماً. ملفات الآخرين تُعرض في profileCard.js
   const showStats = () => {
     document.getElementById("idStats").innerHTML = statsHtml({ ...followCounts, posts: posts.length + clips.mine().length });
@@ -644,14 +662,14 @@ function renderProfilePage() {
   const list = document.getElementById("profileClips");
   clips.mount(list, () => {
     const html = items.map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("");
-    list.innerHTML = !items.length ? `<div class="card muted feed-state">${EMPTY_TEXT[profileTab]}</div>`
+    list.innerHTML = !items.length ? `<div class="card muted feed-state">${isGuest() && profileTab === "الكل" ? "لا منشورات على هذا الجهاز." : EMPTY_TEXT[profileTab]}</div>`
       : grid ? `<div class="clip-grid">${html}</div>` : html;
   }, authorOfClip);
   paintSharers(list);
   interactions.mount(list);
   postImages.paint(list);
   renderAdopt();
-  document.getElementById("profileLoginBtn").hidden = accountStatus !== "signedOut";
+  renderGuest(isGuest());
   const current = account;
   current?.followCounts().then((counts) => {
     if (current !== account) return;

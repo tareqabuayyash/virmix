@@ -8,9 +8,8 @@ const SHAPES = {
 const LABELS = { private: "أنا فقط", public: "الجميع" };
 const icon = (value) => `<svg viewBox="0 0 24 24" aria-hidden="true">${SHAPES[value]}</svg>`;
 
-/** editable: زر لصاحب المنشور. وإلا أيقونة للعرض فقط. */
-export function visibilityHtml(value, { editable = false, busy = false } = {}) {
-  const label = `من يرى المنشور: ${LABELS[value]}`;
+/** editable: زر لصاحب المنشور. وإلا أيقونة للعرض فقط. busy: تغيير ينتظر الخادم، والأيقونة ما زالت للقيمة المحفوظة. */
+export function visibilityHtml(value, { editable = false, busy = false, label = `من يرى المنشور: ${LABELS[value]}` } = {}) {
   return editable
     ? `<button class="post-visibility" data-act="visibility" type="button" title="${label}" aria-label="${label}. تغيير" aria-haspopup="menu" aria-expanded="false" aria-controls="visibilityMenu"${busy ? ' aria-busy="true"' : ""}>${icon(value)}</button>`
     : `<span class="post-visibility" role="img" title="${label}" aria-label="${label}">${icon(value)}</span>`;
