@@ -2,6 +2,7 @@ import { cleanArabicText, InboxRepository } from "../generated/InboxRepository.j
 import { createSocialGraph } from "../socialGraph.js";
 import { createMessageImages, IMAGE_ONLY } from "./messageImages.js";
 import { createHiddenMessages } from "./moderation.js";
+import { createSeenChats } from "./seenChats.js";
 
 const TIMEOUT_MS = 8000;
 /** مطابق لقيد الجدول messages. */
@@ -16,14 +17,7 @@ export function createRemoteInbox({ client, userId, storage }) {
   const hidden = createHiddenMessages(storage, `virmix_inbox_hidden_v1:${userId}`);
   const images = createMessageImages({ client, userId });
 
-  /** آخر ما فُتح من كل محادثة، على هذا الجهاز وحده: الطرف الآخر لا يعرف أنك قرأت. */
-  const seenKey = `virmix_inbox_seen_v1:${userId}`;
-  function seen() {
-    try { return JSON.parse(storage.getItem(seenKey)) ?? {}; } catch { return {}; }
-  }
-  function markSeen(id, createdAt) {
-    try { storage.setItem(seenKey, JSON.stringify({ ...seen(), [id]: createdAt })); } catch { /* تبقى معلّمة جديدة */ }
-  }
+  const seen = createSeenChats(storage, userId);
 
   /** أخطاء PTxxx تصل برسالة ثابتة مثل rate_limited، وهي مفتاح نص الخطأ في الواجهة. */
   async function rpc(name, args) {
@@ -56,7 +50,6 @@ export function createRemoteInbox({ client, userId, storage }) {
     // محادثة فتحها غيرك ولم يكتب فيها شيئاً: لا تظهر لك
     const active = data.filter(c => c.messages.length || c.created_by === userId);
     const profiles = await publicProfiles(active.map(peerOf));
-    const opened = seen();
     return active.map(c => {
       const peerId = peerOf(c);
       const profile = profiles.get(peerId);
@@ -66,7 +59,7 @@ export function createRemoteInbox({ client, userId, storage }) {
         peerId,
         bio: profile?.bio ?? "",
         avatarUrl: profile?.avatar_url ?? null,
-        unread: Boolean(c.messages[0]) && c.messages[0].sender_id !== userId && !(Date.parse(opened[c.id]) >= Date.parse(c.messages[0].created_at)),
+        unread: Boolean(c.messages[0]) && c.messages[0].sender_id !== userId && seen.isNew(c.id, c.messages[0].created_at),
         at: c.messages[0]?.created_at ?? null,
         last: c.messages[0] && hidden.has(c.messages[0].id) ? { body: "رسالة أبلغتَ عنها" } : c.messages[0] ?? null
       };
@@ -77,7 +70,7 @@ export function createRemoteInbox({ client, userId, storage }) {
     const page = await repository.list(conversationId, options);
     const withImage = page.source === "remote" ? await images.among(page.items.filter(m => m.status === "sent").map(m => m.id)).catch(() => new Set()) : new Set();
     const newest = page.items.find(m => m.status === "sent");
-    if (!options?.cursor && newest) markSeen(conversationId, newest.createdAt);
+    if (!options?.cursor && newest) seen.mark(conversationId, newest.createdAt);
     return {
       ...page,
       items: hidden.filter(page.items).map(m => {
@@ -132,7 +125,7 @@ export function createRemoteInbox({ client, userId, storage }) {
     discard: (key) => repository.discard(key),
     clearLocal() {
       repository.clearLocal();
-      storage.removeItem(seenKey);
+      seen.clear();
     },
     listPending: () => repository.listPending(),
     // لا يستدعيها التطبيق أبداً: تُشغَّل يدوياً من وحدة التحكم (docs/README.md)
