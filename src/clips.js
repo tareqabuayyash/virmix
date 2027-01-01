@@ -11,6 +11,8 @@ import { createFeed, shareUrl } from "./mixcut/core.js";
 import { playback } from "./mixcut/stream.js";
 import { paintLoadedAvatar } from "./onboarding.js";
 import { openRepostSheet } from "./repostSheet.js";
+import { createClipAuthors } from "./lib/clipAuthors.js";
+import { visibilityHtml } from "./visibilityMenu.js";
 
 /** التبويبات التي تعرض المقاطع. "ريلز" هو اسم تبويب MixCut الداخلي. */
 const CLIP_TABS = ["الكل", "ريلز"];
@@ -63,6 +65,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
   const cards = new Map();
   let hurried = false;
 
+  const authors = createClipAuthors({ onChange });
   const preview = createFeedPreview({ sound, watch: (video, id) => views?.watch(video, id) });
 
   const playable = (list) => list.filter(clip => playback(clip, cdnHost));
@@ -148,6 +151,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     turn++;
     const current = turn;
     if (userId) loadMine();
+    authors.refresh();
     loadSaved();
     loadShared();
     const fresh = createFeed(api.feed);
@@ -189,7 +193,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
           <div class="mini-ava" aria-hidden="true"></div>
           <div>
             <div class="clip-author"></div>
-            <div class="muted clip-meta"><span><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi></span><span class="clip-views"></span></div>
+            <div class="muted clip-meta"><span><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi> ${visibilityHtml("public", { label: "مقطع عام: يراه الجميع" })}</span><span class="clip-views"></span></div>
           </div>
           <button class="author-link" data-tab="حسابي" type="button" hidden></button>
         </div>
@@ -267,6 +271,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
         return on;
       }
     },
+    /** ناشر مقطع لغير صاحب الحساب: { name, avatarUrl }، أو null إن لم يكشفه الخادم. */
+    author: authors.of,
     /** المقطع إن كان معروفاً للصفحة، وإلا undefined. */
     find,
     share,
@@ -285,6 +291,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       cards.clear();
       client = nextClient;
       userId = nextUserId;
+      authors.setClient(userId ? client : null);
       api = client && createApi(client);
       createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share });
       views = client && userId && createViewTracker({

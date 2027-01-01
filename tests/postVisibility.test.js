@@ -111,22 +111,22 @@ describe("التبديل", () => {
     return { server, remote, sync, shown, current: () => visibilityOf(list[0]), item: () => list[0], login: () => sync.setAccount({ userId: A, remote }) };
   }
 
-  it("يظهر فوراً ثم يُحفظ، والعودة إلى الخاص كذلك", async () => {
+  it("لا يتغير قبل تأكيد الخادم، والعودة إلى الخاص كذلك", async () => {
     const { server, sync, current, login } = setup();
     await login();
     expect(current()).toBe("private");
     const saving = sync.setVisibility(pid(1), "public");
-    expect([current(), server.visibility, sync.isChanging(pid(1))]).toEqual(["public", "private", true]);
+    expect([current(), server.visibility, sync.isChanging(pid(1))]).toEqual(["private", "private", true]);
     expect([await saving, server.visibility, current(), sync.isChanging(pid(1))]).toEqual([true, "public", "public", false]);
     expect([await sync.setVisibility(pid(1), "private"), server.visibility, current()]).toEqual([true, "private", "private"]);
   });
 
-  it("فشل الحفظ يعيد القيمة السابقة في الاتجاهين", async () => {
+  it("فشل الحفظ: القيمة المحفوظة هي الظاهرة طوال الوقت، في الاتجاهين", async () => {
     const { server, sync, shown, current, login } = setup({ fail: true });
     await login();
     shown.length = 0;
     expect(await sync.setVisibility(pid(1), "public")).toBe(false);
-    expect([shown.slice(0, 2), current()]).toEqual([["public", "private"], "private"]);
+    expect([new Set(shown), current()]).toEqual([new Set(["private"]), "private"]);
     server.fail = false;
     await sync.setVisibility(pid(1), "public");
     server.fail = true;
@@ -142,7 +142,7 @@ describe("التبديل", () => {
     expect(await sync.setVisibility(pid(1), "private")).toBe(false);
     const syncing = sync.sync();
     await vi.waitFor(() => expect(remote.list.mock.calls.length).toBeGreaterThan(1));
-    expect(current()).toBe("public");
+    expect(current()).toBe("private");
     release();
     await Promise.all([saving, syncing]);
     expect([current(), remote.setVisibility.mock.calls.length]).toEqual(["public", 1]);

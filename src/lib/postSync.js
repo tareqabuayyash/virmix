@@ -155,27 +155,23 @@ export function createPostSync({ store, storage, getName, onChange }) {
     /** هل يستطيع صاحب المنشور تغيير رؤيته الآن؟ منشور لم يصل إلى الخادم يبقى خاصاً. */
     canChange: (post) => canShare && Boolean(account) && post.owner === account.userId && post.synced === true,
     isChanging: (id) => changing.has(id),
-    /** تظهر القيمة الجديدة فوراً، وتعود السابقة إن رفض الخادم. يعيد true إن حُفظت. */
+    /** القيمة المعروضة هي المحفوظة على الخادم: لا تتغير قبل تأكيده. يعيد true إن حُفظت. */
     async setVisibility(id, value) {
       const current = account;
-      const previous = store.load().find(post => post.id === id && post.owner === current?.userId)?.visibility;
       if (!current || changing.has(id)) return false;
-      const show = (visibility) => {
-        change(id, post => [post.owner === current.userId ? { ...post, visibility } : post]);
-        onChange();
-      };
       changing.add(id);
       edits++;
       let saved = true;
       try {
-        show(value);
+        onChange();
         await current.remote.setVisibility(id, value);
       } catch { saved = false; }
       // خرج المستخدم أثناء الانتظار: قيمة الخادم تصل مع دخوله التالي
       if (account !== current) return saved;
       changing.delete(id);
       edits++;
-      show(saved ? value : previous);
+      if (saved) change(id, post => [post.owner === current.userId ? { ...post, visibility: value } : post]);
+      onChange();
       // انقطاع بعد وصول الطلب: قد يكون الخادم حفظه، فتُقرأ القيمة الفعلية
       if (!saved) sync();
       return saved;
