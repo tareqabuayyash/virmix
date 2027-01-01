@@ -175,6 +175,12 @@ export class InboxRepository {
     }
   }
 
+  /** يحذف رسالة لم تُرسل من هذا الجهاز. المُرسلة لا تتأثر. */
+  discard(idempotencyKey: string): void {
+    const kept = this.read().filter((m) => m.status === "sent" || m.idempotencyKey !== idempotencyKey);
+    try { this.storage.setItem(this.storageKey, JSON.stringify(kept)); } catch { /* تبقى ظاهرة ويُعاد الحذف */ }
+  }
+
   /** تُستدعى عند تسجيل الخروج كي لا تبقى الرسائل على الجهاز. */
   clearLocal(): void {
     this.storage.removeItem(this.storageKey);
