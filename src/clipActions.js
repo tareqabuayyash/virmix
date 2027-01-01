@@ -26,7 +26,7 @@ export function createClipComments(storage) {
 }
 
 /** setLike(id, liked) من واجهة MixCut. getName: اسم صاحب التعليق. signedIn: الإعجاب يحتاج حساباً. share(clip): لوحة المشاركة. */
-export function createClipActions({ setLike, signedIn, storage, toast, getName, share }) {
+export function createClipActions({ setLike, signedIn, storage, toast, getName, share, onComment = () => {} }) {
   const comments = createClipComments(storage);
   /** حالة واحدة لكل مقطع، تشترك فيها بطاقتاه في الخلاصة والملف، وعرض MixCut. */
   const clips = new Map();
@@ -95,6 +95,7 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName, 
       const input = el.querySelector("input");
       try {
         comments.add(clip.id, { author: getName(), text: input.value });
+        onComment(clip.id);
       } catch {
         return toast("لم يُحفظ التعليق: مساحة المتصفح ممتلئة");
       }
@@ -123,6 +124,7 @@ export function createClipActions({ setLike, signedIn, storage, toast, getName, 
     list: comments.list,
     add(id, text) {
       comments.add(id, { author: getName(), text });
+      onComment(id);
       clips.get(id)?.bars.forEach(bar => bar.render());
     }
   };
