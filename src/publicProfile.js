@@ -3,7 +3,8 @@ import { esc } from "./lib/text.js";
 import { viewsText } from "./lib/viewsText.js";
 import { createLike } from "./mixcut/core.js";
 import { playback } from "./mixcut/stream.js";
-import { paintLoadedAvatar } from "./onboarding.js";
+import { paintCover, paintLoadedAvatar } from "./onboarding.js";
+import { relationOf } from "./lib/publicProfiles.js";
 import { planAction } from "./profileCard.js";
 
 const NO_NAME = "مستخدم";
@@ -40,7 +41,7 @@ function friendView(relation) {
 /**
  * أزرار رأس الملف: { id, icon, label, title, on, auth, off }. auth: يفتح الدخول للزائر. off: معطّل مع سبب.
  * فارغة: ملف المستخدم نفسه، أو خادم قبل 20270115. المحظور لا يصل إلى هنا: الخادم لا يعيد ملفه.
- * relation: حالة الصداقة من socialGraph. reachable: معرّف الحساب معروف، فالصداقة والرسالة تحتاجانه.
+ * relation: حالة الصداقة من socialGraph. reachable: الخادم يقبل الصداقة والرسالة بمفتاح الملف (20270116)، أو معرّف الحساب معروف.
  */
 export function profileActions(person, { signedIn, following, relation = null, reachable = false, confirming = false }) {
   if (!person.profile_key || person.is_me) return [];
@@ -73,7 +74,7 @@ const MARKUP = `
   <div class="public-bar"><button class="public-back" data-public="back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع</button></div>
   <div class="card feed-state" data-public="state"><p class="muted" data-public="message" role="status"></p><button class="btn sm ghost" data-public="retry" type="button" hidden>إعادة المحاولة</button></div>
   <article class="card public-card" data-public="card" hidden>
-    <div class="cover"></div>
+    <div class="cover" data-public="cover"></div>
     <div class="public-head">
       <div class="avatar" data-public="avatar" aria-hidden="true"></div>
       <div class="public-names">
@@ -103,17 +104,23 @@ const MARKUP = `
   </section>
   <p class="card muted public-empty" data-public="private" hidden>المحفوظات خاصة بصاحب الحساب، ولا يراها أحد غيره.</p>`;
 
+const FRIENDS = { one: "صديق واحد", two: "صديقان", few: "أصدقاء", many: "صديقاً", other: "صديق" };
 const FOLLOWERS = { one: "متابِع واحد", two: "متابِعان", few: "متابِعين", many: "متابِعاً", other: "متابِع" };
+function countText(count, words) {
+  const form = new Intl.PluralRules("ar").select(count);
+  return count < 3 ? words[form] : `${count.toLocaleString("ar", { notation: "compact" })} ${words[form]}`;
+}
 /** "3 متابِعين". عدد غائب (قبل 20270115): نص فارغ، لا صفر مختلق. */
 export function followersText(count) {
   if (!Number.isInteger(count) || count < 0) return "";
   if (!count) return "لا متابِعين بعد";
-  const form = new Intl.PluralRules("ar").select(count);
-  return count < 3 ? FOLLOWERS[form] : `${count.toLocaleString("ar", { notation: "compact" })} ${FOLLOWERS[form]}`;
+  return countText(count, FOLLOWERS);
 }
+/** "45 صديقاً". الغائب والصفر: نص فارغ. */
+export const friendsText = (count) => (Number.isInteger(count) && count > 0 ? countText(count, FRIENDS) : "");
 
 /**
- * onKey(key, userId): عُرف الرابط الثابت. onName(name): لعنوان الصفحة، أو null. onMessage(userId): فتح المحادثة.
+ * onKey(key, userId): عُرف الرابط الثابت. onName(name): لعنوان الصفحة، أو null. onMessage({ peerId } أو { start }): فتح المحادثة. start تعيد معرّفها.
  * renderPosts(list, posts): يرسم منشورات المجتمع بأزرارها، ويعيد عدد ما ظهر بعد إخفاءات القارئ.
  */
 export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, onKey, onName, onMessage, renderPosts }) {
@@ -127,10 +134,12 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
   let next = null;
   let follow = null;
   let shown = { liked: false, count: null };
-  /** معرّف الحساب إن وصل القارئ من منشور عام. الخادم لا يكشفه من مقطع أو رابط أو بحث. */
+  /** معرّف الحساب إن وصل القارئ من منشور عام. لا يُستخدم إلا قبل 20270116. */
   let userId = null;
   /** socialGraph للمسجّل. */
-  let graph = null;
+  let ownGraph = null;
+  /** رد profile_social، أو null قبل 20270116. */
+  let social = null;
   let relation = null;
   let friendBusy = false;
   let confirming = false;
@@ -153,6 +162,14 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
 
   const nameOf = () => person.display_name?.trim() || NO_NAME;
 
+  /** طريق الصداقة والرسالة والمنشورات: بمفتاح الملف، أو بمعرّف الحساب قبل 20270116، أو null. */
+  function link() {
+    if (!signedIn || !person || person.is_me) return null;
+    const key = person.profile_key;
+    if (social) return { graph: api.graph, id: key, page: (after) => api.posts(key, after), message: { start: () => api.chat(key) } };
+    return userId && { graph: ownGraph, id: userId, page: (after) => postSource.page(after, userId), message: { peerId: userId } };
+  }
+
   function paintTab() {
     for (const button of root.querySelectorAll("[data-public-tab]")) button.setAttribute("aria-pressed", String(button.dataset.publicTab === tab));
     const clipsEmpty = !$("grid").children.length;
@@ -169,7 +186,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     const visible = renderPosts(root.querySelector("#publicPosts"), posts.filter(({ type }) => tab !== "نقاش" || type === "نقاش"));
     $("postsNote").textContent = !signedIn ? "سجّل الدخول لقراءة النقاشات العامة."
       : person.is_me ? "منشوراتك ونقاشاتك في صفحة حسابي."
-        : !userId ? "النقاشات لا تُعرض من هذا الرابط بعد. تجدها في تبويب المجتمع."
+        : !link() ? "النقاشات لا تُعرض من هذا الرابط بعد. تجدها في تبويب المجتمع."
           : postStatus === "loading" ? "جارٍ التحميل…" : postStatus === "error" ? "تعذّر تحميل المنشورات."
             : visible ? "" : nextPosts ? "لا نقاشات في أحدث المنشورات." : "لا نقاشات عامة بعد.";
     $("morePosts").textContent = postStatus === "error" ? "إعادة المحاولة" : "عرض منشورات أقدم";
@@ -177,12 +194,13 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
   }
 
   async function loadPosts() {
-    if (!postSource || !userId || person.is_me || postStatus === "loading") return;
+    const route = link();
+    if (!route || postStatus === "loading") return;
     const mine = person;
     postStatus = "loading";
     paintTab();
     try {
-      const page = await postSource.page(nextPosts, userId);
+      const page = await route.page(nextPosts);
       if (person !== mine) return;
       const known = new Set(posts.map(({ id }) => id));
       posts = [...posts, ...page.posts.filter(({ id }) => !known.has(id))];
@@ -196,9 +214,10 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
   }
 
   async function loadRelation() {
-    if (!graph || !userId || person.is_me) return;
+    const route = link();
+    if (!route) return;
     const mine = person;
-    const found = await graph.getRelationshipState(userId).catch(() => null);
+    const found = social ? relationOf(social.friendship) : await route.graph.getRelationshipState(route.id).catch(() => null);
     if (person !== mine) return;
     relation = found;
     paintFollow();
@@ -214,7 +233,8 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     }
     const mine = person;
     const before = relation;
-    const { next: wanted, run } = planAction("friend", relation, graph, userId);
+    const { graph, id } = link();
+    const { next: wanted, run } = planAction("friend", relation, graph, id);
     confirming = false;
     friendBusy = true;
     relation = wanted;
@@ -222,18 +242,25 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     let failure = null;
     try { await run(); } catch (error) { failure = error; }
     // طلبان متقابلان أو تغيير من جهاز آخر: الخادم هو المرجع
-    const actual = await graph.getRelationshipState(userId).catch(() => (failure ? before : wanted));
+    const actual = await graph.getRelationshipState(id).catch(() => (failure ? before : wanted));
     friendBusy = false;
     if (person !== mine) return;
     relation = actual;
     paintFollow();
+    // العدد يتغير مع القبول والإزالة وحدهما
+    if (social && !failure) {
+      const change = Number(actual.friendshipStatus === "accepted") - Number(before.friendshipStatus === "accepted");
+      social = { ...social, friends_count: Math.max(0, social.friends_count + change) };
+      paintFollow();
+    }
+    if (failure?.code === "profile_not_found") return load();
     if (failure) toast(FRIEND_ERRORS[failure.code] ?? "تعذّر الاتصال، ولم يتغير شيء");
   }
 
   function paintFollow() {
-    $("followers").textContent = followersText(shown.count);
+    $("followers").textContent = [followersText(shown.count), friendsText(social?.friends_count)].filter(Boolean).join(" · ");
     const focused = $("actions").contains(document.activeElement) ? document.activeElement.dataset.profileAct : null;
-    $("actions").innerHTML = profileActions(person, { signedIn, following: shown.liked, relation, reachable: Boolean(userId && graph), confirming }).map(action => actionHtml(action, nameOf())).join("");
+    $("actions").innerHTML = profileActions(person, { signedIn, following: shown.liked, relation, reachable: Boolean(link()), confirming }).map(action => actionHtml(action, nameOf())).join("");
     if (focused) $("actions").querySelector(`[data-profile-act="${focused}"]`)?.focus({ preventScroll: true });
   }
 
@@ -242,6 +269,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     $("username").textContent = person.username ? `@${person.username}` : "";
     $("bio").textContent = person.bio?.trim() ?? "";
     $("note").textContent = person.is_me ? "هذا ملفك كما يراه الآخرون." : "";
+    paintCover($("cover"), social?.cover_url);
     paintLoadedAvatar($("avatar"), person.avatar_url, [...nameOf()][0].toUpperCase());
     const mine = person;
     shown = { liked: Boolean(person.is_following), count: person.followers_count ?? null };
@@ -288,7 +316,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
   async function load() {
     turn++;
     const current = turn;
-    person = relation = null;
+    person = relation = social = null;
     next = nextPosts = null;
     posts = [];
     postStatus = "idle";
@@ -303,7 +331,10 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
       const found = await api.open(source);
       if (current !== turn) return;
       if (!found) return say("gone");
+      const extra = found.profile_key ? await api.social(found.profile_key).catch(() => null) : null;
+      if (current !== turn) return;
       person = found;
+      social = extra;
       paint();
       if (person.profile_key && !source.key) onKey(person.profile_key, userId);
       await Promise.all([loadClips(), loadPosts(), loadRelation()]);
@@ -312,7 +343,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     }
   }
 
-  const handlers = { follow: () => follow.toggle(), friend: toggleFriend, message: () => onMessage(userId) };
+  const handlers = { follow: () => follow.toggle(), friend: toggleFriend, message: () => onMessage(link().message) };
   root.addEventListener("click", ({ target }) => {
     const button = target.closest("button");
     if (!button) return;
@@ -336,7 +367,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     /** جلسة جديدة أو خروج: تُقرأ الحالة من جديد. null دون إعدادات الخادم. */
     setApi(nextApi, { graph: nextGraph = null, posts: nextSource = null } = {}) {
       api = nextApi;
-      graph = nextGraph;
+      ownGraph = nextGraph;
       postSource = nextSource;
       signedIn = Boolean(nextGraph);
       if (source) load();

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { profileHref, profileSource } from "../src/lib/profileRoute.js";
-import { createProfileApi } from "../src/lib/publicProfiles.js";
+import { createProfileApi, relationOf } from "../src/lib/publicProfiles.js";
 import { PROFILE_TABS } from "../src/lib/profileContent.js";
-import { clipTileHtml, followersText, profileActions, PUBLIC_TABS } from "../src/publicProfile.js";
+import { clipTileHtml, followersText, friendsText, profileActions, PUBLIC_TABS } from "../src/publicProfile.js";
 import { createSearch, isEmailLike, peopleHtml } from "../src/search.js";
 
 const read = (path) => readFileSync(path, "utf8");
@@ -37,7 +37,7 @@ describe("الرابط", () => {
     expect(css).toMatch(/\.public-actions \.btn\{[^}]*min-height:48px/);
     // بقوة قاعدة الزر الفعّال نفسها، فلا يبدو المعطّل فعّالاً
     expect(css).toMatch(/\.public-actions \.btn\.ghost\[aria-disabled="true"\]\{[^}]*dashed/);
-    expect(read("src/publicProfile.js")).not.toMatch(/صديقاً|friends_count/);
+    expect([undefined, null, 0, 1, 2, 3, 45].map(friendsText)).toEqual(["", "", "", "صديق واحد", "صديقان", "3 أصدقاء", "45 صديقاً"]);
   });
   it("لا تعديل ولا نشر ولا رؤية، والوصف مهرَّب", () => {
     expect(read("src/publicProfile.js")).not.toMatch(/تعديل الملف|أنا فقط|post-visibility|openEditBtn|data-photo-pick/);
@@ -61,6 +61,24 @@ describe("الخدمة", () => {
       const signature = new RegExp(`create or replace function public\\.${name}\\(([^)]*)\\)`).exec(sql)[1];
       expect(Object.keys(params)).toEqual([...signature.matchAll(/p_\w+/g)].map(([each]) => each));
     }
+  });
+  it("الصداقة والرسالة والمنشورات بالمفتاح، بمعاملات 20270116", async () => {
+    const sql = read("supabase/migrations/20270116_profile_social.sql");
+    const client = fake({ profile_social: { data: [{ friendship: "sent", friends_count: 2 }] }, set_friendship: { data: "sent" }, start_profile_chat: { data: "chat" } });
+    const api = createProfileApi(client);
+    expect(await api.graph.getRelationshipState(KEY)).toEqual({ friendshipStatus: "pending", isRequester: true });
+    for (const name of ["sendFriendRequest", "acceptFriendRequest", "cancelOrRemoveFriend"]) await api.graph[name](KEY);
+    expect(client.calls.slice(1).map(([, params]) => params.p_action)).toEqual(["request", "accept", "end"]);
+    expect([await api.chat(KEY), await api.posts(KEY)]).toEqual(["chat", { posts: [], next: null }]);
+    for (const [name, params] of client.calls) {
+      const signature = new RegExp(`create or replace function public\\.${name}\\(([^)]*)\\)`).exec(sql)[1];
+      expect(Object.keys(params)).toEqual([...signature.matchAll(/p_\w+/g)].map(([each]) => each));
+    }
+    expect([relationOf("accepted").friendshipStatus, relationOf("x"), relationOf(undefined)]).toEqual(["accepted", null, null]);
+  });
+  it("قبل 20270116: لا غلاف ولا عدد أصدقاء، دون خطأ", async () => {
+    expect(await createProfileApi(fake({ profile_social: MISSING })).social(KEY)).toBeNull();
+    await expect(createProfileApi(fake({ profile_social: { error: { code: "x" } } })).social(KEY)).rejects.toMatchObject({ code: "failed" });
   });
   it("قبل 20270115: ملف الناشر من 20270114 دون متابعة، والمفتاح غير متاح", async () => {
     const api = createProfileApi(fake({ open_profile: MISSING, author_profile: { data: [{ display_name: "ليلى" }] } }));

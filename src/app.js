@@ -117,12 +117,12 @@ const publicProfile = createPublicProfile({
   root: document.getElementById("publicProfile"), cdnHost: mixcutConfig?.cdnHost,
   toast: (message) => toast(message),
   onOpenClip: (id) => openMixcut(id),
-  onMessage(peerId) {
+  onMessage(detail) {
     leavePublic();
     activeTab = "رسائل";
     renderFeed();
     scrollTo({ top: 0 });
-    document.dispatchEvent(new CustomEvent("virmix:message", { detail: { peerId } }));
+    document.dispatchEvent(new CustomEvent("virmix:message", { detail }));
   },
   renderPosts(list, all) {
     const posts = postPrefs.filter(moderation.filter(all));
