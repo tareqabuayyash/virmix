@@ -99,21 +99,6 @@ export function initProfilePhotos({ actions, toast }) {
     }
   });
 
-  for (const button of document.querySelectorAll("[data-photo-remove]")) {
-    button.addEventListener("click", async () => {
-      if (button.disabled) return;
-      button.disabled = true;
-      try {
-        await withTimeout(actions[button.dataset.photoRemove].remove());
-        toast(TEXT[button.dataset.photoRemove].removed);
-      } catch (error) {
-        toast(profileMessage(error));
-      } finally {
-        button.disabled = false;
-      }
-    });
-  }
-
   $("photoCancel").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", (e) => { if (busy) e.preventDefault(); });
   dialog.addEventListener("close", () => {
@@ -133,7 +118,6 @@ export function initProfilePhotos({ actions, toast }) {
         button.classList.toggle("editing", Boolean(exists));
         button.setAttribute("aria-label", `${exists ? "تعديل" : "إضافة"} ${label}`);
         button.title = button.getAttribute("aria-label");
-        document.querySelector(`[data-photo-remove="${name}"]`).hidden = !exists || (name === "avatar" && !canEditAvatar);
       }
       document.querySelector('.photo-btn[data-photo-pick="avatar"]').hidden = !canEditAvatar;
     }
