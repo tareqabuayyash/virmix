@@ -16,13 +16,15 @@ it("البريد للقراءة فقط، وحقل التأكيد يُفحص قب
   const auth = read("src/auth.js");
   const handler = auth.slice(auth.indexOf('$("passwordForm").addEventListener'), auth.indexOf("for (const button of revealButtons)", auth.indexOf('$("passwordForm").addEventListener')));
   expect(handler.indexOf("password_mismatch")).toBeGreaterThan(0);
-  expect(handler.indexOf("password_mismatch")).toBeLessThan(handler.indexOf("emailAuth.changePassword("));
-  expect(auth.slice(0, auth.indexOf("];"))).toContain('"confirmPassword"');
+  expect(handler.indexOf("password_mismatch")).toBeLessThan(handler.indexOf("emailAuth.replacePassword("));
+  expect(auth.slice(0, auth.indexOf("];"))).toContain('"currentPassword", "newPassword", "confirmPassword"');
   // كل زر إظهار يشير إلى حقله، داخل الحقل نفسه
-  for (const id of ["newPassword", "confirmPassword"]) expect(page).toMatch(new RegExp(`class="password-box">\\s*<input id="${id}" type="password"[^>]*>\\s*<button class="reveal-icon" data-reveal="${id}"`));
+  for (const id of ["currentPassword", "newPassword", "confirmPassword"]) expect(page).toMatch(new RegExp(`class="password-box">\\s*<input id="${id}" type="password"[^>]*>\\s*<button class="reveal-icon" data-reveal="${id}"`));
 });
 
 it("لا أقسام خارج النطاق ولا وعد بما لا يعمل", () => {
   expect(page).toContain(">إعدادات الحساب</h2>");
-  expect(page).not.toMatch(/تفضيلات|الجلسات|كلمة السر الحالية|onclick|style=/);
+  // مخفي حتى تؤكد الجلسة أن لصاحبها كلمة سر يعرفها
+  expect(page).toMatch(/id="currentPasswordRow" hidden>[^]*?autocomplete="current-password"/);
+  expect(page).not.toMatch(/تفضيلات|الجلسات|onclick|style=/);
 });
