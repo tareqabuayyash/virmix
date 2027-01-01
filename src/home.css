@@ -76,6 +76,8 @@ html{scroll-padding:76px 0 16px}
 /* مستوى الرؤية في سطر التاريخ. z-index: فوق زر صاحب المنشور الشفاف */
 .post-visibility{position:relative;z-index:1;display:inline-block;margin:0 2px 0 0;padding:0;border:0;background:none;color:var(--mut);vertical-align:-2px}
 .post-visibility svg{display:block;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* للعرض فقط: اللمس فوقها يصل إلى رابط الناشر تحتها */
+span.post-visibility{pointer-events:none}
 button.post-visibility{border-radius:6px;cursor:pointer}
 /* مساحة لمس أوسع من الأيقونة */
 button.post-visibility::after{content:"";position:absolute;inset:-9px -14px -15px}
@@ -218,6 +220,8 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 .feed-state{text-align:center;padding:var(--s4)}
 .clip{min-width:0;overflow-wrap:anywhere}
 .clip .clip-author{font-size:14px;font-weight:700}
+/* لم يصل اسم الناشر بعد */
+.clip-author:empty::before{content:"";display:inline-block;width:96px;height:12px;border-radius:6px;background:var(--edge)}
 /* العدد ينزل إلى سطر ثانٍ كاملاً إن ضاق المكان، ولا ينكسر داخله */
 .clip-meta{display:flex;flex-wrap:wrap;column-gap:var(--s3)}
 .clip-views{white-space:nowrap}

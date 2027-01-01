@@ -1,6 +1,7 @@
 import { initAccountMenu } from "./accountMenu.js";
 import { createAnalytics } from "./analytics.js";
-import { createClips, matchClips, viewsText } from "./clips.js";
+import { createClips, matchClips } from "./clips.js";
+import { createAuthorProfile } from "./authorProfile.js";
 import { createCommunityFeed, extrasHtml, linkHtml, stateHtml } from "./communityFeed.js";
 import { createSoundPref } from "./lib/soundPref.js";
 import { sharedId } from "./mixcut/core.js";
@@ -19,6 +20,8 @@ import { clipSignals, postSignals, rankItems } from "./lib/rank.js";
 import { createPostStore, visibilityOf } from "./lib/posts.js";
 import { createPostImages } from "./lib/postImages.js";
 import { createPostSync, isUploadable } from "./lib/postSync.js";
+import { authorView } from "./lib/clipAuthors.js";
+import { viewsText } from "./lib/viewsText.js";
 import { createInteractions, INTERACTION_ERRORS } from "./lib/interactions.js";
 import { createPostSafety, SAFETY_ERRORS, serverRef } from "./lib/postSafety.js";
 import { createPublicPosts } from "./lib/publicPosts.js";
@@ -84,6 +87,7 @@ const analytics = createAnalytics({
 /** ملء الشاشة فوق الصفحة: التبويب السابق ومسودته وموضع التمرير تبقى خلفه. */
 const mixcutView = createMixcutView({
   cdnHost: mixcutConfig?.cdnHost, watch: clips.watch, comments: clips.comments, saves: clips.saves, likes: clips.likes, sound, authorOf: (item) => authorOfClip(item),
+  onAuthor: (item, closed) => authorProfile.open({ clip: item.id }, closed),
   repost(source, comment, item) {
     clips.remember(item);
     publishRepost(source, comment);
@@ -97,6 +101,22 @@ const mixcutView = createMixcutView({
     renderFeed();
     scrollTo({ top: 0 });
   }
+});
+/** اتصال الصفحة، للزائر أيضاً. */
+let publicClient = null;
+const mixcutOpen = () => Boolean(document.querySelector(".mixcut-view[open]"));
+const authorProfile = createAuthorProfile({
+  getClient: () => publicClient, cdnHost: mixcutConfig?.cdnHost,
+  onOpenClip: (id) => openMixcut(id),
+  onShow() {
+    for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
+    clips.preview.suspend();
+  },
+  onHide() { if (!mixcutOpen()) clips.preview.resume(); }
+});
+document.addEventListener("click", ({ target }) => {
+  const link = target.closest(".author-link[data-author-clip], .author-link[data-author-post]");
+  if (link) authorProfile.open(link.dataset.authorPost ? { post: link.dataset.authorPost } : { clip: link.dataset.authorClip });
 });
 function openMixcut(id) {
   for (const video of document.querySelectorAll("#feed video, #profileClips video")) video.pause();
@@ -261,22 +281,18 @@ function order(posts, shownClips) {
   ], { now: openedAt, scores });
 }
 
-/** للمسجّل بعد 20270113، دون من بينهما حظر. لا رابط: لا صفحة عامة للآخرين. */
-function publisherOf(id) {
-  const author = clips.author(id);
-  return author && { ...author, letter: [...author.name][0].toUpperCase(), linked: false };
-}
-/** الاسم العام يبقى للزائر، ولمن لا يكشف الخادم اسمه. */
+/** ناشر مقطع غيري: اسمه من الخادم وملفه العام، أو "مقطع من مجتمع VirMix" إن حُجب أو تعذّر الجلب. */
 function authorOfClip({ id }) {
-  if (!clips.isMine(id)) return publisherOf(id) ?? { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M", linked: false };
+  if (!clips.isMine(id)) return { ...authorView(clips.author(id)), linked: false, open: Boolean(clips.author(id)) };
   // المصدر نفسه الذي يقرأ منه renderHeader
   const saved = profileStore.get();
   const { name } = loadProfile();
   return { name, avatarUrl: saved?.avatarUrl, letter: profileBadge(saved).initial ?? name[0], linked: true };
 }
 
-/** صفحة الناشر. متاحة لصاحب الحساب فقط: لا صفحة عامة للآخرين. */
+/** صاحب الحساب إلى صفحته، وناشر منشور عام إلى ملفه العام. */
 const authorLink = (name) => `<button class="author-link" data-tab="حسابي" type="button" aria-label="الصفحة الشخصية: ${esc(name)}"></button>`;
+const publicAuthorLink = (post) => `<button class="author-link" data-author-post="${esc(serverRef(post).id)}" type="button" aria-label="الصفحة الشخصية: ${esc(post.author)}"></button>`;
 
 const SHARE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5 10 14 3.5 10z"/></svg>`;
 /** صورة نُشرت من جهاز آخر لا نسخة منها هنا، فيملأ postImages مكانها. */
@@ -333,7 +349,7 @@ function postHtml(p) {
             <div class="author-name" style="font-weight:700;font-size:14px">${esc(p.author)}</div>
             <div class="muted">${repostOf(p) ? "مشاركة" : esc(typeLabel(p.type))} • ${esc(p.time)} ${isWelcome(p) ? "" : visibilityHtml(visibilityOf(p), { editable: postSync.canChange(p), busy: postSync.isChanging(p.id) })}${p.owner && !p.synced && postSync.status === "error" ? " • لم يُحفظ في حسابك بعد" : ""}</div>
           </div>
-          ${isOwn(p) ? authorLink(p.author) : ""}
+          ${isOwn(p) ? authorLink(p.author) : ""}${serverRef(p) && !isOwn(p) ? publicAuthorLink(p) : ""}
         </div>
         <button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
       </div>
@@ -1145,6 +1161,7 @@ function onSession({ client, account: next }) {
   community.setSource(account && createPublicPosts(client, account.userId));
   if (activeTab === COMMUNITY_TAB) community.refresh();
   postSync.setAccount(account && { userId: account.userId, remote: remotePosts });
+  publicClient = client;
   clips.setClient(client, account?.userId ?? null);
   mixcutView.setClient(client, account?.userId ?? null);
   analytics.setAccount(account, true);

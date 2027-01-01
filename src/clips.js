@@ -5,6 +5,7 @@ import { createFeedPreview, previewAllowed } from "./feedPreview.js";
 import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
+import { viewsText } from "./lib/viewsText.js";
 import { createApi } from "./mixcut/api.js";
 import { clipLabel } from "./lib/reposts.js";
 import { createFeed, shareUrl } from "./mixcut/core.js";
@@ -20,15 +21,6 @@ const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at,likes_cou
 const TIMEOUT_MS = 10000;
 
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
-
-const VIEW_WORDS = { few: "مشاهدات", many: "مشاهدة", other: "مشاهدة" };
-/** "12 مشاهدة" أو "1.2 ألف مشاهدة". عدد غائب أو تالف: نص فارغ، لا صفر مختلق. */
-export function viewsText(count) {
-  if (!Number.isInteger(count) || count < 0) return "";
-  if (count < 3) return ["لا مشاهدات بعد", "مشاهدة واحدة", "مشاهدتان"][count];
-  const number = count.toLocaleString("ar", { notation: "compact" });
-  return `${number} ${count < 1000 ? VIEW_WORDS[new Intl.PluralRules("ar").select(count)] : "مشاهدة"}`;
-}
 
 /** قاعدة البيانات تعيد الجاهز وحده، فالفلترة هنا بالتبويب والبحث في الوصف. */
 export function matchClips(clips, { tab, query = "" }) {
@@ -195,7 +187,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
             <div class="clip-author"></div>
             <div class="muted clip-meta"><span><bdi>MixCut</bdi> • <bdi>${esc(formatTime(clip.created_at))}</bdi> ${visibilityHtml("public", { label: "مقطع عام: يراه الجميع" })}</span><span class="clip-views"></span></div>
           </div>
-          <button class="author-link" data-tab="حسابي" type="button" hidden></button>
+          <button class="author-link" type="button" hidden></button>
         </div>
       </div>
       ${clip.caption ? `<div class="post-body" dir="auto">${esc(clip.caption)}</div>` : ""}
@@ -217,7 +209,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
   }
 
   /** place يفصل بطاقة الخلاصة عن بطاقة الملف للمقطع نفسه. */
-  function card(place, clip, { name: author, avatarUrl, letter, linked }) {
+  function card(place, clip, { name: author, avatarUrl, letter, linked, open }) {
     const key = `${place}:${clip.id}`;
     if (!cards.has(key)) {
       const created = createCard(clip);
@@ -235,9 +227,13 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     const { el } = cards.get(key);
     paintLoadedAvatar(el.querySelector(".mini-ava"), avatarUrl, letter);
     el.querySelector(".clip-author").textContent = author;
-    // مقطع شخص آخر يبقى بلا رابط، وداخل الملف الشخصي لا حاجة إليه
+    // مقطعي يفتح صفحتي، ولا حاجة إليه داخلها. مقطع غيري يفتح ملفه العام إن كشفه الخادم
     const link = el.querySelector(".author-link");
-    link.hidden = !linked || place !== "feed";
+    link.hidden = linked ? place !== "feed" : !open;
+    link.toggleAttribute("data-tab", Boolean(linked));
+    if (linked) link.dataset.tab = "حسابي";
+    link.toggleAttribute("data-author-clip", !linked);
+    if (!linked) link.dataset.authorClip = clip.id;
     link.setAttribute("aria-label", `الصفحة الشخصية: ${author}`);
     // البطاقة محفوظة بين مرات الرسم، والعدد قد يصل أحدث مع إعادة التحميل
     el.querySelector(".clip-views").textContent = viewsText(clip.views_count);
@@ -271,7 +267,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
         return on;
       }
     },
-    /** ناشر مقطع لغير صاحب الحساب: { name, avatarUrl }، أو null إن لم يكشفه الخادم. */
+    /** ناشر مقطع لغير صاحب الحساب، كما في createClipAuthors.of. */
     author: authors.of,
     /** المقطع إن كان معروفاً للصفحة، وإلا undefined. */
     find,
@@ -291,7 +287,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       cards.clear();
       client = nextClient;
       userId = nextUserId;
-      authors.setClient(userId ? client : null);
+      authors.setClient(client);
       api = client && createApi(client);
       createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share });
       views = client && userId && createViewTracker({

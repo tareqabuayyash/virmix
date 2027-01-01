@@ -8,8 +8,8 @@ const MARKUP = /<main class="mixcut"[^>]*>([^]*)<\/main>/.exec(page)[1];
 /** ضغطة الرجوع الثانية تصل بعد إغلاق العرض، فتصيب ما كان تحته كحقل البحث. */
 const SHIELD_MS = 400;
 
-/** watch وauthorOf وcomments وsaves وlikes وsound وrepost كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
-export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, likes, sound, repost, onProfile, onClose }) {
+/** watch وauthorOf وonAuthor وcomments وsaves وlikes وsound وrepost كما في initMixCut. onProfile: يُستدعى بعد إغلاق العرض. onClose(changed): أُغلق العرض، وchanged إن نُشر مقطع أو أُخفي. */
+export function createMixcutView({ cdnHost, watch, authorOf, onAuthor, comments, saves, likes, sound, repost, onProfile, onClose }) {
   let client = null;
   let userId = null;
   let dialog = null;
@@ -69,7 +69,7 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
   function start() {
     if (!current || current.stop || !client || !isOpen()) return;
     current.stop = initMixCut({
-      client, cdnHost, startId: current.startId, watch, authorOf, comments, saves, likes, sound, repost, root: current.root,
+      client, cdnHost, startId: current.startId, watch, authorOf, onAuthor, comments, saves, likes, sound, repost, root: current.root,
       onChange: () => { changed = true; },
       onProfile() {
         goToProfile = true;
@@ -92,16 +92,21 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
     setTimeout(() => cover.remove(), SHIELD_MS);
   }
 
-  function close() {
-    if (byTap) shield();
-    byTap = false;
-    dialog.close();
+  /** مسودة النشر تُحفظ لفتح لاحق، وغيرها يتوقف. */
+  function retire() {
     if (hasPublishWork(current)) {
       // مسودة أحدث تحل محل السابقة
       draft?.stop?.();
       draft = current;
     } else current.stop?.();
     current = null;
+  }
+
+  function close() {
+    if (byTap) shield();
+    byTap = false;
+    dialog.close();
+    retire();
     dialog.replaceChildren();
     leaving = false;
     onClose(changed);
@@ -111,10 +116,15 @@ export function createMixcutView({ cdnHost, watch, authorOf, comments, saves, li
   }
 
   return {
-    /** id: المقطع الذي يبدأ منه العرض، ومسودة النشر تبقى لفتح لاحق. دونه: المسودة إن وُجدت، وإلا أول مقطع متاح. */
+    /** id: المقطع الذي يبدأ منه العرض، ومسودة النشر تبقى لفتح لاحق. دونه: المسودة إن وُجدت، وإلا أول مقطع متاح. والعرض المفتوح ينتقل إلى id. */
     open(id = null) {
       if (!dialog) build();
-      if (isOpen()) return;
+      if (isOpen()) {
+        if (!id) return;
+        retire();
+        show(create(id));
+        return start();
+      }
       if (draft && !id) {
         show(draft);
         draft = null;

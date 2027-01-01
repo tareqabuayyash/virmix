@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { createClips, matchClips, viewsText } from "../src/clips.js";
+import { createClips, matchClips } from "../src/clips.js";
+import { viewsText } from "../src/lib/viewsText.js";
 
 const REF = "0123456789abcdef0123456789abcdef";
 const clip = (id, minute, change) => ({

@@ -10,13 +10,13 @@ import { MESSAGES, messageOf } from "./publisher.js";
 import { setupSheets } from "./sheets.js";
 import { attach, playback } from "./stream.js";
 
-/** الخادم لا يكشف صاحب المقطع لغيره، فهذا ما يُعرض ما لم يعرّفه authorOf. */
+/** ما يُعرض ما لم يعرّفه authorOf. */
 const COMMUNITY = { name: "مقطع من مجتمع VirMix", avatarUrl: null, letter: "M", linked: false };
 /**
  * زر صاحب المقطع: "profile" لمقطع صاحب الحساب، و"follow" لمقطع غيره.
- * null: صفحة لا تعرف أصحاب المقاطع أصلاً، فقد يكون المقطع لصاحب الحساب نفسه.
+ * null: صفحة لا تعرف مقاطع صاحب الحساب، فقد يكون المقطع له.
  */
-export const authorAction = (author) => (!author ? null : author.linked ? "profile" : "follow");
+export const authorAction = (author) => (author?.linked === undefined ? null : author.linked ? "profile" : "follow");
 const compact = (count) => count.toLocaleString("ar", { notation: "compact" });
 
 /** نص الوصف مع تمييز الكلمات المفتاحية (#وسم). عناصر نصية فقط، فلا يُفسَّر الوصف كـ HTML. */
@@ -42,22 +42,23 @@ export function showUnavailable(root) {
 
 /**
  * startId: يبدأ منه العرض، ودونه من ?v= في الرابط أو من أول مقطع. watch(video, id): لاحتساب المشاهدة.
- * authorOf(item): { name, avatarUrl, letter, linked }. onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها.
+ * authorOf(item): { name, avatarUrl, letter, linked, open }. onAuthor(item, closed): يفتح الملف العام حين تكون open، ويستدعي closed بعد إغلاقه. حدث virmix:authors: تغيّرت الأسماء.
+ * onProfile: فتح ملف صاحب الحساب. comments: { list, add }، ودونها يختفي زرها.
  * sound: من createSoundPref، مشترك مع الصفحة.
  * likes: { bind(item, render) } حالة إعجاب مشتركة مع الصفحة. دونها حالة مستقلة لهذا العرض.
  * saves: { has(id), toggle(item) }، ودونها يختفي زر الحفظ.
  * repost(source, comment, item): ينشر مشاركة المقطع في ملف المستخدم.
  * onChange: نُشر مقطع أو أُخفي، فما يعرضه غير هذا العرض صار قديماً.
- * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, sound?: { on: boolean, set: Function }, repost: Function, onChange?: () => void }} options
+ * @param {{ client: import("@supabase/supabase-js").SupabaseClient, root: HTMLElement, cdnHost: string, startId?: string | null, watch?: (video: HTMLVideoElement, id: string) => void, authorOf?: Function, onAuthor?: (item: object, closed: () => void) => void, onProfile?: () => void, comments?: { list: Function, add: Function }, saves?: { has: Function, toggle: Function }, likes?: { bind: Function }, sound?: { on: boolean, set: Function }, repost: Function, onChange?: () => void }} options
  */
-export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onProfile, comments = null, saves = null, likes = null, sound = createSoundPref(localStorage), repost, onChange = () => {} }) {
+export function initMixCut({ client, root, cdnHost, startId = null, watch, authorOf = null, onAuthor, onProfile, comments = null, saves = null, likes = null, sound = createSoundPref(localStorage), repost, onChange = () => {} }) {
   if (!cdnHost) {
     showUnavailable(root);
     return () => {};
   }
   const $ = (name) => root.querySelector(`[data-mixcut="${name}"]`);
   const api = createApi(client);
-  const player = setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, repost, onChange });
+  const player = setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onAuthor, onProfile, comments, saves, likes, sound, repost, onChange });
   // البطاقة جزء من الصفحة: تحل محل المقاطع ما دامت مفتوحة، ثم تعود المقاطع إلى موضعها
   const publish = createPublishCard({
     root: $("publish"), api, toast, onPublished: player.showNew,
@@ -84,7 +85,7 @@ export function initMixCut({ client, root, cdnHost, startId = null, watch, autho
 
 // ---------- التصفح والتشغيل ----------
 
-function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onProfile, comments, saves, likes, sound, repost, onChange }) {
+function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onAuthor, onProfile, comments, saves, likes, sound, repost, onChange }) {
   const list = $("feed");
   let feed = createFeed(api.feed);
   const cards = [];
@@ -165,7 +166,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
     const urls = playback(item, cdnHost);
     const el = $("card").content.firstElementChild.cloneNode(true);
     const part = (name) => el.querySelector(`[data-part="${name}"]`);
-    const card = { id: item.id, el, video: null, stream: null, setState };
+    const card = { id: item.id, el, video: null, stream: null, setState, showAuthor };
     el.dataset.index = index;
     part("caption").append(...captionParts(item.caption).map(({ text, tag }) => {
       if (!tag) return text;
@@ -181,6 +182,8 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
       part("author").textContent = name;
       paintLoadedAvatar(part("avatar"), avatarUrl, letter);
       for (const action of ["profile", "follow"]) part(action).hidden = authorAction(author) !== action;
+      part("openAuthor").hidden = !author?.linked && !author?.open;
+      part("openAuthor").setAttribute("aria-label", `الصفحة الشخصية: ${name}`);
     }
     function showExpand() {
       const caption = part("caption");
@@ -195,8 +198,13 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
     part("comment").hidden = !comments;
     if (comments) showComments();
     part("profile").addEventListener("click", () => onProfile());
-    // الخادم لا يكشف صاحب المقطع، فلا حساب تُرسل إليه المتابعة. الزر يشرح ولا يدّعي نجاحاً
-    part("follow").addEventListener("click", () => toast("المتابعة من المقاطع غير متاحة بعد، فصاحب المقطع غير ظاهر"));
+    part("openAuthor").addEventListener("click", () => {
+      if (authorOf(item).linked) return onProfile();
+      card.video?.pause();
+      onAuthor(item, resume);
+    });
+    // الخادم لا يرسل معرّف صاحب المقطع، فلا حساب تُرسل إليه المتابعة. الزر يشرح ولا يدّعي نجاحاً
+    part("follow").addEventListener("click", () => toast("المتابعة من المقاطع غير متاحة بعد"));
     const showSaved = (on) => {
       part("save").setAttribute("aria-pressed", String(on));
       part("saveLabel").textContent = on ? "محفوظ" : "حفظ";
@@ -386,6 +394,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
     if (document.hidden) cards[active]?.video?.pause();
     else if (!$("reportDialog").open && !$("blockDialog").open && $("publish").hidden) resume();
   };
+  const onAuthors = () => cards.forEach(card => card.showAuthor());
   const onOnline = () => { if (!feed.done && active >= cards.length - 3) loadMore(); };
 
   $("sound").addEventListener("click", toggleSound);
@@ -393,6 +402,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
   $("reload").addEventListener("click", loadMore);
   document.addEventListener("visibilitychange", onVisibility);
   addEventListener("online", onOnline);
+  document.addEventListener("virmix:authors", onAuthors);
   showSound();
   start();
 
@@ -404,6 +414,7 @@ function setupFeed({ $, root, api, cdnHost, toast, startId, watch, authorOf, onP
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       removeEventListener("online", onOnline);
+      document.removeEventListener("virmix:authors", onAuthors);
       root.removeEventListener("click", restoreSound);
       cards.forEach((card) => {
         card.setState("far");
