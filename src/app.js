@@ -38,6 +38,7 @@ import { createNotifications } from "./notifications.js";
 import { plansHtml } from "./plans.js";
 import { copyLinkHtml, initCopyLinks } from "./copyLink.js";
 import { linkedPostId, postUrl } from "./lib/postLink.js";
+import { createProfileEdit, createTypeStore } from "./profileEdit.js";
 import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createShowcase } from "./profileShowcase.js";
@@ -1050,28 +1051,27 @@ const photos = initProfilePhotos({
   }
 });
 
-function closeEdit() {
-  document.getElementById("profileEdit").hidden = true;
-  document.getElementById("openEditBtn").focus();
-}
+const accountTypes = createTypeStore(localStorage);
+const profileEdit = createProfileEdit({ getName: () => loadProfile().name });
 
 document.getElementById("openEditBtn").addEventListener("click", () => {
   const saved = profileStore.get();
-  document.getElementById("inName").value = saved?.name ?? "";
-  document.getElementById("inBio").value = saved?.bio ?? "";
-  document.getElementById("profileEdit").hidden = false;
-  document.getElementById("inName").focus();
+  const known = accountTypes.cached(account);
+  profileEdit.open({ name: saved?.name ?? "", bio: saved?.bio ?? "", accountType: known });
+  accountTypes.load(account).then((type) => profileEdit.setType(type, known), () => {});
 });
-document.getElementById("cancelEditBtn").addEventListener("click", closeEdit);
+document.getElementById("cancelEditBtn").addEventListener("click", profileEdit.close);
 document.getElementById("profileEdit").addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = document.getElementById("inName").value.trim();
   if (!name) { toast("اكتب اسمك أولاً"); return; }
   profileStore.save({ name, bio: document.getElementById("inBio").value });
+  const typeSaved = accountTypes.save(account, profileEdit.accountType).then(() => true, () => false);
   renderFeed();
-  closeEdit();
+  profileEdit.close();
   if (!account) { toast("تم تحديث الملف الشخصي"); return; }
   const result = await syncProfile();
+  if (!await typeSaved) return toast("تعذّر حفظ الحالة. تحقق من الاتصال ثم أعد المحاولة");
   if (result) toast({
     synced: "حُفظ ملفك في حسابك",
     conflict: "عُدّل ملفك من جهاز آخر، فاعتُمدت النسخة الأحدث",
