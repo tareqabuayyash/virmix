@@ -253,3 +253,15 @@
 .suggestion-friend{display:grid;place-items:center;color:var(--mut);font-size:14px;font-weight:700}
 .suggestions .suggestion-more{flex-basis:124px;justify-content:center}
 .suggestion-more .btn{justify-content:center;min-height:44px}
+.suggestion-kinds{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}
+.suggestion-kinds button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--txt);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.suggestion-kinds button:hover{border-color:var(--acc)}
+.suggestion-kinds button[aria-pressed="true"]{border-color:var(--brand);background:var(--tint);color:var(--brand)}
+.suggestion-kinds button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.suggestions>p{margin:0;padding:var(--s3) 0}
+.suggestions>.btn{min-height:44px}
+.suggestions .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+/* بارتفاع البطاقة نفسه، فلا تقفز الصفحة عند وصول الرد */
+.suggestions .suggestion-skeleton{overflow:hidden}
+.suggestions .suggestion-skeleton li{height:180px;background:var(--bg)}
+@media(max-width:400px){.suggestion-kinds{gap:6px}.suggestion-kinds button{padding:0 10px;font-size:13px}}
