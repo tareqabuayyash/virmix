@@ -11,6 +11,8 @@
   --tint:#fbeaf1;
   --brand-bright:#be185d;
   --brand-deep:#5b0f2f;
+  /* الشريط العلوي: أغمق من --brand، والنص الأبيض فوقه بتباين أعلى من 12 */
+  --header:#6b0a35;
   --brand-fade:linear-gradient(135deg,var(--brand-bright),var(--brand) 60%,var(--brand-deep));
 
   /* الأسطح */

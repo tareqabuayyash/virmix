@@ -10,7 +10,7 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 .topbar :focus-visible{outline-color:#fff}
 
 /* ---------- الشريط العلوي ---------- */
-.topbar{position:sticky;top:0;z-index:30;background:var(--brand);color:#fff;box-shadow:0 1px 4px rgba(74,16,44,.35)}
+.topbar{position:sticky;top:0;z-index:30;background:var(--header);color:#fff;box-shadow:0 1px 4px rgba(74,16,44,.35)}
 .topbar-in>*,.top-actions>*,.layout>*{min-width:0}
 .layout,#profilePage{overflow-x:clip}
 .topbar-in{max-width:1060px;margin:0 auto;padding:10px var(--edge-right) 10px var(--edge-left);display:flex;gap:12px;align-items:center;justify-content:space-between}
@@ -23,8 +23,6 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 #loginBtn:hover{background:var(--tint)}
 .profile-chip{display:flex;align-items:center;gap:8px;max-width:180px;padding:3px;padding-inline-end:12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .profile-chip:hover,.profile-chip.active{background:rgba(255,255,255,.26)}
-#chipShort{display:none}
-.profile-chip bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip-avatar{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:50%;background:#fff;color:var(--brand)}
 .nav-icon[hidden],#chipInitial:empty{display:none}
 
@@ -204,12 +202,6 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 }
 @media(max-width:480px){
   .layout{padding:0 10px}
-  /* الهاتف: الاسم الأول كاملاً. النقاط لاسم من كلمة واحدة طويلة جداً فقط */
-  #chipLabel{display:none}
-  #chipShort{display:block;max-width:80px}
-  /* مع زر الدخول لا يتسع الشريط للاسم أيضاً */
-  #loginBtn:not([hidden])~.account .profile-chip bdi{display:none}
-  #loginBtn:not([hidden])~.account .profile-chip{padding:3px}
 }
 /* الشعار وحده يكفي هنا، والمساحة للبحث. الاسم يبقى لقارئ الشاشة */
 @media(max-width:460px){
@@ -218,10 +210,6 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
   .brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .bottom-nav{padding-inline:4px}
   .bottom-nav button{padding-inline:7px}
-}
-@media(max-width:359px){
-  #chipShort{display:none}
-  .profile-chip{padding:3px}
 }
 
 /* ---------- إكمال الحساب والصورة ---------- */
@@ -239,7 +227,7 @@ body{min-height:100vh;padding-bottom:84px;overflow-x:clip}
 #onboardingSave{width:100%}
 #onboardingPage .onboarding-out{margin:var(--s4) 0 0;text-align:center}
 .link-btn[hidden]{display:none}
-.gated .side-left,.gated .side-right,.gated .bottom-nav,.gated .search,.gated .account{display:none}
+.gated .side-left,.gated .side-right,.gated .bottom-nav,.gated .search,.gated .account,.gated #notifyBtn{display:none}
 /* dir=auto بلا نص يعود إلى اليسار، فيظهر التلميح العربي في غير مكانه */
 [dir="auto"]:placeholder-shown{direction:rtl}
 

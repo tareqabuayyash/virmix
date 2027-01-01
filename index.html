@@ -61,21 +61,22 @@
   <header class="topbar">
     <h1 class="page-title">VirMix، منصة التواصل الاجتماعي العربية</h1>
     <div class="topbar-in" data-nosnippet>
+      <button class="brand" id="homeBtn" data-tab="الكل" type="button" aria-label="VirMix، الرئيسية">
+        <span class="logo" aria-hidden="true">V</span>
+        <span class="brand-name">VirMix</span>
+      </button>
       <div class="search">
         <input id="q" type="search" placeholder="ابحث في VirMix" aria-label="ابحث في المنشورات" />
       </div>
       <div class="top-actions">
         <button class="btn sm" id="loginBtn" data-auth-open="welcome" type="button" hidden>دخول</button>
-        <button class="brand" id="homeBtn" data-tab="الكل" type="button" aria-label="VirMix، الرئيسية">
-          <span class="logo" aria-hidden="true">V</span>
-          <span class="brand-name">VirMix</span>
-        </button>
         <div class="account">
+          <button class="top-icon" id="headerMenuBtn" type="button" aria-label="قائمة الحساب" aria-haspopup="menu" aria-expanded="false" aria-controls="accountMenu" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
           <button class="profile-chip" id="profileBtn" data-tab="حسابي" type="button">
             <span class="chip-avatar" id="chipPhoto" aria-hidden="true"><span id="chipInitial"></span><svg class="nav-icon" id="chipIcon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg></span>
-            <bdi id="chipLabel">حسابي</bdi><bdi id="chipShort">حسابي</bdi>
           </button>
         </div>
+        <button class="top-icon" id="notifyBtn" type="button" aria-label="الإشعارات" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifyPanel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4M12 5V3"/></svg><span class="notify-badge num" id="notifyBadge" aria-hidden="true" hidden></span></button>
       </div>
     </div>
   </header>
@@ -85,6 +86,8 @@
     <button class="post-menu-item pill-settings" data-tab="إعدادات" type="button" role="menuitem" tabindex="-1">إعداد الحساب</button>
     <button class="post-menu-item pill-out" data-sign-out type="button" role="menuitem" tabindex="-1" hidden>تسجيل الخروج</button>
   </div>
+
+  <div class="post-menu notify-panel" id="notifyPanel" role="dialog" aria-label="الإشعارات" tabindex="-1" data-nosnippet hidden></div>
 
   <div class="net-banner" id="netBanner" role="status" data-nosnippet hidden>لا يوجد اتصال بالإنترنت. منشوراتك على هذا الجهاز متاحة، والرسائل تُحفظ حتى تعود الشبكة.</div>
 

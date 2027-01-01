@@ -6,24 +6,67 @@ html{scroll-padding:76px 0 16px}
 @media(max-width:920px){html{scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 
 /* ---------- الشريط العلوي ---------- */
-.topbar{box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 2px 10px -4px rgba(74,16,44,.5)}
-.topbar .topbar-in{min-height:64px;padding-block:8px}
-.topbar .brand{font-weight:800;font-size:21px;letter-spacing:0}
-/* شعار التطبيق نفسه (public/icon.svg) في دائرة بارتفاع البحث. الحرف النصي مخفي بصرياً خلفه */
-.topbar .logo{width:44px;height:44px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' fill='none' stroke-width='72' stroke-linecap='round'%3E%3Cpath stroke='%23d6457f' d='M368 164 256 352'/%3E%3Cpath stroke='%23831843' d='M144 164 256 352'/%3E%3C/svg%3E") center/34px no-repeat;font-size:0;transition:transform .15s,box-shadow .15s}
-.topbar .brand{min-width:44px;min-height:44px;justify-content:center;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
-.topbar .brand:hover .logo{box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+/* من اليمين: الشعار، فالبحث، فالسهم والصورة، فالجرس */
+.topbar{box-shadow:0 2px 10px -4px rgba(74,16,44,.5)}
+.topbar .topbar-in{position:relative;min-height:64px;padding-block:8px;gap:16px}
+.topbar .brand{min-width:44px;min-height:44px;flex:none;justify-content:center;gap:6px;direction:ltr;border-radius:12px;font-weight:800;font-size:21px;letter-spacing:0;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+/* علامة V نفسها بالأبيض فوق العنابي. الحرف النصي مخفي بصرياً خلفها */
+.topbar .logo{width:34px;height:34px;border-radius:0;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='96 116 320 284' fill='none' stroke-width='72' stroke-linecap='round'%3E%3Cpath stroke='%23f0b9cd' d='M368 164 256 352'/%3E%3Cpath stroke='%23fff' d='M144 164 256 352'/%3E%3C/svg%3E") center/contain no-repeat;font-size:0;transition:transform .15s}
+.topbar .brand:hover{background:rgba(255,255,255,.12)}
 .topbar .brand:active .logo{transform:scale(.92)}
-.topbar .search{position:relative;max-width:440px}
-.topbar .search::before{content:"";position:absolute;inset-inline-start:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);background:var(--mut);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
-.topbar .search input{height:44px;padding-inline:40px 14px;font-size:14px;transition:box-shadow .15s}
+.topbar .search{position:relative;max-width:560px}
+.topbar .search::before{content:"";position:absolute;inset-inline-start:16px;top:50%;width:18px;height:18px;transform:translateY(-50%);background:var(--mut);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 20 20'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
+.topbar .search input{display:block;height:44px;padding-inline:42px 16px;font-size:14.5px;transition:box-shadow .15s}
 .topbar .search input::placeholder{color:var(--mut);opacity:1}
 .topbar .search input:focus{outline:0;box-shadow:0 0 0 3px rgba(255,255,255,.4)}
 .topbar .search:focus-within::before{background:var(--acc)}
 .topbar .btn.sm{min-height:44px;padding-inline:18px;border-radius:var(--radius-pill);font-size:13.5px}
-.topbar .profile-chip{justify-content:center;min-width:44px;min-height:44px;transition:background .15s}
-.topbar .chip-avatar{width:34px;height:34px}
-@media(min-width:921px){.topbar .profile-chip{max-width:320px}}
+.topbar .top-actions{flex:none;gap:4px}
+.topbar .account{display:flex;align-items:center}
+.topbar .profile-chip{justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none}
+.topbar .chip-avatar{width:40px;height:40px;box-shadow:0 0 0 2px rgba(255,255,255,.55);transition:box-shadow .15s}
+.topbar .profile-chip:is(:hover,.active) .chip-avatar{box-shadow:0 0 0 2px #fff}
+.top-icon{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer}
+.top-icon[hidden]{display:none}
+.top-icon:is(:hover,[aria-expanded="true"]){background:rgba(255,255,255,.14)}
+.top-icon svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* السهم أقرب إلى الصورة التي يخصها، ومساحة اللمس كاملة */
+#headerMenuBtn{justify-items:end;padding-inline-end:6px}
+#headerMenuBtn svg{width:20px;height:20px;transition:transform .15s}
+#headerMenuBtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.notify-badge{position:absolute;top:2px;inset-inline-start:2px;display:grid;place-items:center;box-sizing:border-box;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#d0142f;color:#fff;font-size:11px;font-weight:800;line-height:1}
+.notify-badge[hidden]{display:none}
+.post-menu.notify-panel{width:330px;max-height:min(70dvh,460px);overflow:hidden auto}
+.notify-panel:focus{outline:0}
+.notify-panel p{margin:0;padding:14px 12px}
+.notify-panel ul{margin:0;padding:0;list-style:none}
+.notify-panel li{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) 6px}
+.notify-panel li[aria-busy="true"]{opacity:.6}
+.notify-panel .mini-ava{flex:none;width:40px;height:40px;background:var(--brand);background-size:cover;background-position:center;color:#fff}
+.notify-panel strong{min-width:24px;padding:0 7px;border-radius:99px;background:var(--brand);color:#fff;font-size:12.5px;text-align:center}
+.notify-name{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.5;overflow-wrap:anywhere}
+.notify-name small{display:block;color:var(--mut);font-size:12px;font-weight:500}
+.notify-panel .btn.sm{flex:none;min-width:44px;min-height:44px;padding-inline:12px}
+
+/* الهاتف: البحث يتمدد فوق بقية الشريط عند الكتابة، ويعود بعدها. العناصر تحته تبقى في مسار لوحة المفاتيح */
+@media(max-width:480px){
+  .topbar .topbar-in{gap:6px}
+  /* الكتابة بخط 16 كي لا يكبّر الآيفون الصفحة، والنص الإرشادي أصغر فيظهر كاملاً */
+  .topbar .search input::placeholder{font-size:13.5px}
+  .topbar .search:focus-within{position:absolute;inset:0;z-index:2;display:flex;align-items:center;max-width:none;padding-inline:10px;background:var(--header)}
+  .topbar .search:focus-within::before{inset-inline-start:24px}
+}
+/* أضيق الشاشات: البحث زر عدسة يفتح الحقل كاملاً، فلا يُقص النص */
+@media(max-width:369px){
+  .topbar .topbar-in{justify-content:space-between}
+  .topbar .search:not(:focus-within){flex:none;width:44px;margin-inline-start:auto}
+  .topbar .search:not(:focus-within)::before{inset-inline-start:13px}
+  .topbar .search:not(:focus-within) input{padding:0;color:transparent;cursor:pointer}
+  .topbar .search:not(:focus-within) input::placeholder{color:transparent}
+  .topbar .search:not(:focus-within) input::-webkit-search-cancel-button{display:none}
+  /* بحث قائم: حلقة تدل عليه */
+  .topbar .search:not(:focus-within) input:not(:placeholder-shown){box-shadow:0 0 0 3px #f0b9cd}
+}
 
 /* ---------- القائمة الجانبية ---------- */
 .side-left{position:sticky;top:80px;padding:var(--s3)}
@@ -135,7 +178,7 @@ button.post-visibility:hover,button.post-visibility[aria-expanded="true"]{color:
 @media(max-width:480px){
   /* 16 بكسل يمنع تكبير الصفحة تلقائياً عند الكتابة على الآيفون */
   .topbar .search input,:is(#feedView,#profileClips,#publicPosts) .c-form input{font-size:16px}
-  .topbar .search input{padding-inline:36px 10px}
+  .topbar .search input{padding-inline:36px 8px}
   .topbar .search::before{inset-inline-start:11px}
   :is(#feedView,#profileClips,#publicPosts) .act-btn{gap:6px;padding-inline:6px;font-size:13px}
 }
