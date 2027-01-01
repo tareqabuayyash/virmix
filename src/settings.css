@@ -43,10 +43,11 @@
 
 /* ---------- الشارات ---------- */
 #settingsPage .plans{display:grid;gap:var(--s3);margin:0}
-#settingsPage .plan{--tone:#a8622c;--soft:#fbf3ec;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--s1);padding:var(--s5) var(--s4) var(--s4);border:1px solid var(--line);border-color:color-mix(in srgb,var(--tone) 28%,var(--edge));border-radius:18px;background:linear-gradient(180deg,var(--soft),var(--card) 65%);text-align:center}
-#settingsPage .plan[data-plan="verified"]{--tone:#748094;--soft:#f2f4f8}
-#settingsPage .plan[data-plan="pro"]{--tone:#b27409;--soft:#fdf6e6}
-.plan .badge{width:64px;height:64px;margin:0 0 var(--s2);cursor:default;filter:drop-shadow(0 6px 10px color-mix(in srgb,var(--tone) 32%,transparent))}
+#settingsPage .plan{--tone:#dd9a35;--soft:#fdf6ee;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--s1);padding:var(--s5) var(--s4) var(--s4);border:1px solid var(--line);border-color:color-mix(in srgb,var(--tone) 28%,var(--edge));border-radius:18px;background:linear-gradient(180deg,var(--soft),var(--card) 65%);text-align:center}
+#settingsPage .plan[data-plan="verified"]{--tone:#2b7fe8;--soft:#f2f7fd}
+#settingsPage .plan[data-plan="pro"]{--tone:#d98b94;--soft:#fdf4f4}
+.plan-art{width:92px;height:92px;margin-bottom:var(--s2)}
+.plan .badge{width:18px;height:18px;vertical-align:-4px}
 .plan h4{margin:0;font-size:17px;font-weight:800}
 #settingsPage .plan-summary{margin:0;color:var(--mut);font-size:13.5px;line-height:1.7}
 .plan-status{margin:var(--s2) 0;padding:3px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--mut);font-size:12.5px;font-weight:700}
