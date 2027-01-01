@@ -121,10 +121,12 @@ it("محتوى الغرباء: لا صورة خارجية تُحمَّل، ول�
   for (const link of ["javascript:alert(1)", "data:text/html,x", "x"]) expect(linkHtml(link)).toBe("");
 });
 
-it("القائمة لمنشور المجتمع إبلاغ وحظر على الخادم فقط، والصفحة لا تتسع أفقياً", () => {
+it("قائمة منشور المجتمع: الإبلاغ والحظر على الخادم، والصفحة لا تتسع أفقياً", () => {
   const app = readFileSync("src/app.js", "utf8");
-  expect(app).toMatch(/if \(community\.find\(postId\)\) return \[\[\{ act: "report"[^\n]*act: "block"[^\n]*\]\];/);
-  expect(app).toContain('if (shown) return act === "report" ? reportPost(shown) : act === "block" ? blockAuthor(shown) : undefined;');
+  // البلاغ والحظر من مسار الخادم لمنشور الخادم، ولا حذف دون نسخة لصاحبه
+  expect(app).toContain("if (serverRef(post)) return reportServerPost(post);");
+  expect(app).toContain("if (serverRef(post)) return blockServerAuthor(post);");
+  expect(app).toContain('canDelete: own && kind !== "server"');
   expect(app).toContain("postPrefs.filter(moderation.filter(community.posts()))");
   expect(readFileSync("src/home.css", "utf8")).toMatch(/\.community-link\{[^}]*max-width:100%[^}]*overflow-wrap:anywhere/);
 });

@@ -26,6 +26,13 @@ export function toPublicPost(row, profile) {
 }
 
 export function createPublicPosts(client, userId) {
+  async function withNames(rows) {
+    const authors = [...new Set(rows.map(({ author_id: id }) => id))];
+    // تعذّر الأسماء لا يمنع القراءة
+    const profiles = authors.length ? await run(client.rpc("public_profiles", { p_ids: authors })).catch(() => []) : [];
+    const byId = new Map(profiles.map(profile => [profile.id, profile]));
+    return rows.filter(row => row.visibility === "public").map(row => toPublicPost(row, byId.get(row.author_id)));
+  }
   return {
     /** الصورة المرفوعة، بجلسة القارئ. ترمي إن لم يسمح الخادم، أو قبل 20270111. */
     async image({ imagePath }) {
@@ -40,6 +47,11 @@ export function createPublicPosts(client, userId) {
       const [profile] = await run(client.rpc("public_profiles", { p_ids: [row.author_id] })).catch(() => []);
       return toPublicPost(row, profile);
     },
+    /** منشورات محفوظة بمعرّفاتها. ما أُزيل أو صار خاصاً أو حُظر صاحبه يغيب. */
+    async many(ids) {
+      const rows = await run(client.from("posts").select(COLUMNS).in("id", ids).eq("visibility", "public").is("removed_at", null));
+      return withNames(rows);
+    },
     /**
      * after: { created_at, id } لآخر صف وصل، أو null للأحدث. يعيد { posts, next }، وnext = null في الآخر.
      * authorId: منشورات شخص واحد. دونه منشورات كل الآخرين.
@@ -50,14 +62,10 @@ export function createPublicPosts(client, userId) {
       if (authorId) query = query.eq("author_id", authorId);
       if (after) query = query.or(`created_at.lt."${after.created_at}",and(created_at.eq."${after.created_at}",id.lt.${after.id})`);
       const rows = await run(query);
-      const authors = [...new Set(rows.map(({ author_id: id }) => id))];
-      // تعذّر الأسماء لا يمنع القراءة
-      const profiles = authors.length ? await run(client.rpc("public_profiles", { p_ids: authors })).catch(() => []) : [];
-      const byId = new Map(profiles.map(profile => [profile.id, profile]));
       const last = rows.at(-1);
       return {
         // تكرار لشرطي الخادم: خطأ في سياسة لاحقة لا يكفي وحده لعرض خاص أو منشوراتك كأنها لغيرك
-        posts: rows.filter(row => row.visibility === "public" && row.author_id !== userId).map(row => toPublicPost(row, byId.get(row.author_id))),
+        posts: await withNames(rows.filter(row => row.author_id !== userId)),
         next: rows.length === PAGE_SIZE ? { created_at: last.created_at, id: last.id } : null
       };
     }

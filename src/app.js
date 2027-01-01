@@ -41,7 +41,8 @@ import { linkedPostId, postUrl } from "./lib/postLink.js";
 import { createProfileEdit, createTypeStore } from "./profileEdit.js";
 import { createSuggestions } from "./suggestions.js";
 import { createPostInteractions } from "./postInteractions.js";
-import { createPostMenu } from "./postMenu.js";
+import { createPostMenu, MENU_BUTTON, postGroups } from "./postMenu.js";
+import { createSavedClips, SAVED_POSTS_KEY } from "./lib/savedClips.js";
 import { createShowcase } from "./profileShowcase.js";
 import { createPublicProfile } from "./publicProfile.js";
 import { createSearch, peopleHtml } from "./search.js";
@@ -238,9 +239,11 @@ const { load: loadPosts, save: savePosts } = postStore;
 const postSync = createPostSync({
   store: postStore, storage: localStorage, getName: () => loadProfile().name, onChange: () => renderFeed()
 });
-const community = createCommunityFeed({ onChange() {
+/** تبويب المحفوظات، أو مثيله في الصفحة الشخصية. */
+const showsSaved = () => activeTab === "محفوظ" || (activeTab === "حسابي" && profileTab === "محفوظ");
+const community = createCommunityFeed({ saves: createSavedClips(localStorage, SAVED_POSTS_KEY), onChange() {
   if (activeTab === PUBLIC_TAB) publicProfile.repaint();
-  else if (activeTab === COMMUNITY_TAB || searching()) renderFeed();
+  else if (activeTab === COMMUNITY_TAB || searching() || showsSaved()) renderFeed();
 } });
 const search = createSearch({ onChange: () => { if (activeTab === "الكل") renderFeed(); } });
 const suggestions = createSuggestions({ root: document.getElementById("suggestions"), toast: (message) => toast(message), paintAvatar: paintLoadedAvatar });
@@ -355,9 +358,12 @@ function renderFeed() {
     return tabOk && qOk;
   });
 
+  const kept = activeTab === "محفوظ" ? savedServerPosts().filter(p => !q || `${p.text} ${p.author}`.toLowerCase().includes(q)) : [];
+  list.push(...kept);
+
   const shown = activeTab === "محفوظ"
-    ? matchClips(clips.saved(), { tab: "ريلز", query: queryText })
-    : matchClips(clips.items(), { tab: activeTab, query: queryText });
+    ? matchClips(postPrefs.filter(clips.saved()), { tab: "ريلز", query: queryText })
+    : matchClips(postPrefs.filter(clips.items()), { tab: activeTab, query: queryText });
   if (searching()) return renderSearch(feed, list, shown);
   const isClipTab = mixcutReady && ["الكل", "ريلز"].includes(activeTab);
   let state = "";
@@ -370,11 +376,15 @@ function renderFeed() {
     feed.innerHTML = order(list, shown)
       .map(({ post, clip }) => clip ? `<div data-clip="${esc(clip.id)}"></div>` : postHtml(post)).join("") + state;
   }, authorOfClip);
+  paintPublicAvatars(feed, kept);
   paintSharers(feed);
   interactions.mount(feed);
   postImages.paint(feed);
   clips.pauseHidden();
 }
+
+/** منشورات الآخرين المحفوظة، دون ما أُخفي أو حُظر صاحبه على هذا الجهاز. */
+const savedServerPosts = () => postPrefs.filter(moderation.filter(community.saved()));
 
 function paintPublicAvatars(feed, posts) {
   for (const post of posts) {
@@ -388,7 +398,7 @@ function renderSearch(feed, local, localClips) {
   const posts = postPrefs.filter(moderation.filter(search.results.posts));
   community.setFound(search.results.posts);
   const known = new Set(localClips.map(({ id }) => id));
-  const more = clips.setFound(search.results.clips).filter(({ id }) => !known.has(id));
+  const more = postPrefs.filter(clips.setFound(search.results.clips)).filter(({ id }) => !known.has(id));
   const nothing = search.status === "ready" && !posts.length && !local.length && !localClips.length && !more.length;
   clips.mount(feed, () => {
     feed.innerHTML = peopleHtml(search) + [...posts, ...local].map(postHtml).join("")
@@ -414,7 +424,7 @@ function renderCommunity(feed) {
   const state = status === "ready" ? (posts.length || community.hasMore ? "" : stateHtml("empty")) : posts.length && status !== "error" ? "" : stateHtml(status);
   const more = status === "ready" && community.hasMore
     ? `<div class="feed-state"><button class="btn sm ghost" data-community="more" type="button">عرض منشورات أقدم</button></div>` : "";
-  const [shared] = community.linked?.post ? moderation.filter([community.linked.post]) : [];
+  const [shared] = community.linked?.post ? postPrefs.filter(moderation.filter([community.linked.post])) : [];
   // الزائر: دعوة الدخول أدناه تكفي، ويُفتح المنشور بعده
   const top = !community.linked || status === "signedOut" ? "" : `<h2 class="community-title">المنشور المشارَك</h2>${shared ? postHtml(shared)
     : `<p class="card muted feed-state" role="status">${{ loading: "جارٍ فتح المنشور…", error: "تعذّر فتح المنشور. تحقق من الاتصال ثم حدّث الصفحة" }[community.linked.status] ?? "لم يعد هذا المنشور متاحاً"}</p>`}`;
@@ -512,7 +522,7 @@ function postHtml(p) {
           </div>
           ${isOwn(p) ? authorLink(p.author) : ""}${serverRef(p) && !isOwn(p) ? publicAuthorLink(p) : ""}
         </div>
-        <div class="post-corner">${serverRef(p) && isOwn(p) ? "" : `<button class="post-more" data-act="menu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="postMenu" aria-label="خيارات المنشور"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>`}${copyLinkHtml("post", p.id)}</div>
+        <div class="post-corner">${MENU_BUTTON}${copyLinkHtml("post", p.id)}</div>
       </div>
       ${!p.text ? "" : `<div class="post-body">${esc(p.text)}</div>`}
       ${serverRef(p) ? extrasHtml(p, { imageState: community.image(p.id)?.state, imageUrl: community.image(p.id)?.url }) + `<div data-interactions="${esc(serverRef(p).id)}"></div>` : actionsHtml(p, commentsHtml)}
@@ -572,7 +582,8 @@ const accountMenu = initAccountMenu();
 const notifications = createNotifications({
   toast: (message) => toast(message), onChange: () => { if (activeTab === "حسابي") renderFeed(); },
   onOpenChat: (detail) => openMessages(detail),
-  onOpenMention: (clipId) => clips.openComments(clipId)
+  onOpenMention: (clipId) => clips.openComments(clipId),
+  isMuted: (clipId) => Boolean(postPrefs.mutedUntil(clipId))
 });
 const composer = initComposer({ toast, publishPost, videoReady: mixcutReady, onClipReady: clips.refresh });
 
@@ -658,41 +669,72 @@ function sharePost(postId, list) {
   });
 }
 
-/** إجراءات المنشور من أزرار البطاقة ومن قائمة ⋯. */
-function postAction({ act, option, postId }) {
-  const shown = community.find(postId);
-  if (shown) return act === "report" ? reportPost(shown) : act === "block" ? blockAuthor(shown) : undefined;
+/**
+ * البطاقة وما يُسمح به عليها: { kind, id, post أو clip, own, saved }.
+ * clip: مقطع MixCut. server: منشور من الخادم لا نسخة منه هنا. local: منشور هذا الجهاز، ومنه نسختي حين يظهر منشوري العام بين منشورات المجتمع.
+ */
+function menuTarget(cardId) {
+  const clip = clips.find(cardId);
+  if (clip) return { kind: "clip", id: cardId, clip, own: clips.isMine(cardId), saved: clips.saves.has(cardId) };
+  const shown = community.find(cardId);
+  const copy = shown && isOwn(shown) && loadPosts().find(({ remoteId }) => remoteId === serverRef(shown).id);
+  if (shown && !copy) return { kind: "server", id: cardId, post: shown, own: isOwn(shown), saved: community.isSaved(shown) };
+  const post = copy || loadPosts().find(({ id }) => id === cardId);
+  return post ? { kind: "local", id: post.id, post, own: isOwn(post), saved: Boolean(post.saved) } : null;
+}
+
+function toggleSaved({ kind, id, post, clip }) {
+  if (kind === "clip") return clips.saves.toggle(clip);
+  if (kind === "server") return community.toggleSaved(post);
   const posts = loadPosts();
-  const idx = posts.findIndex(p => p.id === postId);
-  if (idx === -1) return;
-  if (act === "like") {
-    posts[idx].liked = !posts[idx].liked;
-    posts[idx].likes = Math.max(0, (posts[idx].likes || 0) + (posts[idx].liked ? 1 : -1));
+  const found = posts.find(each => each.id === id);
+  found.saved = !found.saved;
+  savePosts(posts);
+  return found.saved;
+}
+
+/** إجراءات المنشور من أزرار البطاقة ومن قائمة ⋯، لكل الأنواع. */
+function postAction({ act, option, postId }) {
+  const target = menuTarget(postId);
+  if (!target) return;
+  const { kind, id, post, clip, own } = target;
+  if (act === "like" && kind === "local") {
+    const posts = loadPosts();
+    const found = posts.find(each => each.id === id);
+    found.liked = !found.liked;
+    found.likes = Math.max(0, (found.likes || 0) + (found.liked ? 1 : -1));
     savePosts(posts);
     renderFeed();
   } else if (act === "save") {
-    posts[idx].saved = !posts[idx].saved;
-    savePosts(posts);
-    renderFeed();
-    toast(posts[idx].saved ? "تم الحفظ" : "تمت الإزالة من المحفوظات");
+    let saved;
+    try { saved = toggleSaved(target); } catch { return toast("تعذّر الحفظ، قد تكون مساحة التخزين ممتلئة"); }
+    // حفظ المقطع يعيد الرسم بنفسه
+    if (kind !== "clip") renderFeed();
+    toast(saved ? "تم الحفظ" : "تمت الإزالة من المحفوظات");
   } else if (act === "hide") {
-    postPrefs.hide(postId);
+    // منشوري بين منشورات المجتمع له معرّفان: البطاقة والنسخة المحلية
+    for (const each of new Set([postId, id])) postPrefs.hide(each);
     renderFeed();
     toast('أُخفي المنشور. التراجع من "الإعدادات"');
   } else if (act === "mute") {
-    if (option === "off") postPrefs.unmute(postId);
-    else postPrefs.mute(postId, option);
+    if (option === "off") postPrefs.unmute(id);
+    else postPrefs.mute(id, option);
+    notifications.repaint();
     toast(option === "off" ? "أُلغي الكتم" : "حُفظ اختيارك");
-  } else if (act === "del" && isOwn(posts[idx])) {
-    const [removed] = posts.splice(idx, 1);
-    savePosts(posts);
-    postSync.remove(removed);
+  } else if (act === "del" && own) {
+    if (kind === "clip") return void deleteClip(clip);
+    if (kind !== "local") return;
+    savePosts(loadPosts().filter(each => each.id !== id));
+    postSync.remove(post);
+    if (post.remoteId) community.drop(ref => ref.id === post.remoteId);
     renderFeed();
     toast("تم حذف المنشور");
   } else if (act === "report") {
-    reportPost(posts[idx]);
+    if (kind === "clip") reportClip(clip);
+    else reportPost(post);
   } else if (act === "block") {
-    blockAuthor(posts[idx]);
+    if (kind === "clip") blockClipOwner(clip);
+    else blockAuthor(post);
   }
 }
 
@@ -701,48 +743,24 @@ const isOwn = (post) => serverRef(post) ? serverRef(post).authorId === postOwner
   : post.owner ? post.owner === postOwner() : [loadProfile().name, profileStore.guest().name, defaultProfile.name]
   .some(name => name && isSameName(post.author, name));
 
-function muteHint(until) {
-  if (!until) return "";
-  if (until === "always") return "مكتوم دائماً";
-  return `مكتوم حتى ${new Date(until).toLocaleString("ar", { weekday: "long", hour: "2-digit", minute: "2-digit" })}`;
-}
-
 const postMenu = createPostMenu({
   onSelect: postAction,
-  getGroups(postId) {
-    // منشور من المجتمع: لا نسخة منه على الجهاز، فلا حفظ أو كتم أو حذف
-    if (community.find(postId)) return [[{ act: "report", label: "إبلاغ عن المنشور", danger: true }, { act: "block", label: "حظر صاحب المنشور" }]];
-    const post = loadPosts().find(p => p.id === postId);
-    if (!post) return [];
-    const mutedUntil = postPrefs.mutedUntil(postId);
-    const mute = (option, label) => ({ act: "mute", option, label });
-    return [
-      [
-        { act: "save", label: post.saved ? "إزالة من المحفوظات" : "حفظ المنشور" },
-        {
-          act: "mute", label: "كتم الإشعارات", hint: muteHint(mutedUntil),
-          submenu: {
-            items: [
-              mute("hour", "ساعة واحدة"), mute("day", "يوم واحد"), mute("always", "دائماً"),
-              ...(mutedUntil ? [mute("off", "إلغاء الكتم")] : [])
-            ],
-            // لا توجد إشعارات في VirMix بعد، فلا نوهم المستخدم بأن شيئاً كُتم الآن
-            note: "لا إشعارات في VirMix بعد. يُحفظ اختيارك هنا لحين إطلاقها."
-          }
-        },
-        { act: "hide", label: "إخفاء المنشور" }
-      ],
-      [
-        { act: "report", label: "إبلاغ عن المنشور", danger: true },
-        ...(canBlock(post) ? [{ act: "block", label: "حظر صاحب المنشور" }] : []),
-        ...(isOwn(post) ? [{ act: "del", label: "حذف المنشور" }] : [])
-      ]
-    ];
+  getGroups(cardId) {
+    const target = menuTarget(cardId);
+    if (!target) return [];
+    const { kind, id, post, own, saved } = target;
+    return postGroups({
+      saved, mutedUntil: postPrefs.mutedUntil(id),
+      // الإشارة في تعليقات المقاطع وحدها لها إشعار الآن، فلا نوهم المستخدم بأن شيئاً آخر كُتم
+      muteNote: kind === "clip" ? "يكتم الإشارة إليك في تعليقات هذا المقطع، على هذا الجهاز." : "لا إشعارات للمنشورات بعد. يُحفظ اختيارك هنا لحين إطلاقها.",
+      // الخادم يرفض بلاغك عن نفسك
+      canReport: kind === "local" || !own, canBlock: kind === "local" ? canBlock(post) : !own, canDelete: own && kind !== "server"
+    });
   }
 });
 
 // error لا يصعد في الصفحة، فيُلتقط نزولاً
-document.getElementById("feed").addEventListener("error", (e) => {
+for (const list of postLists) list.addEventListener("error", (e) => {
   if (e.target.closest(".community-image")) community.imageFailed(e.target.closest(".post").dataset.id);
 }, true);
 
@@ -851,8 +869,9 @@ function renderProfilePage() {
   for (const button of document.querySelectorAll("[data-profile-tab]")) {
     button.setAttribute("aria-pressed", String(button.dataset.profileTab === profileTab));
   }
+  const savedPosts = profileTab === "محفوظ" ? savedServerPosts() : [];
   const items = profileItems(profileTab, {
-    posts, clips: clips.mine(), savedPosts: visiblePosts.filter(({ saved: kept }) => kept), savedClips: clips.saved()
+    posts, clips: postPrefs.filter(clips.mine()), savedPosts: [...visiblePosts.filter(({ saved: kept }) => kept), ...savedPosts], savedClips: postPrefs.filter(clips.saved())
   });
   // مع "الكل" وحده: تبويب MixCut يعرض المقاطع كلها أصلاً
   showcase.render(clips.mine(), profileTab === "الكل" ? clips.mineStatus : null);
@@ -864,6 +883,7 @@ function renderProfilePage() {
     list.innerHTML = !items.length ? `<div class="card muted feed-state">${isGuest() && profileTab === "الكل" ? "لا منشورات على هذا الجهاز." : EMPTY_TEXT[profileTab]}</div>`
       : grid ? `<div class="clip-grid">${html}</div>` : html;
   }, authorOfClip);
+  paintPublicAvatars(list, savedPosts);
   paintSharers(list);
   interactions.mount(list);
   postImages.paint(list);
@@ -1229,6 +1249,49 @@ function reportClipComment(comment, done) {
       toast(block ? `حُظر ${name}. التراجع من "الرسائل"` : "وصل بلاغك، وأُخفي التعليق");
     }
   });
+}
+const CLIP_ERRORS = { mixcut_not_found: "لم يعد هذا المقطع متاحاً", unavailable: "حذف المقاطع غير متاح بعد", own_content: "هذا مقطعك. يمكنك حذفه", failed: "تعذّر التنفيذ، ولم يتغير شيء. تحقق من الاتصال" };
+/** كما في onServer، لمقاطع MixCut. */
+async function onClip(action) {
+  if (!account) return void toast(SAFETY_ERRORS.not_authenticated);
+  try {
+    await action();
+    return true;
+  } catch (error) {
+    toast(CLIP_ERRORS[error.code] ?? (error.code === "rate_limited" ? SAFETY_ERRORS.rate_limited : CLIP_ERRORS.failed));
+    return false;
+  }
+}
+async function blockClipOwner(clip) {
+  const { name } = authorOfClip(clip);
+  if (!(await onClip(() => clips.block(clip.id)))) return;
+  clips.drop(clip.id);
+  // بقية مقاطعه: الخادم يحجبها من الآن
+  clips.refresh();
+  document.dispatchEvent(new Event("virmix:blocked"));
+  toast(`حُظر ${name || "صاحب المقطع"}. التراجع من "الرسائل"`);
+}
+function reportClip(clip) {
+  if (!account) return toast(SAFETY_ERRORS.not_authenticated);
+  openReport({
+    title: "الإبلاغ عن منشور",
+    note: "يصل البلاغ ونسخة من وصف المقطع ورابطه إلى فريق VirMix، ويختفي المقطع عندك. لا نُعلم صاحبه. الحظر يشمل الرسائل بينكما أيضاً.",
+    name: authorOfClip(clip).name || defaultProfile.name,
+    canBlock: true,
+    async onSend({ reason, block }) {
+      if (!(await onClip(() => clips.report(clip.id, reason)))) return;
+      if (block) return blockClipOwner(clip);
+      clips.drop(clip.id);
+      toast("وصل بلاغك، وأُخفي المنشور");
+    }
+  });
+}
+/** لا نسخة على الجهاز ولا تراجع بعده، فيُسأل أولاً. */
+async function deleteClip(clip) {
+  if (!confirm("حذف المقطع نهائياً؟ تُحذف معه مشاهداته وإعجاباته وتعليقاته.")) return;
+  if (!(await onClip(() => clips.remove(clip.id)))) return;
+  clips.drop(clip.id);
+  toast("تم حذف المنشور");
 }
 function reportServerPost(post) {
   const { id } = serverRef(post);

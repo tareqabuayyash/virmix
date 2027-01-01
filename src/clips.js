@@ -17,6 +17,7 @@ import { clipLabel } from "./lib/reposts.js";
 import { createFeed, sharedId, shareUrl } from "./mixcut/core.js";
 import { playback } from "./mixcut/stream.js";
 import { paintLoadedAvatar } from "./onboarding.js";
+import { MENU_BUTTON } from "./postMenu.js";
 import { openRepostSheet } from "./repostSheet.js";
 import { createClipAuthors } from "./lib/clipAuthors.js";
 import { visibilityHtml } from "./visibilityMenu.js";
@@ -221,6 +222,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     const urls = playback(clip, cdnHost);
     const el = document.createElement("article");
     el.className = "post clip";
+    el.dataset.id = clip.id;
     el.innerHTML = `
       <div class="post-head">
         <div class="post-author">
@@ -231,7 +233,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
           </div>
           <button class="author-link" type="button" hidden></button>
         </div>
-        ${copyLinkHtml("clip", clip.id)}
+        <div class="post-corner">${MENU_BUTTON}${copyLinkHtml("clip", clip.id)}</div>
       </div>
       ${clip.caption ? `<div class="post-body" dir="auto">${esc(clip.caption)}</div>` : ""}
       <div class="clip-frame">
@@ -329,6 +331,25 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     /** المقطع إن كان معروفاً للصفحة، وإلا undefined. */
     find,
     share,
+    report: (id, reason) => api.report(id, reason),
+    /** يحظر صاحب المقطع. الخادم يعرفه، والواجهة لا. */
+    block: (id) => api.block(id),
+    /** حذف نهائي لمقطع صاحب الحساب. code: unavailable قبل 20270127. */
+    async remove(id) {
+      const { error } = await client.rpc("delete_my_mixcut", { p_mixcut_id: id }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+      if (error) throw Object.assign(new Error(error.message), { code: MISSING.includes(error.code) ? "unavailable" : error.message });
+    },
+    /** بعد رد الخادم: يختفي من كل القوائم المحمّلة. */
+    drop(id) {
+      const rest = (list) => list.filter(clip => clip.id !== id);
+      [items, mine, saved, shared, found] = [items, mine, saved, shared, found].map(rest);
+      for (const [key, { player }] of cards) {
+        if (!key.endsWith(`:${id}`)) continue;
+        player?.stop();
+        cards.delete(key);
+      }
+      onChange();
+    },
     poster: (clip) => playback(clip, cdnHost).poster,
     get sharedReady() { return sharedReady; },
     /** مقطع شوركَ من عرض MixCut قد لا يكون في ما حمّلته الصفحة. */

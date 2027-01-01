@@ -79,8 +79,8 @@ export function panelHtml({ messages = [], requests = [], accepted = [], mention
   return chats + asks + tags + news ? `<ul>${chats}${asks}${tags}${news}</ul>` : '<p class="muted">لا إشعارات جديدة.</p>';
 }
 
-/** onChange(): تغيّرت صداقة. onOpenChat({ start }): يفتح محادثة في صندوق الرسائل. onOpenMention(clipId). */
-export function createNotifications({ toast, onChange, onOpenChat, onOpenMention }) {
+/** onChange(): تغيّرت صداقة. onOpenChat({ start }): يفتح محادثة في صندوق الرسائل. onOpenMention(clipId). isMuted(clipId): كُتم المقطع من قائمة ⋯. */
+export function createNotifications({ toast, onChange, onOpenChat, onOpenMention, isMuted = () => false }) {
   const $ = (id) => document.getElementById(id);
   const [button, badge, panel, body, reload, status, inboxList] =
     ["notifyBtn", "notifyBadge", "notifyPanel", "notifyBody", "notifyReload", "notifyStatus", "inboxChats"].map($);
@@ -108,7 +108,7 @@ export function createNotifications({ toast, onChange, onOpenChat, onOpenMention
     const news = (kind) => of(kind).filter(item => Date.parse(item.at) > seenAt(kind));
     return {
       messages: of("message").filter(item => seen.isNew(item.ref, item.at)), requests: of("request"),
-      accepted: news("accepted"), mentions: news("mention"), unread: live ? 0 : unread, linked: Boolean(live)
+      accepted: news("accepted"), mentions: news("mention").filter(({ target }) => !isMuted(target)), unread: live ? 0 : unread, linked: Boolean(live)
     };
   }
 
@@ -262,6 +262,8 @@ export function createNotifications({ toast, onChange, onOpenChat, onOpenMention
   document.addEventListener("virmix:blocked", () => { if (account) poller.now(); });
 
   return {
+    /** تغيّر الكتم. */
+    repaint() { if (account) paint(); },
     /** null: زائر، فلا جرس ولا سؤال ولا أثر لحساب سابق. */
     setAccount(next) {
       version++;
