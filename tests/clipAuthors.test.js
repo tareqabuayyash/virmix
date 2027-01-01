@@ -75,7 +75,7 @@ describe("الواجهة", () => {
     await tick();
     expect(asked).toEqual([]);
     authors.setClient(client);
-    for (const id of ["a", "b", "a"]) authors.of(id);
+    expect(["a", "b", "a"].map(authors.of)).toEqual([undefined, undefined, undefined]);
     await tick();
     expect([asked, onChange.mock.calls.length]).toEqual([[["mixcut_authors", ["a", "b"]]], 1]);
     expect([authors.of("a"), authors.of("b")]).toEqual([{ name: "ليلى", avatarUrl: null }, null]);
@@ -104,7 +104,8 @@ describe("الواجهة", () => {
     authors.refresh();
     authors.of("a");
     await tick();
-    expect([asked.length, onChange.mock.calls.length]).toEqual([1, 0]);
+    // رسم واحد: الاسم العام يحل محل مكان الانتظار
+    expect([asked.length, onChange.mock.calls.length, authors.of("a")]).toEqual([1, 1, null]);
   });
 });
 

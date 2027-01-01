@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="./src/mixcut/mixcut.css" />
   <link rel="stylesheet" href="./src/mixcut/publish.css" />
   <link rel="stylesheet" href="./src/repost.css" />
+  <link rel="stylesheet" href="./src/authorProfile.css" />
 </head>
 <body>
   <!-- مقتطف MixCut: يمكن نقله كما هو إلى أي صفحة تستدعي initMixCut -->
@@ -56,8 +57,11 @@
         </div>
         <div class="mixcut-info">
           <div class="mixcut-author">
-            <span class="mixcut-avatar" data-part="avatar" aria-hidden="true"></span>
-            <strong><bdi data-part="author"></bdi></strong>
+            <span class="mixcut-who">
+              <span class="mixcut-avatar" data-part="avatar" aria-hidden="true"></span>
+              <strong><bdi data-part="author"></bdi></strong>
+              <button class="mixcut-who-link" data-part="openAuthor" type="button" hidden></button>
+            </span>
             <button data-part="profile" type="button" hidden><span>ملفي الشخصي</span></button>
             <button data-part="follow" type="button" aria-disabled="true" hidden><span>متابعة</span></button>
           </div>
