@@ -7,9 +7,10 @@ import { createSavedClips } from "./lib/savedClips.js";
 import { esc } from "./lib/text.js";
 import { createViewTracker } from "./lib/viewTracker.js";
 import { viewsText } from "./lib/viewsText.js";
+import { createWatchEvents } from "./lib/watchEvents.js";
 import { createApi } from "./mixcut/api.js";
 import { clipLabel } from "./lib/reposts.js";
-import { createFeed, shareUrl } from "./mixcut/core.js";
+import { createFeed, sharedId, shareUrl } from "./mixcut/core.js";
 import { playback } from "./mixcut/stream.js";
 import { paintLoadedAvatar } from "./onboarding.js";
 import { openRepostSheet } from "./repostSheet.js";
@@ -20,6 +21,7 @@ import { visibilityHtml } from "./visibilityMenu.js";
 const CLIP_TABS = ["الكل", "ريلز"];
 const COLUMNS = "id,provider,video_ref,caption,duration_sec,created_at,likes_count,liked_by_me,views_count";
 const TIMEOUT_MS = 10000;
+const MISSING = ["PGRST202", "42883"];
 
 const formatTime = (iso) => new Date(iso).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 
@@ -40,6 +42,8 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
   let api = null;
   /** للمسجّل فقط: الخادم لا يحتسب مشاهدة الزائر. */
   let views = null;
+  /** للمسجّل فقط: ما يقرأ منه الخادم ترتيب المقاطع. المعاينة الصامتة في الخلاصة ليست اختياراً من القارئ، فلا تدخل. */
+  let events = null;
   let createBar = null;
   let feed = null;
   let items = [];
@@ -62,6 +66,16 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
 
   const authors = createClipAuthors({ onChange });
   const preview = createFeedPreview({ sound, watch: (video, id) => views?.watch(video, id) });
+
+  function watch(video, id) {
+    views?.watch(video, id);
+    events?.watch(video, id);
+  }
+  // النشر في الملف ونسخ الرابط من اللوحة نفسها، أينما فُتحت
+  globalThis.document?.addEventListener?.("virmix:shared", ({ detail: { url } }) => {
+    const id = url && sharedId(new URL(url, location.href).search);
+    if (id) events?.mark(id, "shared");
+  });
 
   const playable = (list) => list.filter(clip => playback(clip, cdnHost));
 
@@ -223,7 +237,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
         preview.add(frame, { urls, id: clip.id });
       } else created.player = createClipPlayer({
         frame, button, urls, sound, onPlay: pauseOthers,
-        onStart: (video) => views?.watch(video, clip.id),
+        onStart: (video) => watch(video, clip.id),
         onError: (text) => { created.el.querySelector(".clip-error").textContent = text; }
       });
     }
@@ -248,7 +262,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
     refresh,
     loadMore,
     /** يحتسب مشاهدة المقطع أينما عُرض. الزائر لا يُحتسب. */
-    watch: (video, id) => views?.watch(video, id),
+    watch,
     likes: { bind: (item, render) => createBar.likes.bind(item, render) },
     comments: { list: (id) => createBar.comments.list(id), add: (id, text) => createBar.comments.add(id, text) },
     items: () => items,
@@ -271,6 +285,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       has: savedIds.has,
       toggle(item) {
         const on = savedIds.toggle(item.id);
+        if (on) events?.mark(item.id, "saved");
         if (on && !saved.some(({ id }) => id === item.id)) saved = [...saved, item];
         onChange();
         return on;
@@ -298,7 +313,7 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
       userId = nextUserId;
       authors.setClient(client);
       api = client && createApi(client);
-      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share });
+      createBar = api && createClipActions({ setLike: api.setLike, signedIn: () => Boolean(userId), storage, toast, getName, share, onComment: (id) => events?.mark(id, "commented") });
       views = client && userId && createViewTracker({
         storage, storageKey: `virmix_views_v1:${userId}`,
         async send(id) {
@@ -306,6 +321,13 @@ export function createClips({ cdnHost, onChange, storage, toast, getName, sound,
           if (error) throw new Error(error.message);
         }
       });
+      events?.stop();
+      events = client && userId ? createWatchEvents({
+        async send(list) {
+          const { error } = await client.rpc("record_video_events", { p_events: list }).abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+          if (error) throw Object.assign(new Error(error.message), { missing: MISSING.includes(error.code) });
+        }
+      }) : null;
       items = [];
       mine = [];
       mineStatus = "loading";

@@ -1,3 +1,4 @@
+import { createRankedFeed } from "../lib/rankedFeed.js";
 import { mixcutError, withRetry } from "./core.js";
 
 const TIMEOUT_MS = 10000;
@@ -29,9 +30,7 @@ export function createApi(client) {
 
   return {
     isSignedIn: async () => Boolean((await client.auth.getSession()).data.session),
-    feed: (cursor, limit) => rpc("mixcut_feed", {
-      p_before_created_at: cursor?.createdAt ?? null, p_before_id: cursor?.id ?? null, p_limit: limit
-    }),
+    feed: createRankedFeed(rpc),
     get: async (id) => (await rpc("mixcut_get", { p_id: id }))[0] ?? null,
     mine: () => rpc("mixcut_mine"),
     setLike: (id, liked) => rpc("mixcut_set_like", { p_mixcut_id: id, p_liked: liked }),

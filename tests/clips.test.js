@@ -33,7 +33,7 @@ function fakeClient({ feed = [], mine = [], cards = [], error = null }) {
   const asked = [];
   const answer = (data) => ({ abortSignal: async () => ({ data, error, status: error ? 400 : 200 }) });
   const query = { select: (columns) => { asked.columns = columns; return query; }, in: (_column, ids) => { asked.push(ids); return query; }, order: () => answer(cards) };
-  return { asked, rpc: (name) => answer(name === "mixcut_feed" ? feed : mine), from: () => query };
+  return { asked, rpc: (name) => (name === "get_mixcut_feed_v1" ? { abortSignal: async () => ({ data: null, error: { code: "PGRST202", message: "missing" }, status: 404 }) } : answer(name === "mixcut_feed" ? feed : mine)), from: () => query };
 }
 const load = async (client, userId = null) => {
   const clips = createClips({ cdnHost: "customer-x.cloudflarestream.com", onChange: vi.fn() });

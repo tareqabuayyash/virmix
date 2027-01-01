@@ -6,6 +6,9 @@ const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p
 /** مدة ظهور "نُشر في ملفك" قبل أن تُغلق اللوحة وحدها. */
 const DONE_MS = 1800;
 
+/** للمقاطع: يُحسب في ترتيبها (clips.js). */
+const shared = (url) => document.dispatchEvent(new CustomEvent("virmix:shared", { detail: { url } }));
+
 let closeTimer;
 let dialog = null;
 let current = null;
@@ -17,6 +20,7 @@ async function copyLink() {
   const job = current;
   try {
     await navigator.clipboard.writeText(job.url);
+    shared(job.url);
     if (current === job) dialog.close();
     job.toast("نُسخ الرابط");
   } catch {
@@ -59,6 +63,7 @@ async function publish(event) {
     else job.toast("لم تُنشر المشاركة: مساحة المتصفح ممتلئة");
     return;
   }
+  shared(job.url);
   // أُغلقت اللوحة أثناء النشر: الرسالة تظهر في الصفحة
   if (!seen()) return job.toast("نُشر في ملفك");
   job.done = true;
