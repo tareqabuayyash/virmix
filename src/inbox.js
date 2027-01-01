@@ -229,7 +229,7 @@ export function initInbox({ toast, onSession, openReport, reportAccount }) {
     if (!chat?.peerId) return;
     const dialog = $("personDialog");
     renderProfileCard(dialog, {
-      person: { id: chat.peerId, name: chat.name, bio: chat.bio, avatarUrl: chat.avatarUrl },
+      person: { id: chat.peerId, name: chat.name, bio: chat.bio, avatarUrl: chat.avatarUrl, accountType: chat.accountType },
       viewerId: inbox.userId,
       graph: inbox.graph,
       lang: document.documentElement.lang,

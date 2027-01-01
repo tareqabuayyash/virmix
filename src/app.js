@@ -39,6 +39,7 @@ import { plansHtml } from "./plans.js";
 import { copyLinkHtml, initCopyLinks } from "./copyLink.js";
 import { linkedPostId, postUrl } from "./lib/postLink.js";
 import { createProfileEdit, createTypeStore } from "./profileEdit.js";
+import { createSuggestions } from "./suggestions.js";
 import { createPostInteractions } from "./postInteractions.js";
 import { createPostMenu } from "./postMenu.js";
 import { createShowcase } from "./profileShowcase.js";
@@ -218,6 +219,7 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("click", ({ target }) => { if (target.closest("[data-search-again]")) search.again(); });
 document.addEventListener("virmix:blocked", () => {
+  suggestions.reload();
   search.again();
   publicProfile.reload();
   clips.refreshComments();
@@ -241,6 +243,7 @@ const community = createCommunityFeed({ onChange() {
   else if (activeTab === COMMUNITY_TAB || searching()) renderFeed();
 } });
 const search = createSearch({ onChange: () => { if (activeTab === "الكل") renderFeed(); } });
+const suggestions = createSuggestions({ root: document.getElementById("suggestions"), toast: (message) => toast(message), paintAvatar: paintLoadedAvatar });
 /** نتائج الخادم مع "الكل" وحده. المحفوظات تُرشَّح محلياً كما كانت. */
 const searching = () => search.active && activeTab === "الكل";
 /** الإعجاب والتعليق على المنشورات العامة. قبل 20270112 يبقى منشورك العام بتفاعله المحلي. */
@@ -338,6 +341,7 @@ function renderFeed() {
   // إخفاء فقط: المسودة والمرفق والرفع الجاري تبقى كما هي
   document.getElementById("homeComposer").hidden = feed.hidden || searching();
   analytics.show(feed.hidden);
+  suggestions.show(activeTab === COMMUNITY_TAB);
   if (activeTab === COMMUNITY_TAB) return renderCommunity(feed);
   const q = queryText.trim().toLowerCase();
   readVisible();
@@ -806,7 +810,7 @@ document.getElementById("q").addEventListener("input", (e) => {
 
 // ---------- الصفحة الشخصية ----------
 
-const NO_FOLLOWS = { followers: 0, following: 0, friends: 0 };
+const NO_FOLLOWS = { followers: 0, friends: 0 };
 /** آخر أعداد معروفة لصاحب الحساب. صفر للزائر، أو إن تعذّرت القراءة. */
 let followCounts = NO_FOLLOWS;
 
@@ -1051,14 +1055,14 @@ const photos = initProfilePhotos({
   }
 });
 
-const accountTypes = createTypeStore(localStorage);
+const accountTypes = createTypeStore();
 const profileEdit = createProfileEdit({ getName: () => loadProfile().name });
 
 document.getElementById("openEditBtn").addEventListener("click", () => {
   const saved = profileStore.get();
-  const known = accountTypes.cached(account);
-  profileEdit.open({ name: saved?.name ?? "", bio: saved?.bio ?? "", accountType: known });
-  accountTypes.load(account).then((type) => profileEdit.setType(type, known), () => {});
+  const current = account;
+  profileEdit.open({ name: saved?.name ?? "", bio: saved?.bio ?? "" });
+  accountTypes.load(current).then((loaded) => { if (current === account) profileEdit.setType(loaded); });
 });
 document.getElementById("cancelEditBtn").addEventListener("click", profileEdit.close);
 document.getElementById("profileEdit").addEventListener("submit", async (e) => {
@@ -1066,12 +1070,14 @@ document.getElementById("profileEdit").addEventListener("submit", async (e) => {
   const name = document.getElementById("inName").value.trim();
   if (!name) { toast("اكتب اسمك أولاً"); return; }
   profileStore.save({ name, bio: document.getElementById("inBio").value });
-  const typeSaved = accountTypes.save(account, profileEdit.accountType).then(() => true, () => false);
+  const picked = account && profileEdit.pickedType;
+  const typeSaved = picked ? accountTypes.save(account, picked).then(() => null, (error) => error) : null;
   renderFeed();
   profileEdit.close();
   if (!account) { toast("تم تحديث الملف الشخصي"); return; }
   const result = await syncProfile();
-  if (!await typeSaved) return toast("تعذّر حفظ الحالة. تحقق من الاتصال ثم أعد المحاولة");
+  const typeError = await typeSaved;
+  if (typeError) return toast(typeError.message === "account_type_locked" ? "نوع الحساب مثبّت من جهاز آخر ولم يتغير" : "تعذّر حفظ نوع الحساب. تحقق من الاتصال ثم أعد المحاولة");
   if (result) toast({
     synced: "حُفظ ملفك في حسابك",
     conflict: "عُدّل ملفك من جهاز آخر، فاعتُمدت النسخة الأحدث",
@@ -1381,6 +1387,7 @@ function onSession({ client, account: next }) {
   authorIds.clear();
   publicProfile.setApi(profiles, account ? { graph: account.graph, posts: createPublicPosts(client, account.userId) } : {});
   search.setApi(profiles, Boolean(account));
+  suggestions.setApi(account ? profiles : null);
   clips.setClient(client, account?.userId ?? null);
   mixcutView.setClient(client, account?.userId ?? null);
   analytics.setAccount(account, true);

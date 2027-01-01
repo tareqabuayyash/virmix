@@ -150,6 +150,19 @@ export function createProfileRemote(client, userId, timeoutMs = 8000) {
     ),
     setAvatar: (avatarUrl) => patch({ avatar_url: avatarUrl }),
     setCover: (coverUrl) => patch({ cover_url: coverUrl }),
+    /** نوع الحساب من 20270124، أو null قبل اختياره. الخطأ يحمل code: 42703 قبل الهجرة. */
+    async accountType() {
+      const { data, error } = await client.from("profiles").select("account_type").eq("id", userId).abortSignal(AbortSignal.timeout(timeoutMs)).maybeSingle();
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      return data?.account_type ?? null;
+    },
+    /** مرة واحدة: بعدها يرفض الخادم أي قيمة أخرى برسالة account_type_locked. */
+    async setAccountType(type) {
+      const { data, error } = await updateRow({ account_type: type }).select("account_type").abortSignal(AbortSignal.timeout(timeoutMs)).maybeSingle();
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      if (!data) throw new Error("profile_missing");
+      return data.account_type;
+    },
     /** كل الحقول وعلامة الإكمال في تحديث واحد: إما تُحفظ معاً أو لا شيء. */
     completeOnboarding: ({ name, bio, avatarUrl }) => patch({
       display_name: name || ONBOARDING_DEFAULTS.name,

@@ -156,13 +156,16 @@ describe("الخدمة", () => {
   });
 
   it("أعداد المتابعة لصاحب الحساب، وصفر عند غياب العدد", async () => {
-    const { graph, calls } = setup({ data: null, count: 7 }, { data: null, count: 3 }, { data: null, count: 5 });
-    expect(await graph.getFollowCounts()).toEqual({ followers: 7, following: 3, friends: 5 });
+    const { graph, calls } = setup({ error: { code: "42703", message: "x" } }, { data: null, count: 7 }, { data: null, count: 5 });
+    expect(await graph.getFollowCounts()).toEqual({ followers: 7, friends: 5 });
     const filters = calls.filter(([, name]) => name === "eq");
     expect(filters).toHaveLength(3);
-    expect(filters).toEqual(expect.arrayContaining([["follows", "eq", "following_id", A], ["follows", "eq", "follower_id", A], ["friendships", "eq", "status", "accepted"]]));
+    expect(filters).toEqual(expect.arrayContaining([["follows", "eq", "following_id", A], ["profiles", "eq", "id", A], ["friendships", "eq", "status", "accepted"]]));
     expect(calls).toContainEqual(["friendships", "or", `requester_id.eq.${A},addressee_id.eq.${A}`]);
-    expect(await setup({ data: null }, { data: null }, { data: null }).graph.getFollowCounts()).toEqual({ followers: 0, following: 0, friends: 0 });
+    // بعد 20270124: صف واحد من profiles دون أي عدّ
+    const fast = setup({ data: [{ followers_count: 9, friends_count: 2 }] });
+    expect([await fast.graph.getFollowCounts(), fast.from.mock.calls]).toEqual([{ followers: 9, friends: 2 }, [["profiles"]]]);
+    await expect(setup({ error: { code: "", message: "TimeoutError" } }).graph.getFollowCounts()).rejects.toMatchObject({ code: "failed" });
   });
 
   it("المتابعة تنعكس، وتكرارها ليس خطأ", async () => {

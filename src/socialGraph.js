@@ -2,8 +2,8 @@
 const TIMEOUT_MS = 8000;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const DUPLICATE = "23505";
-// الجدول غير موجود: الهجرة لم تُطبَّق بعد
-const MISSING = ["42P01", "PGRST205"];
+// الجدول أو العمود غير موجود: الهجرة لم تُطبَّق بعد
+const MISSING = ["42P01", "PGRST205", "42703"];
 
 const graphError = (code) => Object.assign(new Error(code), { code });
 
@@ -37,7 +37,8 @@ export function createSocialGraph({ client, userId }) {
     check(targetUserId);
     const [following, [friendship]] = await Promise.all([
       isFollowing(targetUserId),
-      run(client.from("friendships").select("requester_id,status").or(pair(targetUserId)))
+      // المرفوض كأنه لا علاقة
+      run(client.from("friendships").select("requester_id,status").or(pair(targetUserId)).neq("status", "declined"))
     ]);
     return {
       isFollowing: following,
@@ -65,8 +66,14 @@ export function createSocialGraph({ client, userId }) {
   /** إن سبقه طلب بين الشخصين، ولو من الطرف الآخر، لا يُنشأ ثانٍ. */
   async function sendFriendRequest(targetUserId) {
     check(targetUserId);
-    await run(client.from("friendships").insert({ requester_id: userId, addressee_id: targetUserId }))
-      .catch((error) => { if (error.code !== "duplicate") throw error; });
+    const insert = () => run(client.from("friendships").insert({ requester_id: userId, addressee_id: targetUserId }));
+    await insert().catch(async (error) => {
+      if (error.code !== "duplicate") throw error;
+      // سبق أن رفضتُ طلبه، والآن أبدأ أنا
+      const old = await run(client.from("friendships").delete()
+        .eq("requester_id", targetUserId).eq("addressee_id", userId).eq("status", "declined").select("status"));
+      if (old.length) await insert();
+    });
   }
 
   /** request_gone: ألغى المرسل طلبه، أو قُبل من جهاز آخر. */
@@ -77,19 +84,29 @@ export function createSocialGraph({ client, userId }) {
     if (!rows.length) throw graphError("request_gone");
   }
 
-  /** يلغي طلباً مرسلاً، أو يرفض طلباً وارداً، أو ينهي الصداقة. */
+  /** يلغي طلباً مرسلاً، أو يرفض طلباً وارداً (ويُحفظ الرفض)، أو ينهي الصداقة. */
   async function cancelOrRemoveFriend(targetUserId) {
     check(targetUserId);
-    await run(client.from("friendships").delete().or(pair(targetUserId)));
+    let failure = null;
+    // قبل 20270124 لا حالة declined، فيُرفض التحديث ويبقى الحذف
+    const declined = await run(client.from("friendships").update({ status: "declined" })
+      .eq("requester_id", targetUserId).eq("addressee_id", userId).eq("status", "pending").select("status")).catch((error) => { failure = error; return []; });
+    if (declined.length) return;
+    const removed = await run(client.from("friendships").delete().or(pair(targetUserId)).neq("status", "declined").select("status"));
+    if (failure && !removed.length) throw failure;
   }
 
-  /** أعداد صاحب الحساب نفسه. RLS لا تسمح بقراءة متابعات غيره. */
+  /** أعداد صاحب الحساب من صفه في profiles: قراءة واحدة بلا عدّ. قبل 20270124 تُعد الصفوف. */
   async function getFollowCounts() {
-    const count = (column) => run(client.from("follows").select("*", { count: "exact", head: true }).eq(column, userId));
-    const friendships = client.from("friendships").select("*", { count: "exact", head: true })
-      .eq("status", "accepted").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
-    const [followers, following, friends] = await Promise.all([count("following_id"), count("follower_id"), run(friendships)]);
-    return { followers: followers ?? 0, following: following ?? 0, friends: friends ?? 0 };
+    try {
+      const [row] = await run(client.from("profiles").select("followers_count,friends_count").eq("id", userId));
+      return { followers: row?.followers_count ?? 0, friends: row?.friends_count ?? 0 };
+    } catch (error) { if (error.code !== "unavailable") throw error; }
+    const [followers, friends] = await Promise.all([
+      run(client.from("follows").select("*", { count: "exact", head: true }).eq("following_id", userId)),
+      run(client.from("friendships").select("*", { count: "exact", head: true }).eq("status", "accepted").or(`requester_id.eq.${userId},addressee_id.eq.${userId}`))
+    ]);
+    return { followers: followers ?? 0, friends: friends ?? 0 };
   }
 
   return { getFollowCounts, getRelationshipState, toggleFollow, sendFriendRequest, acceptFriendRequest, cancelOrRemoveFriend };

@@ -55,7 +55,7 @@ describe("بطاقة الملف", () => {
   });
   it("بطاقة شخص آخر: الأزرار الثلاثة قبل الأعداد", () => {
     const source = read("src/profileCard.js");
-    for (const label of ["متابعة", "إضافة صداقة", "إرسال رسالة"]) expect(source).toContain(`"${label}"`);
+    for (const label of ["متابعة", "إضافة صديق", "إرسال رسالة"]) expect(source).toContain(`"${label}"`);
     inOrder(source.slice(source.indexOf("root.innerHTML")), ['class="cover"', 'class="avatar"', 'id="personName"', "person-bio", 'class="person-actions"', 'class="identity-stats"']);
   });
 });

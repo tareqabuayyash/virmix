@@ -97,9 +97,13 @@ describe("المتابعة", () => {
     expect(profileActions(person, { signedIn: false, following: false }).map(({ id, auth, off: disabled }) => [id, auth, disabled])).toEqual([["follow", true, undefined], ["friend", true, false], ["message", true, false]]);
   });
   it("تسميات كل حالة، والإزالة بضغطتين", () => {
-    expect(labels({ relation: relation("none"), reachable: true })).toEqual(["متابعة", "إضافة صداقة", "رسالة"]);
-    expect(labels({ following: true, relation: relation("pending", true), reachable: true })).toEqual(["تتابع", "طلب مُرسل", "رسالة"]);
-    expect(labels({ relation: relation("pending"), reachable: true })[1]).toBe("قبول الصداقة");
+    expect(labels({ relation: relation("none"), reachable: true })).toEqual(["متابعة", "إضافة صديق", "رسالة"]);
+    expect(labels({ following: true, relation: relation("pending", true), reachable: true })).toEqual(["متابَع", "تم الإرسال", "رسالة"]);
+    expect(labels({ relation: relation("pending"), reachable: true })).toEqual(["متابعة", "قبول", "رفض", "رسالة"]);
+    const typed = (account_type, options) => profileActions({ ...person, account_type }, { signedIn: true, following: false, reachable: true, relation: relation("none"), ...options }).map(({ id }) => id);
+    expect([typed("personal"), typed("personal", { relation: relation("pending") }), typed("merchant"), typed("merchant", { following: true })])
+      .toEqual([["friend", "message"], ["friend", "decline", "message"], ["follow", "message"], ["follow", "message"]]);
+    expect(typed("brand", { signedIn: false, relation: null })).toEqual(["follow", "message"]);
     expect(labels({ relation: relation("accepted"), reachable: true })[1]).toBe("أصدقاء");
     expect(labels({ relation: relation("accepted"), reachable: true, confirming: true })[1]).toBe("تأكيد الإزالة");
     expect(read("src/publicProfile.js")).not.toMatch(/\b(confirm|alert|prompt)\(/);

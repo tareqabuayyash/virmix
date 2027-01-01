@@ -59,6 +59,7 @@ export function createRemoteInbox({ client, userId, storage }) {
         peerId,
         bio: profile?.bio ?? "",
         avatarUrl: profile?.avatar_url ?? null,
+        accountType: profile?.account_type ?? null,
         unread: Boolean(c.messages[0]) && c.messages[0].sender_id !== userId && seen.isNew(c.id, c.messages[0].created_at),
         at: c.messages[0]?.created_at ?? null,
         last: c.messages[0] && hidden.has(c.messages[0].id) ? { body: "رسالة أبلغتَ عنها" } : c.messages[0] ?? null

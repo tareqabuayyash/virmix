@@ -6,6 +6,7 @@ import { playback } from "./mixcut/stream.js";
 import { paintCover, paintLoadedAvatar } from "./onboarding.js";
 import { relationOf } from "./lib/publicProfiles.js";
 import { badges } from "./lib/badges.js";
+import { relationActions } from "./lib/relations.js";
 import { planAction } from "./profileCard.js";
 
 const NO_NAME = "مستخدم";
@@ -33,26 +34,30 @@ const FOLLOW_ERRORS = {
 function friendView(relation) {
   if (relation?.friendshipStatus === "accepted") return { icon: "pill-following", label: "أصدقاء", title: "إزالة من الأصدقاء", on: true };
   if (relation?.friendshipStatus === "pending") {
-    return relation.isRequester ? { icon: "pill-wait", label: "طلب مُرسل", title: "إلغاء طلب الصداقة", on: true }
-      : { icon: "pill-following", label: "قبول الصداقة", title: "قبول طلب الصداقة", on: false };
+    return relation.isRequester ? { icon: "pill-wait", label: "تم الإرسال", title: "إلغاء طلب الصداقة", on: true }
+      : { icon: "pill-following", label: "قبول", title: "قبول طلب الصداقة", on: false };
   }
-  return { icon: "pill-up", label: "إضافة صداقة", title: "إضافة صداقة", on: false };
+  return { icon: "pill-up", label: "إضافة صديق", title: "إضافة صديق", on: false };
 }
 
 /**
  * أزرار رأس الملف: { id, icon, label, title, on, auth, off }. auth: يفتح الدخول للزائر. off: معطّل مع سبب.
  * فارغة: ملف المستخدم نفسه، أو خادم قبل 20270115. المحظور لا يصل إلى هنا: الخادم لا يعيد ملفه.
+ * المتابعة أو الصداقة حسب نوع الحساب (relations.js). الطلب الوارد: قبول ورفض.
  * relation: حالة الصداقة من socialGraph. reachable: الخادم يقبل الصداقة والرسالة بمفتاح الملف (20270116)، أو معرّف الحساب معروف.
  */
 export function profileActions(person, { signedIn, following, relation = null, reachable = false, confirming = false }) {
   if (!person.profile_key || person.is_me) return [];
   const auth = !signedIn;
   const friend = friendView(relation);
+  const shown = relationActions(person.account_type, { ...relation, isFollowing: following });
+  const incoming = signedIn && relation?.friendshipStatus === "pending" && !relation.isRequester;
   return [
-    { id: "follow", icon: following ? "pill-following" : "pill-up", label: following ? "تتابع" : "متابعة", title: following ? "إلغاء المتابعة" : "متابعة", on: following, auth },
+    { id: "follow", icon: following ? "pill-following" : "pill-up", label: following ? "متابَع" : "متابعة", title: following ? "إلغاء المتابعة" : "متابعة", on: following, auth },
     { id: "friend", ...friend, ...(confirming && { label: "تأكيد الإزالة" }), auth, off: signedIn && !(reachable && relation) },
+    { id: "decline", icon: "pill-close", label: "رفض", title: "رفض طلب الصداقة", on: null, auth },
     { id: "message", icon: "pill-message", label: "رسالة", title: "إرسال رسالة", on: null, auth, off: signedIn && !reachable }
-  ];
+  ].filter(({ id }) => id === "message" || (id === "decline" ? incoming : shown.includes(id)));
 }
 
 const actionHtml = ({ id, icon, label, title, on, auth, off }, name) =>
@@ -225,7 +230,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
   }
 
   /** المنطق نفسه في بطاقة الشخص: تظهر النتيجة فوراً، وتعود الحالة السابقة عند الفشل. */
-  async function toggleFriend() {
+  async function toggleFriend(action = "friend") {
     if (friendBusy) return;
     // الإزالة بضغطتين، دون نافذة من المتصفح
     if (relation.friendshipStatus === "accepted" && !confirming) {
@@ -235,7 +240,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     const mine = person;
     const before = relation;
     const { graph, id } = link();
-    const { next: wanted, run } = planAction("friend", relation, graph, id);
+    const { next: wanted, run } = planAction(action, relation, graph, id);
     confirming = false;
     friendBusy = true;
     relation = wanted;
@@ -262,7 +267,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     $("followers").textContent = [followersText(shown.count), friendsText(social?.friends_count)].filter(Boolean).join(" · ");
     const focused = $("actions").contains(document.activeElement) ? document.activeElement.dataset.profileAct : null;
     $("actions").innerHTML = profileActions(person, { signedIn, following: shown.liked, relation, reachable: Boolean(link()), confirming }).map(action => actionHtml(action, nameOf())).join("");
-    if (focused) $("actions").querySelector(`[data-profile-act="${focused}"]`)?.focus({ preventScroll: true });
+    if (focused) ($("actions").querySelector(`[data-profile-act="${focused}"]`) ?? $("actions").querySelector("button"))?.focus({ preventScroll: true });
   }
 
   function paint() {
@@ -345,7 +350,7 @@ export function createPublicProfile({ root, cdnHost, toast, onBack, onOpenClip, 
     }
   }
 
-  const handlers = { follow: () => follow.toggle(), friend: toggleFriend, message: () => onMessage(link().message) };
+  const handlers = { follow: () => follow.toggle(), friend: () => toggleFriend(), decline: () => toggleFriend("decline"), message: () => onMessage(link().message) };
   root.addEventListener("click", ({ target }) => {
     const button = target.closest("button");
     if (!button) return;
