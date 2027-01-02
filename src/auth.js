@@ -321,8 +321,8 @@ export function initAuth({ client, toast, getInbox, deleteAccount, phoneEnabled 
 
   $("resendCode").addEventListener("click", () => {
     submit($("resendCode"), async () => {
-      if (codeFor === "signup") await emailAuth.resendConfirmation(target);
-      else await emailAuth.sendCode(target);
+      const sent = codeFor === "signup" ? await emailAuth.resendConfirmation(target) : await emailAuth.sendCode(target);
+      if (!sent) return;
       $("authCode").value = "";
       $("authCode").focus();
       $("authStatus").textContent = t("resent");
