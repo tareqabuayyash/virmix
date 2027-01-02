@@ -148,6 +148,45 @@ describe("التبديل", () => {
     expect([current(), remote.setVisibility.mock.calls.length]).toEqual(["public", 1]);
   });
 
+  it("منشور أو حذف عالق لا يقفل رؤية المنشورات المحفوظة، ولا يُعد العالق محفوظاً", async () => {
+    const fail = (code) => vi.fn(async () => { throw Object.assign(new Error(code), { code }); });
+    const ok = () => vi.fn(async () => {});
+    const IMAGE = "data:image/jpeg;base64,AAAA";
+    const cases = {
+      "صورة لا تُرفع": { add: ok(), addImage: fail("failed") },
+      "الحد اليومي": { add: fail("rate_limited"), addImage: ok() },
+      "رفض الصف": { add: fail("failed"), addImage: ok() },
+      "حذف عالق": { add: ok(), addImage: ok(), remove: fail("failed") }
+    };
+    for (const [name, parts] of Object.entries(cases)) {
+      let list = [post(3, { synced: false }), post(2, { synced: false, media: IMAGE }), post(1)];
+      const deletes = JSON.stringify(parts.remove ? [pid(9)] : []);
+      const rows = [1, 2, 9].map(n => ({ ...toRow(post(n)), visibility: "private" }));
+      const remote = { ...parts, list: async () => ({ rows, deleted: [], canShare: true }), setVisibility: vi.fn(async () => {}) };
+      const sync = createPostSync({
+        store: { load: () => structuredClone(list), save: (next) => { list = structuredClone(next); } },
+        storage: { getItem: () => deletes, setItem() {} }, getName: () => "طارق", onChange() {}
+      });
+      await sync.setAccount({ userId: A, remote });
+      const at = (n) => list.find(({ id }) => id === pid(n));
+      expect([sync.status, sync.canChange(at(1))], name).toEqual(["error", true]);
+      expect([await sync.setVisibility(pid(1), "public"), visibilityOf(at(1))], name).toEqual([true, "public"]);
+      if (parts.remove) {
+        expect(at(9), name).toBeUndefined();
+        continue;
+      }
+      // صفه على الخادم دون صورته: يبقى منتظراً بصورته، ولا يُفتح مبدّله
+      expect([at(2).synced, at(2).media, sync.canChange(at(2))], name).toEqual([false, IMAGE, false]);
+      // ما بعد الصورة العالقة يُرفع، وما بعد الحد ينتظر
+      expect(remote.add.mock.calls.length, name).toBe(name === "صورة لا تُرفع" ? 2 : 1);
+      // زال العطل: يكتمل العالق
+      remote.add = ok();
+      remote.addImage = ok();
+      await sync.sync();
+      expect([sync.status, at(2).synced, remote.addImage.mock.calls.length], name).toEqual(["synced", true, 1]);
+    }
+  });
+
   it("الزر لصاحب منشور محفوظ على خادم يدعم الرؤية فقط", async () => {
     const { sync, item, login } = setup();
     expect(sync.canChange(item())).toBe(false);
