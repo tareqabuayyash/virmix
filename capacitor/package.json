@@ -1,0 +1,20 @@
+{
+  "name": "virmix-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VirMix (app.virmix.app): Capacitor Android shell around https://virmix.app.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}

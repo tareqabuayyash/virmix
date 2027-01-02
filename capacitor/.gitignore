@@ -1,0 +1,12 @@
+node_modules/
+
+# مفاتيح التوقيع والناتج لا تُرفع أبداً
+*.keystore
+*.jks
+*.p12
+keystore.properties
+*.apk
+*.aab
+local.properties
+google-services.json
+.env*

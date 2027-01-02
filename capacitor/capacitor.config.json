@@ -1,0 +1,19 @@
+{
+  "appId": "app.virmix.app",
+  "appName": "VirMix",
+  "webDir": "www",
+  "server": {
+    "url": "https://virmix.app",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "style": "DARK"
+    }
+  }
+}

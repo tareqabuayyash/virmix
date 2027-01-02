@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- --header in src/theme.css: the system bar areas continue the site header -->
+    <color name="header">#6b0a35</color>
+</resources>
