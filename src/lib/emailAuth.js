@@ -42,7 +42,9 @@ const ERRORS = {
   link_expired: "انتهت صلاحية الرابط أو سبق استخدامه. سجّل الدخول لطلب رسالة جديدة",
   link_invalid: "تعذّر الدخول من هذا الرابط. سجّل الدخول لطلب رسالة جديدة",
   over_email_send_rate_limit: "أُرسلت رسالة قبل قليل. انتظر حتى ينتهي العدّاد ثم أعد الإرسال",
-  send_failed: "تعذّر إرسال البريد من الخادم الآن. لم تصلك رسالة، فحاول بعد دقائق",
+  send_failed: "تعذّر إرسال الرسالة من الخادم، فلن يصلك رمز. أعد المحاولة، وإن تكرر الخطأ فحاول لاحقاً",
+  send_limit: "بلغ الخادم حد الرسائل المسموح حالياً، فلن يصلك رمز. أعد المحاولة بعد قليل",
+  server_failed: "حدث خطأ في الخادم ولم يكتمل الطلب. أعد المحاولة",
   offline: "لا يوجد اتصال بالإنترنت",
   timeout: "تأخر الرد. تحقق من اتصالك ثم حاول مرة أخرى",
   over_request_rate_limit: "محاولات كثيرة، انتظر قليلاً ثم حاول مجدداً",
@@ -86,7 +88,9 @@ const ERRORS_EN = {
   link_expired: "The link has expired or was already used. Sign in to get a new message",
   link_invalid: "Couldn't sign in with this link. Sign in to get a new message",
   over_email_send_rate_limit: "A message was just sent. Wait for the timer, then resend",
-  send_failed: "The server couldn't send the email. Try again in a few minutes",
+  send_failed: "The server couldn't send the message, so no code is coming. Try again, or later if this keeps happening",
+  send_limit: "The server reached its message limit, so no code is coming. Try again shortly",
+  server_failed: "Something went wrong on the server. Try again",
   offline: "You're offline",
   timeout: "This is taking too long. Check your connection and try again",
   over_request_rate_limit: "Too many attempts. Wait a moment and try again",
@@ -185,11 +189,13 @@ export function createEmailAuth(auth, now = Date.now) {
     } catch (error) {
       if (error.code === "over_email_send_rate_limit" || error.code === "over_sms_send_rate_limit") {
         // "…you can only request this after 43 seconds."
-        const seconds = Number(/after (\d+) second/.exec(error.message)?.[1] ?? 60);
+        const seconds = Number(/after (\d+) second/.exec(error.message)?.[1]);
+        // دون مدة: حد المشروع كله لا حد هذا البريد. لم تُرسل رسالة، فلا عدّاد يوهم بها
+        if (!seconds) throw codeError("send_limit");
         holdFor(email, seconds * 1000, lastSend(email)?.sentAt);
       }
-      // خطأ 500 دون رمز محدد في نداءات الإرسال: Supabase لم يستطع تسليم الرسالة إلى خادم البريد
-      if (error.status >= 500 && !ERRORS[error.code]) throw codeError("send_failed");
+      // supabase-js يحذف رمز الخطأ من 5xx، فلا يميّز فشل الإرسال من غيره إلا النص: "Error sending confirmation email"
+      if (error.status >= 500 && !ERRORS[error.code]) throw codeError(/^error sending /i.test(error.message) ? "send_failed" : "server_failed");
       throw error;
     }
     holdFor(email, RESEND_AFTER_MS);

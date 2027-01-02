@@ -139,6 +139,27 @@ it("رفض الخادم للتكرار يضبط العدّاد على مدته،
   expect(secondsUntilResend("mock@example.com")).toBe(0);
 });
 
+it("فشل الخادم أو الشبكة أو حد المشروع: لا عدّاد ولا رسالة وهمية، والإعادة ترسل طلباً فوراً", async () => {
+  const cases = [
+    [{ status: 500, message: "Error sending confirmation email" }, "send_failed"],
+    [{ status: 500, message: "Database error saving new user" }, "server_failed"],
+    [{ status: 504, message: "HTTP 504" }, "server_failed"],
+    [{ status: 0, message: "Failed to fetch" }, undefined],
+    [{ status: 429, code: "over_email_send_rate_limit", message: "email rate limit exceeded" }, "send_limit"]
+  ];
+  for (const [error, code] of cases) {
+    const request = vi.fn(async () => ({ data: {}, error: Object.assign(new Error(error.message), error) }));
+    const auth = createEmailAuth({ signUp: request, resend: request, signInWithOtp: request }, () => 0);
+    for (const send of [() => auth.signUp("mock@example.com", "mock pass", "mock pass"), () => auth.resendConfirmation("mock@example.com"), () => auth.sendCode("mock@example.com")]) {
+      const failure = await send().then(() => "لم يفشل", (reason) => reason);
+      expect(failure.code, error.message).toBe(code);
+      expect(authMessage(failure)).not.toMatch(/أُرسلت/);
+      expect(auth.secondsUntilResend("mock@example.com"), error.message).toBe(0);
+    }
+    expect(request).toHaveBeenCalledTimes(3);
+  }
+});
+
 it("hasPassword: من علامة الحساب أو من طريقة الدخول الحالية", () => {
   const session = (amr, metadata = {}) => ({
     access_token: `x.${btoa(JSON.stringify({ amr }))}.x`, user: { user_metadata: metadata }

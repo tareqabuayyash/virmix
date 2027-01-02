@@ -99,6 +99,9 @@ export function initAuth({ client, toast, getInbox, deleteAccount, phoneEnabled 
     if (error && field) {
       $(field).setAttribute("aria-invalid", "true");
       $(field).focus();
+    } else if (error) {
+      // الرسالة تحت الزر، فقد تكون خارج الشاشة على الهاتف
+      $("authError").scrollIntoView({ block: "nearest" });
     }
   }
 
@@ -321,8 +324,8 @@ export function initAuth({ client, toast, getInbox, deleteAccount, phoneEnabled 
 
   $("resendCode").addEventListener("click", () => {
     submit($("resendCode"), async () => {
-      if (codeFor === "signup") await emailAuth.resendConfirmation(target);
-      else await emailAuth.sendCode(target);
+      const sent = codeFor === "signup" ? await emailAuth.resendConfirmation(target) : await emailAuth.sendCode(target);
+      if (!sent) return;
       $("authCode").value = "";
       $("authCode").focus();
       $("authStatus").textContent = t("resent");
