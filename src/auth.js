@@ -99,6 +99,9 @@ export function initAuth({ client, toast, getInbox, deleteAccount, phoneEnabled 
     if (error && field) {
       $(field).setAttribute("aria-invalid", "true");
       $(field).focus();
+    } else if (error) {
+      // الرسالة تحت الزر، فقد تكون خارج الشاشة على الهاتف
+      $("authError").scrollIntoView({ block: "nearest" });
     }
   }
 
